@@ -183,6 +183,168 @@ public sealed class RustParityLifecycleTests
         }
     }
 
+    [Theory]
+    [InlineData("websocket")]
+    [InlineData("webrtc")]
+    [InlineData("existingCall")]
+    public async Task NativeRealtimeRpcRoutesAllMethodsToTheOwnedSession(string transport)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        var ct = deadline.Token;
+        var store = new CodexThreadStore(new MemoryStorage(), "fixture-account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Parse("{}"), ct);
+        var originalTurn = Guid.NewGuid();
+        thread = await store.StartTurnAsync(thread.Id, thread.Revision, originalTurn, "original-owner",
+            [Parse("""{"role":"user","content":"prior request"}""")], cancellationToken: ct);
+        thread = await store.CompleteAsync(thread.Id, thread.Revision, originalTurn, "original-owner", "completed",
+            [Parse("""{"type":"message","role":"assistant","content":[{"type":"output_text","text":"prior answer"}]}""")], ct);
+        const string sessionId = "rpc-fixture-voice";
+        const string owner = "rpc-fixture-owner";
+        const string callId = "rtc_rpc_fixture";
+        var direct = transport == "websocket";
+        var incoming = Channel.CreateUnbounded<string>();
+        var outgoing = Channel.CreateUnbounded<string>();
+        var notices = Channel.CreateUnbounded<(string Method, JsonElement Parameters)>();
+        using var socket = new DirectRealtimeTestSocket();
+        using var voice = new CodexClient(new NoNetworkCredentials());
+        var agent = new CodexThreadAgent(store, new NoNetworkCredentials(), new SyntheticBudget());
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Parse("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected alternate reasoning executor."),
+            (method, parameters) => { notices.Writer.TryWrite((method, parameters.Clone())); return Task.CompletedTask; });
+        var factoryCalls = 0;
+        var providerEnds = 0;
+        CodexRealtimeCoordinator? coordinator = null;
+        rpc.EnableRealtime(async (request, token) =>
+        {
+            factoryCalls++;
+            Assert.Equal(thread.Id, request.Thread.Id);
+            Assert.Equal(originalTurn, Assert.Single(request.Thread.Turns).Id);
+            Assert.Equal("v3", request.SessionOptions.Protocol);
+            Assert.Equal(direct, request.CoordinatorOptions.DirectAudio);
+            Assert.Equal(sessionId, request.SessionOptions.SessionId);
+            Assert.Equal("explicit fixture prompt", request.SessionOptions.Instructions);
+            CodexRealtimeSessionController controller;
+            if (direct)
+            {
+                await store.CreateDirectRealtimeSessionAsync(thread.Id, request.Thread.Revision, sessionId, "v3", owner, token);
+                socket.Incoming.Writer.TryWrite("""{"type":"session.started","session":{"id":"rpc-provider"}}""");
+                controller = CodexRealtimeSessionController.CreateDirect(store, thread.Id, sessionId, owner,
+                    (_, cancel) => CodexClient.InitializeDirectRealtimeWebSocketAsync(socket, request.SessionOptions, cancellationToken: cancel));
+            }
+            else
+            {
+                await store.CreateRealtimeSessionAsync(thread.Id, request.Thread.Revision, sessionId, callId, "v3", owner, token);
+                controller = new CodexRealtimeSessionController(store, thread.Id, sessionId, owner,
+                    (attach, cancel) => voice.AttachExistingRealtimeCallAsync(attach.CallId,
+                        new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), attach.Protocol, attach.StartBefore, cancel));
+            }
+            coordinator = new CodexRealtimeCoordinator(store, agent, rpc, controller, thread.Id, sessionId,
+                owner, "fixture-account", _ => throw new InvalidOperationException("Unexpected inference."),
+                (_, _) => throw new InvalidOperationException("Unexpected tool call."), request.CoordinatorOptions);
+            return new CodexNativeRealtimeBinding(coordinator,
+                transport == "webrtc" ? "synthetic-answer-sdp" : null,
+                transport == "webrtc" ? (_, _) => { providerEnds++; return Task.CompletedTask; } : null);
+        });
+
+        JsonElement Parameters(object values) => JsonSerializer.SerializeToElement(values);
+        var identity = Parameters(new { threadId = thread.Id });
+        Task<JsonElement> Invoke(string method, JsonElement p) => rpc.InvokeAsync("thread/realtime/" + method, p, ct);
+        async Task<JsonElement> Notice(string method)
+        {
+            while (true)
+            {
+                var item = await notices.Reader.ReadAsync(ct);
+                if (item.Method == "thread/realtime/error") throw new InvalidOperationException("Unexpected realtime error notification.");
+                if (item.Method == "thread/realtime/" + method) return item.Parameters;
+            }
+        }
+        async Task<JsonElement> Wire(string type)
+        {
+            var reader = direct ? socket.Outgoing.Reader : outgoing.Reader;
+            while (true)
+            {
+                var frame = Parse(await reader.ReadAsync(ct));
+                if (frame.GetProperty("type").GetString() == type) return frame;
+            }
+        }
+        async Task Receive(string json) => await (direct ? socket.Incoming.Writer : incoming.Writer).WriteAsync(json, ct);
+
+        try
+        {
+            var voices = await Invoke("listVoices", Parse("{}"));
+            Assert.Contains("cove", voices.GetProperty("voices").GetProperty("v3").EnumerateArray().Select(x => x.GetString()));
+            var transportParams = new System.Text.Json.Nodes.JsonObject { ["type"] = transport };
+            if (transport == "webrtc") transportParams["sdp"] = "synthetic-offer-sdp";
+            if (transport == "existingCall") transportParams["callId"] = callId;
+            var start = new System.Text.Json.Nodes.JsonObject
+            {
+                ["threadId"] = thread.Id.ToString(), ["version"] = "v3", ["outputModality"] = "audio",
+                ["realtimeSessionId"] = sessionId, ["prompt"] = "explicit fixture prompt",
+                ["includeStartupContext"] = false, ["transport"] = transportParams,
+            };
+            await Invoke("start", JsonSerializer.SerializeToElement(start));
+            var started = await Notice("started");
+            Assert.Equal(thread.Id, started.GetProperty("threadId").GetGuid());
+            Assert.Equal(sessionId, started.GetProperty("realtimeSessionId").GetString());
+            Assert.Equal("v3", started.GetProperty("version").GetString());
+            if (transport == "webrtc")
+                Assert.Equal("synthetic-answer-sdp", (await Notice("sdp")).GetProperty("sdp").GetString());
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => Invoke("start", JsonSerializer.SerializeToElement(start)));
+            Assert.Equal(1, factoryCalls);
+
+            var audioParams = Parameters(new { threadId = thread.Id, audio = new { data = "AQACAA==", sampleRate = 24000, numChannels = 1, samplesPerChannel = 2 } });
+            if (direct)
+            {
+                await Invoke("appendAudio", audioParams);
+                Assert.Equal("AQACAA==", (await Wire("input_audio.append")).GetProperty("audio").GetString());
+                await Assert.ThrowsAsync<CodexThreadRpcException>(() => Invoke("appendAudio",
+                    Parameters(new { threadId = thread.Id, audio = new { data = "AQACAA==", sampleRate = 48000, numChannels = 1 } })));
+            }
+            else await Assert.ThrowsAsync<CodexThreadRpcException>(() => Invoke("appendAudio", audioParams));
+
+            await Invoke("appendText", Parameters(new { threadId = thread.Id, role = "user", text = "rpc typed input" }));
+            var typed = await Wire("session.context.append");
+            Assert.Equal("rpc typed input", typed.GetProperty("content")[0].GetProperty("text").GetString());
+            await Invoke("appendSpeech", Parameters(new { threadId = thread.Id, text = "rpc standalone speech" }));
+            var speech = await Wire("session.context.append");
+            Assert.Equal("speakable", speech.GetProperty("channel").GetString());
+            Assert.Equal("rpc standalone speech", speech.GetProperty("content")[0].GetProperty("text").GetString());
+            Assert.False(speech.TryGetProperty("delegation_item_id", out _));
+
+            await Receive("""{"type":"input_transcript.added","event_id":"rpc-delta","item":{"text":"rpc voice"}}""");
+            await Receive("""{"type":"turn.done","event_id":"rpc-final","turn":{"role":"user","transcript":"rpc voice transcript"}}""");
+            var delta = await Notice("transcript/delta");
+            Assert.Equal("user", delta.GetProperty("role").GetString());
+            Assert.Equal("rpc voice", delta.GetProperty("delta").GetString());
+            var final = await Notice("transcript/done");
+            Assert.Equal("rpc voice transcript", final.GetProperty("text").GetString());
+            await Receive("""{"type":"output_audio.delta","audio":"AwAEAA=="}""");
+            var heard = (await Notice("outputAudio/delta")).GetProperty("audio");
+            Assert.Equal("AwAEAA==", heard.GetProperty("data").GetString());
+            Assert.Equal(24000, heard.GetProperty("sampleRate").GetInt32());
+            Assert.Equal(1, heard.GetProperty("numChannels").GetInt32());
+
+            await Invoke("stop", identity);
+            await Notice("closed");
+            var history = await Invoke("list", Parameters(new { threadId = thread.Id, order = "position", sessionId }));
+            Assert.Equal("ready", history.GetProperty("coverage").GetString());
+            Assert.Contains("rpc voice transcript", history.GetProperty("data").GetRawText());
+            var stored = await store.ReadAsync(thread.Id, ct);
+            Assert.Equal(originalTurn, Assert.Single(stored.Turns).Id);
+            Assert.Equal("ended", Assert.Single(stored.RealtimeSessions!).State);
+            Assert.Equal(direct ? 1 : 0, socket.CloseCommands);
+            Assert.Equal(transport == "webrtc" ? 1 : 0, providerEnds);
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => Invoke("appendSpeech", Parameters(new { threadId = thread.Id, text = "after stop" })));
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await rpc.StopAsync(cleanup.Token);
+            if (coordinator is not null) await coordinator.DisposeAsync();
+        }
+    }
+
     // Native orchestration against synthetic transports: no real provider and no audio playback.
     [Fact]
     public async Task AudioDelegationToolFeedbackFollowupAndStandaloneSpeechStayOnOneThread()
