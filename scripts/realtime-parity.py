@@ -22,7 +22,7 @@ PIN = "3d86e43b075adeba2193ec5c22ac92f55afd82e6"
 TAG = "rust-v0.172.0"
 LIB = "src/libs/tryAGI.Codex/"
 TEST = "src/tests/tryAGI.Codex.Tests/"
-WIRE = re.compile(r'"((?:session|response|conversation|input_audio_buffer|input_audio|output_audio|input_transcript|output_transcript|delegation|turn|thread/realtime)(?:[./][a-z_]+)+|error)"')
+WIRE = re.compile(r'"(thread/realtime(?:/[A-Za-z_]+)+|(?:session|response|conversation|input_audio_buffer|input_audio|output_audio|input_transcript|output_transcript|delegation|turn)(?:[./][a-z_]+)+|error)"')
 TEST_FN = re.compile(r"(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([a-zA-Z_]\w*)\s*\(")
 FIELD = re.compile(r"(?m)^\s*pub\s+([a-z_]\w*)\s*:")
 TYPE = re.compile(r"(?m)^\s*pub(?:\([^)]*\))?\s+(?:struct|enum)\s+([A-Z]\w*)")
@@ -367,6 +367,13 @@ def self_test(data):
     """Verify the checker cannot convert unsupported evidence into acceptance."""
     import copy
 
+    # App Server's realtime RPC uses camelCase segments, unlike provider wire events.
+    rpc_methods = ("appendAudio", "appendText", "appendSpeech", "listVoices", "itemAdded", "outputAudio/delta")
+    rpc_source = "\n".join(f'"thread/realtime/{method}"' for method in rpc_methods)
+    assert {r["symbol"] for r in scan("codex-rs/app-server-protocol/src/protocol/common.rs", rpc_source)} == {
+        f"thread/realtime/{method}" for method in rpc_methods
+    }
+
     def reject(mutator):
         sample = copy.deepcopy(data)
         mutator(sample)
@@ -453,23 +460,98 @@ def accept_offline_rows(data, receipt_path, row_ids, dry_run=False):
                       "testedSourceTree": tree, "dryRun": dry_run}, sort_keys=True))
 
 
+def select_rebind_rows(rows, current_tree, tree_for, changes_for):
+    """Only previously accepted offline mappings can be revalidated automatically."""
+    selected, review_required = [], []
+    for row in rows:
+        if row["status"] != "passed" or row["lane"] == "live":
+            continue
+        old_commit = row["evidence"]["csharpCommit"]
+        if tree_for(old_commit) == current_tree:
+            continue
+        paths = {
+            reference.partition("::")[0]
+            for key in ("implementation", "test")
+            for reference in ([row[key]] if isinstance(row[key], str) else row[key])
+        }
+        changed = changes_for(old_commit)
+        (review_required if changed is None or paths & changed else selected).append(row["id"])
+    return selected, review_required
+
+
+def rebind_offline_rows(data, receipt_path, reviewed_rows, dry_run=False):
+    """Revalidate reviewed mappings against fresh, exact-current-source CI evidence."""
+    from functools import lru_cache
+
+    receipt = json.loads((ROOT / receipt_path).read_bytes())
+    commit, tree = source_revision(receipt["csharpCommit"])
+    if not source_is_clean() or tree != source_revision()[1] or tree != receipt["sourceTree"]:
+        raise ValueError("Rebind requires a clean checkout and a receipt for its exact source tree")
+
+    @lru_cache(maxsize=None)
+    def changes_for(old_commit):
+        ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", old_commit, commit], cwd=ROOT)
+        if ancestor.returncode == 1:
+            return None
+        ancestor.check_returncode()
+        raw = subprocess.check_output(
+            ["git", "diff", "--name-only", "-z", "--no-renames", old_commit, commit, "--"], cwd=ROOT)
+        return set(raw.decode("utf-8").split("\0")) - {""}
+
+    selected, review_required = select_rebind_rows(
+        data["rows"], tree, lambda revision: source_revision(revision)[1], changes_for)
+    reviewed = set(reviewed_rows)
+    if len(reviewed) != len(reviewed_rows) or not reviewed <= set(review_required):
+        raise ValueError("Explicit rebind rows must be unique stale mappings requiring source re-review")
+    print(json.dumps({"automaticallyRevalidated": len(selected), "explicitlyReviewed": len(reviewed),
+                      "requiresSourceReview": sorted(set(review_required) - reviewed),
+                      "testedCommit": commit, "dryRun": dry_run}, sort_keys=True))
+    selected.extend(sorted(reviewed))
+    if selected:
+        # Reuse the full existing acceptance gate; a stale/missing/failed case fails closed.
+        accept_offline_rows(data, receipt_path, selected, dry_run)
+
+
+def test_rebind_selection():
+    def row(rid, old, impl="src/a.cs::A", test="src/t.cs::T", lane="wire", status="passed"):
+        return {"id": rid, "lane": lane, "status": status, "implementation": impl, "test": test,
+                "evidence": {"csharpCommit": old}}
+    rows = [
+        row("unchanged", "old"),
+        row("changed-implementation", "old", impl=["src/a.cs::A", "src/b.cs::B"]),
+        row("changed-test", "old", test="src/b.cs::T"),
+        row("non-ancestor", "other"),
+        row("current", "current"),
+        row("never-reviewed", "old", status="source-reviewed"),
+        row("live", "old", lane="live"),
+    ]
+    selected, manual = select_rebind_rows(
+        rows, "new-tree", lambda revision: "new-tree" if revision == "current" else "old-tree",
+        lambda revision: None if revision == "other" else {"src/b.cs"})
+    assert selected == ["unchanged"]
+    assert manual == ["changed-implementation", "changed-test", "non-ancestor"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("refresh", "review", "check", "report", "gate", "self-test", "accept"))
+    parser.add_argument("command", choices=("refresh", "review", "check", "report", "gate", "self-test", "accept", "rebind"))
     parser.add_argument("--receipt")
     parser.add_argument("--row", action="append", default=[])
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    if args.command == "accept":
-        if not args.receipt or not args.row:
-            parser.error("accept requires --receipt and explicit --row arguments")
+    if args.command in ("accept", "rebind"):
+        if not args.receipt or (args.command == "accept" and not args.row):
+            parser.error("accept requires --receipt and explicit --row arguments; rebind requires --receipt")
         data = validate(json.loads(MATRIX.read_text(encoding="utf-8")))
         if data != apply_reviews(json.loads(MATRIX.read_text(encoding="utf-8"))):
             raise ValueError("Review mappings changed; run review first")
-        accept_offline_rows(data, args.receipt, args.row, args.dry_run)
+        if args.command == "accept":
+            accept_offline_rows(data, args.receipt, args.row, args.dry_run)
+        else:
+            rebind_offline_rows(data, args.receipt, args.row, args.dry_run)
         return 0
     if args.receipt or args.row or args.dry_run:
-        parser.error("Evidence options require accept")
+        parser.error("Evidence options require accept or rebind")
     if args.command == "refresh":
         refresh()
     if args.command == "review":
@@ -479,6 +561,7 @@ def main():
         raise ValueError("Review mappings changed; run review before committing")
     if args.command == "self-test":
         self_test(data)
+        test_rebind_selection()
     result = report(data)
     print(json.dumps(result, indent=2, sort_keys=True))
     if args.command == "gate" and not result["releaseReady"]:

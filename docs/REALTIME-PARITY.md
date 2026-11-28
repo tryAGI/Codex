@@ -47,6 +47,14 @@ python3 -B scripts/realtime-parity.py accept --receipt docs/realtime-parity-evid
 
 The acceptance command does not auto-select rows. It validates the tested commit, source fingerprint, mapped symbols and exact passed cases before updating the overlay and generated matrix. Truncated xUnit theory names can collide; such cases retain their distinct TRX test IDs and cannot be accepted through an ambiguous name-only mapping. Method-wide mappings still require every case. In the row review, use `status: passed` only with exact implementation and test references and evidence containing `lane: offline`, `outcome: passed`, `csharpCommit`, `receipt` (repo-relative path), `receiptSha256` and `cases` (the exact passed xUnit display names). Method-wide mappings require all its discovered theory cases; use a complete xUnit display name when mapping just one case. No skipped or failed case counts. The checker verifies the receipt digest and its source fingerprint against the claimed Git revision. The report marks accepted evidence stale if build inputs change; dirty source also prevents release. CI must fetch history for this validation. Live rows remain closed to offline receipts and fail closed until the separate native live evidence verifier is implemented.
 
+### Revalidate existing reviewed mappings without starting over
+
+```sh
+python3 -B scripts/realtime-parity.py rebind --receipt docs/realtime-parity-evidence/receipt.json --dry-run
+```
+
+Rebind considers only previously accepted, now-stale offline rows. It requires a fresh receipt matching the clean checkout's complete source fingerprint and uses the existing exact-case acceptance checks. For each row it compares the mapped implementation and test paths against its previously tested revision. Unchanged paths may be revalidated together; changed paths or a non-ancestor revision require explicit source re-review and a separate `--row '<id>'` for each confirmed mapping. The dry run lists the rows that still need review. Repeat without `--dry-run` to persist the verified mappings and regenerated matrix. This never certifies new rows, live scenarios, skipped tests or an unrelated source revision, and does not weaken the release gate.
+
 ## Release and live safety
 
 The parity report workflow checks matrix consistency, executes the credential-free conformance suite and records JSON report/receipt artifacts. The normal build/publish workflow also computes release readiness and requires both that result and the owner's NuGet publication switch for every package publication step. This does not block ordinary compilation/test runs while acceptance is incomplete. The repository's `NUGET_RELEASES` variable was temporarily set to false on 2026-11-27, because the normal publish workflow otherwise releases automatically on main pushes. Restore it only after the full acceptance/release decision; an ordinary green build is not final parity acceptance.
