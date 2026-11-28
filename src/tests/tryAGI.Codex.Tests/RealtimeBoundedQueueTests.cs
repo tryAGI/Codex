@@ -40,6 +40,30 @@ public sealed class RealtimeBoundedQueueTests
     }
 
     [Fact]
+    public async Task CancelledAttachmentNeverReplaysBufferedInput()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var queue = new CodexRealtimeBoundedQueue<int>(2, 8, "audio");
+        queue.Write(1, 8);
+        queue.Write(2, 0);
+        await stop.CancelAsync();
+        var calls = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queue.RunAsync((_, _) =>
+        {
+            calls++;
+            return Task.CompletedTask;
+        }, stop.Token));
+
+        Assert.Equal(0, calls);
+        Assert.Equal(new CodexRealtimeQueueReport("audio", 2, 0, 2), queue.Report);
+        Assert.False(queue.TryWrite(3, 0));
+        await queue.RunAsync((_, _) => throw new InvalidOperationException("Retired input was replayed"), ct);
+        Assert.Equal(new CodexRealtimeQueueReport("audio", 2, 0, 2), queue.Report);
+    }
+
+    [Fact]
     public async Task ConsumerFaultClosesAdmissionAndAccountsEveryPendingItem()
     {
         var ct = TestContext.Current.CancellationToken;
