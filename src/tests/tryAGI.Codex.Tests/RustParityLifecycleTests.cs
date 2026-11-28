@@ -183,6 +183,155 @@ public sealed class RustParityLifecycleTests
         }
     }
 
+    [Fact]
+    public async Task ObservedLiveDecisionsSelectHostRoutesOnceAndRejectRetiredAttachmentEvents()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(25));
+        var ct = deadline.Token;
+        var storage = new MemoryStorage();
+        var store = new CodexThreadStore(storage, "fixture-account");
+        var defaults = JsonSerializer.SerializeToElement(new
+        {
+            model = "fixture-model", baseInstructions = "fixture instructions", cwd = Path.GetFullPath(Path.GetTempPath()),
+            modelProvider = "openai", sandbox = "read-only", approvalPolicy = "never", approvalsReviewer = "user",
+        });
+        var thread = await store.CreateAsync(Guid.NewGuid(), defaults, ct);
+        const string session = "decision-fixture";
+        const string owner = "fixture-owner";
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, session, "rtc_decision_fixture", "v3", owner, ct);
+        using var voice = new CodexClient(new NoNetworkCredentials());
+        var incoming = Channel.CreateUnbounded<string>();
+        var outgoing = Channel.CreateUnbounded<string>();
+        var observed = Channel.CreateUnbounded<CodexRealtimeEvent>();
+        var controller = new CodexRealtimeSessionController(store, thread.Id, session, owner,
+            (request, token) => voice.AttachExistingRealtimeCallAsync(request.CallId,
+                new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), request.Protocol, request.StartBefore, token));
+        var budget = new SyntheticBudget();
+        using var provider = new SyntheticResponses();
+        provider.Replies.Enqueue([Parse("""{"type":"message","id":"decision_answer","role":"assistant","phase":"final_answer","content":[{"type":"output_text","text":"fixture routed reasoning"}]}""")]);
+        var agent = new CodexThreadAgent(store, new SyntheticCredentials(), budget, clientFactory:
+            (auth, usage) => new CodexClient(auth, handler: new NonOwningHandler(provider), usageObserver: usage));
+        Task<CodexToolOutput> RejectTool(CodexToolCall _, CancellationToken __)
+            => throw new InvalidOperationException("A decision does not authorize tools.");
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]), defaults,
+            async (run, started, token) => (await agent.RunAsync(run.Thread.Id, run.Thread.Revision, run.TurnId, run.OwnerId,
+                run.Options, run.Input, RejectTool, maximumRequests: 1, control: run.Control,
+                turnStarted: (snapshot, _) => started(snapshot), validatedItem: run.ValidatedItem,
+                observeAsync: run.ObserveProvider, cancellationToken: token)).Thread,
+            (_, _) => Task.CompletedTask);
+        await using var coordinator = new CodexRealtimeCoordinator(store, agent, rpc, controller, thread.Id,
+            session, owner, "fixture-account", _ => new CodexResponseOptions("fixture-model", "fixture instructions"),
+            RejectTool, new() { ChannelMode = CodexRealtimeReasoningChannelMode.BemTags });
+        var policy = new CodexLiveDecisionPolicy("trigger", new("session.input_transcript.delta",
+            [new("route", "Select route", ["reasoning", "speech", "none"])]), "route",
+            new Dictionary<string, CodexLiveDecisionRoute>
+            {
+                ["reasoning"] = CodexLiveDecisionRoute.Reasoning,
+                ["speech"] = CodexLiveDecisionRoute.Speech,
+                ["none"] = CodexLiveDecisionRoute.None,
+            });
+        Task<CodexRealtimeLifecycleStatus> Pump() => coordinator.RunAsync(observer: (item, _) =>
+        {
+            observed.Writer.TryWrite(item);
+            return Task.CompletedTask;
+        }, ct: ct);
+        async Task<(CodexRealtimeEvent Source, CodexRealtimeEvent Decision)> Pair(string id, string choice)
+        {
+            await incoming.Writer.WriteAsync(JsonSerializer.Serialize(new
+                { type = "session.input_transcript.delta", event_id = id, delta = "synthetic transcript" }), ct);
+            await incoming.Writer.WriteAsync(JsonSerializer.Serialize(new
+            {
+                type = "decision.event", source_event_id = id, source_event_type = "session.input_transcript.delta", trigger_id = "trigger",
+                @event = new { type = "decision.completed", decision = new { answers = new[] { new { type = "choice", name = "route", choice } } } },
+            }), ct);
+            var source = await observed.Reader.ReadAsync(ct);
+            var decision = await observed.Reader.ReadAsync(ct);
+            Assert.Equal("session.input_transcript.delta", source.Type);
+            Assert.Equal("decision.event", decision.Type);
+            return (source, decision);
+        }
+        Task<CodexLiveDecisionAdmission?> Admit((CodexRealtimeEvent Source, CodexRealtimeEvent Decision) pair) =>
+            coordinator.AdmitLiveDecisionAsync(policy, pair.Source, pair.Decision, ct);
+        async Task<JsonElement> Wire()
+        {
+            var frame = Parse(await outgoing.Reader.ReadAsync(ct));
+            Assert.Equal("session.context.append", frame.GetProperty("type").GetString());
+            Assert.Equal("speakable", frame.GetProperty("channel").GetString());
+            return frame;
+        }
+
+        Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(ct));
+        var pump = Pump();
+        try
+        {
+            var none = await Pair("none-source", "none");
+            var noAction = Assert.IsType<CodexLiveDecisionAdmission>(await Admit(none));
+            Assert.True(noAction.Admitted);
+            Assert.Equal(CodexLiveDecisionRoute.None, noAction.Receipt.Route);
+            Assert.False((await Admit(none))!.Admitted);
+            Assert.Empty((await store.ReadAsync(thread.Id, ct)).Turns);
+            Assert.False(outgoing.Reader.TryRead(out _));
+
+            var speech = await Pair("speech-source", "speech");
+            var speak = Assert.IsType<CodexLiveDecisionAdmission>(await Admit(speech));
+            Assert.True(speak.Admitted);
+            Assert.Equal(CodexLiveDecisionRoute.Speech, speak.Receipt.Route);
+            // The embedding host explicitly chooses the existing standalone speech path.
+            Assert.True(coordinator.TryAppendSpeech("fixture routed speech"));
+            Assert.Contains("fixture routed speech", (await Wire()).GetRawText());
+            Assert.False((await Admit(speech))!.Admitted);
+            Assert.Empty(provider.Requests);
+
+            var reasoning = await Pair("reasoning-source", "reasoning");
+            var reason = Assert.IsType<CodexLiveDecisionAdmission>(await Admit(reasoning));
+            Assert.True(reason.Admitted);
+            Assert.Equal(CodexLiveDecisionRoute.Reasoning, reason.Receipt.Route);
+            Assert.Empty(provider.Requests); // Admission itself never dispatches inference.
+            await rpc.InvokeAsync("thread/resume", JsonSerializer.SerializeToElement(new { threadId = thread.Id }), ct);
+            await rpc.InvokeAsync("turn/start", JsonSerializer.SerializeToElement(new
+            {
+                threadId = thread.Id,
+                input = new[] { new { type = "text", text = "fixture host-authorized reasoning" } },
+            }), ct);
+            Assert.Contains("fixture routed reasoning", (await Wire()).GetRawText());
+            CodexThreadDocument loaded;
+            do
+            {
+                loaded = await store.ReadAsync(thread.Id, ct);
+                if (loaded.Turns is [{ Status: "completed" }]) break;
+                await Task.Delay(10, ct);
+            } while (true);
+            Assert.Single(provider.Requests);
+            Assert.Equal(1, budget.Completed);
+            Assert.Equal(3, Assert.Single(loaded.RealtimeSessions!).LiveDecisionAdmissions!.Length);
+            Assert.Null(Assert.Single(loaded.RealtimeSessions!).HandoffAdmissions);
+
+            var old = await Pair("retired-source", "speech");
+            Assert.Equal(CodexRealtimeLifecycleStatus.Detached, await coordinator.DetachAsync(ct));
+            await pump.WaitAsync(ct);
+            incoming = Channel.CreateUnbounded<string>();
+            outgoing = Channel.CreateUnbounded<string>();
+            Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(ct));
+            pump = Pump();
+            var replay = await Pair("speech-source", "speech");
+            Assert.Null(await Admit(old));
+            Assert.False((await Admit(replay))!.Admitted);
+            Assert.False(outgoing.Reader.TryRead(out _));
+            Assert.Single(provider.Requests);
+            Assert.Equal(3, Assert.Single((await new CodexThreadStore(storage, "fixture-account")
+                .ReadAsync(thread.Id, ct)).RealtimeSessions!).LiveDecisionAdmissions!.Length);
+            Assert.Equal(CodexRealtimeLifecycleStatus.Detached, await coordinator.DetachAsync(ct));
+            await pump.WaitAsync(ct);
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await rpc.StopAsync(cleanup.Token);
+            await deadline.CancelAsync();
+        }
+    }
+
     [Theory]
     [InlineData("websocket")]
     [InlineData("webrtc")]

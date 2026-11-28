@@ -14,6 +14,28 @@ internal static class LiveRealtimeLimits
             throw new InvalidOperationException("Select exactly one authorized provider probe.");
     }
 
+    // A signaling receipt may be lost after dispatch. Only a known call that has not
+    // entered normal attachment ownership can receive this one-shot compensation.
+    internal sealed class UnattachedCallEnd(string callId)
+    {
+        private int state;
+        internal bool AttachmentStarted => Volatile.Read(ref state) == 1;
+
+        internal void TransferToAttachment()
+        {
+            if (Interlocked.CompareExchange(ref state, 1, 0) != 0)
+                throw new InvalidOperationException("Call cleanup or attachment already admitted.");
+        }
+
+        internal async Task<bool> TryEndAsync(Func<string, CancellationToken, Task> end, CancellationToken ct)
+        {
+            if (Interlocked.CompareExchange(ref state, 2, 0) != 0) return false;
+            // Consume admission before dispatch, even if cancellation or the receipt is lost.
+            await end(callId, ct);
+            return true;
+        }
+    }
+
     internal static string Digest(string value) => Digest(Encoding.UTF8.GetBytes(value));
     internal static string Digest(byte[] value) => Convert.ToHexString(SHA256.HashData(value)).ToLowerInvariant();
     internal static bool SafeModel(string? value) => value is { Length: > 0 and <= 128 } &&
@@ -102,6 +124,38 @@ public sealed class NativeRealtimeLiveGuardTests
             Assert.Throws<InvalidOperationException>(() => LiveRealtimeLimits.ValidateRouteOptIn(direct, webRtc));
         else
             LiveRealtimeLimits.ValidateRouteOptIn(direct, webRtc);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EarlyWebRtcCleanupUsesKnownCallAtMostOnce(bool lostReceipt)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var call = new LiveRealtimeLimits.UnattachedCallEnd("rtc_fixture");
+        var effects = 0;
+        Task End(string id, CancellationToken token)
+        {
+            Assert.Equal("rtc_fixture", id);
+            token.ThrowIfCancellationRequested();
+            effects++;
+            return lostReceipt ? Task.FromException(new IOException("Synthetic lost close receipt.")) : Task.CompletedTask;
+        }
+        if (lostReceipt) await Assert.ThrowsAsync<IOException>(() => call.TryEndAsync(End, ct));
+        else Assert.True(await call.TryEndAsync(End, ct));
+        Assert.False(await call.TryEndAsync(End, ct));
+        Assert.Throws<InvalidOperationException>(call.TransferToAttachment);
+        Assert.Equal(1, effects);
+    }
+
+    [Fact]
+    public async Task AnAttemptedNormalAttachmentNeverGetsAnUnjournaledHangup()
+    {
+        var call = new LiveRealtimeLimits.UnattachedCallEnd("rtc_fixture");
+        call.TransferToAttachment();
+        Assert.True(call.AttachmentStarted);
+        Assert.False(await call.TryEndAsync((_, _) => throw new InvalidOperationException("Unexpected cleanup effect."),
+            TestContext.Current.CancellationToken));
     }
 
     [Fact]

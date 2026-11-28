@@ -217,7 +217,12 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         var phrase = Phrase();
         var announcement = Phrase();
         var store = new CodexThreadStore(new Storage(), account);
-        var thread = await store.CreateAsync(Guid.NewGuid(), JsonSerializer.SerializeToElement(new { model, baseInstructions = ReasoningInstructions }), ct);
+        var defaults = JsonSerializer.SerializeToElement(new
+        {
+            model, baseInstructions = ReasoningInstructions, cwd = Path.GetFullPath(Path.GetTempPath()),
+            modelProvider = "openai", sandbox = "read-only", approvalPolicy = "never", approvalsReviewer = "user",
+        });
+        var thread = await store.CreateAsync(Guid.NewGuid(), defaults, ct);
         var session = Guid.NewGuid().ToString("N");
         const string owner = "native-live-probe";
         if (!webRtc)
@@ -233,8 +238,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
             Require(Interlocked.Increment(ref toolCalls) == 1, "single harmless tool");
             return Task.FromResult(new CodexToolOutput(phrase));
         }
-        var rpc = new CodexThreadRpc(store, async t => [await store.ReadAsync(thread.Id, t)],
-            JsonSerializer.SerializeToElement(new { model, baseInstructions = ReasoningInstructions }),
+        var rpc = new CodexThreadRpc(store, async t => [await store.ReadAsync(thread.Id, t)], defaults,
             async (run, started, cancellation) =>
             {
                 using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellation, ct);
@@ -255,38 +259,15 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         };
         string? providerCallDigest = null;
         string? answer = null;
-        CodexRealtimeSessionController controller;
-        if (media is not null)
+        CodexRealtimeAttachmentOptions AttachmentOptions(DateTimeOffset? startBefore = null) => new()
         {
-            try
-            {
-                // The SDK owns the one authenticated signaling POST; the native peer sees only SDP/media.
-                var call = await voice.CreateRealtimeCallAsync(offer!, settings, ct);
-                providerCallDigest = LiveRealtimeLimits.Digest(call.CallId);
-                answer = call.AnswerSdp;
-                thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, session, call.CallId,
-                    "v3", owner, ct);
-                controller = voice.CreateRealtimeSessionController(store, thread.Id, session, owner,
-                    new CodexRealtimeAttachmentOptions
-                    {
-                        SessionId = session, VoiceSessionId = session, ExpectedAccountId = account,
-                    }, reconnectOptions);
-            }
-            catch (Exception error) when (error is not OutOfMemoryException)
-            {
-                throw new InvalidOperationException("Native WebRTC setup failed (" + error.GetType().Name + ").");
-            }
-        }
-        else
-            controller = voice.CreateDirectRealtimeSessionController(store, thread.Id, session, owner, settings, reconnectOptions);
-        await using var coordinator = new CodexRealtimeCoordinator(store, agent, rpc, controller,
-            thread.Id, session, owner, account, snapshot => new(model, ReasoningInstructions)
-            {
-                Identity = new(thread.Id.ToString(), thread.Id.ToString(), Guid.NewGuid().ToString()),
-                Tools = snapshot.Turns.Length == 0 ? [Tool] : [],
-                RequiredFirstFunction = snapshot.Turns.Length == 0 ? ToolName : null,
-            }, Execute, new() { DirectAudio = !webRtc, MaximumReasoningRequests = 2,
-                ChannelMode = CodexRealtimeReasoningChannelMode.BemTags });
+            SessionId = session, VoiceSessionId = session, ExpectedAccountId = account, StartBefore = startBefore,
+        };
+        LiveRealtimeLimits.UnattachedCallEnd? earlyEnd = null;
+        var setupCleanup = "no-known-call";
+        CodexRealtimeSessionController? controller = null;
+        CodexRealtimeCoordinator? coordinator = null;
+        CodexRealtimeCoordinator Coordinator() => coordinator ?? throw new InvalidOperationException("Native coordinator not initialized.");
         var observation = new VoiceObservation();
         var stages = new List<Stage>();
         Task<CodexRealtimeLifecycleStatus>? pump = null;
@@ -312,7 +293,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
-                Require(coordinator.ReasoningFailure is null && pump is { IsCompleted: false }, "active native pump");
+                Require(Coordinator().ReasoningFailure is null && pump is { IsCompleted: false }, "active native pump");
                 var current = await store.ReadAsync(thread.Id, ct);
                 Require(current.Turns.Length <= turnCount, "bounded turn count");
                 var stage = observation.Snapshot();
@@ -362,7 +343,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                 for (var offset = 0; offset < clip.Length; offset += 960)
                 {
                     ct.ThrowIfCancellationRequested();
-                    Require(coordinator.TryAppendAudio(clip.AsMemory(offset, Math.Min(960, clip.Length - offset))),
+                    Require(Coordinator().TryAppendAudio(clip.AsMemory(offset, Math.Min(960, clip.Length - offset))),
                         "bounded audio queue admission");
                     await Task.Delay(20, ct);
                 }
@@ -381,10 +362,36 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         {
             if (media is not null)
             {
+                step = "create provider call";
+                // The SDK owns the one authenticated signaling POST; never replay it.
+                var call = await voice.CreateRealtimeCallAsync(offer!, settings, ct);
+                earlyEnd = new(call.CallId);
+                providerCallDigest = LiveRealtimeLimits.Digest(call.CallId);
+                answer = call.AnswerSdp;
+                step = "register provider call";
+                thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, session, call.CallId,
+                    "v3", owner, ct);
+                controller = voice.CreateRealtimeSessionController(store, thread.Id, session, owner,
+                    AttachmentOptions(), reconnectOptions);
+            }
+            else
+                controller = voice.CreateDirectRealtimeSessionController(store, thread.Id, session, owner, settings, reconnectOptions);
+            coordinator = new CodexRealtimeCoordinator(store, agent, rpc, controller,
+                thread.Id, session, owner, account, snapshot => new(model, ReasoningInstructions)
+                {
+                    Identity = new(thread.Id.ToString(), thread.Id.ToString(), Guid.NewGuid().ToString()),
+                    Tools = snapshot.Turns.Length == 0 ? [Tool] : [],
+                    RequiredFirstFunction = snapshot.Turns.Length == 0 ? ToolName : null,
+                }, Execute, new() { DirectAudio = !webRtc, MaximumReasoningRequests = 2,
+                    ChannelMode = CodexRealtimeReasoningChannelMode.BemTags });
+            if (media is not null)
+            {
                 step = "apply provider SDP";
                 media.SetRemoteAnswer(answer!);
                 await media.ConnectAsync(openEvents: true, ct);
             }
+            step = "attach";
+            earlyEnd?.TransferToAttachment();
             Require(await coordinator.AttachAsync(ct) == CodexRealtimeLifecycleStatus.Attached, "provider attach");
             pump = coordinator.RunAsync(observer: observation.Observe, ct: ct);
             // Await the retained provider readiness event through the sole coordinator pump.
@@ -463,11 +470,36 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         finally
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-            if (!ended)
+            if (!ended && coordinator is not null && (earlyEnd is null || earlyEnd.AttachmentStarted))
             {
                 coordinator.InterruptReasoning();
                 try { ended = await coordinator.EndAsync(endOperation, endProvider, cleanup.Token) == CodexRealtimeLifecycleStatus.Ended; }
                 catch (Exception error) when (error is not OutOfMemoryException) { errorType ??= error.GetType().Name; }
+            }
+            if (!ended && earlyEnd is not null)
+            {
+                // Only compensate a call whose exact identity was received, before ANY normal
+                // attachment attempt. An ambiguous attach/end stays fenced, not replayed.
+                setupCleanup = earlyEnd.AttachmentStarted ? "attachment-owned-or-uncertain" : "not-admitted";
+                if (!earlyEnd.AttachmentStarted)
+                {
+                    try
+                    {
+                        if (await earlyEnd.TryEndAsync(async (id, cancel) =>
+                        {
+                            await using var attached = await voice.AttachExistingRealtimeCallAsync(id,
+                                AttachmentOptions(DateTimeOffset.UtcNow.AddSeconds(5)), cancel);
+                            Require(attached.CallId == id, "exact early cleanup call");
+                            await attached.Connection.CloseSessionAsync(cancel);
+                        }, cleanup.Token))
+                            setupCleanup = "close-write-completed";
+                    }
+                    catch (Exception error) when (error is not OutOfMemoryException)
+                    {
+                        setupCleanup = "close-outcome-unconfirmed";
+                        errorType ??= error.GetType().Name;
+                    }
+                }
             }
             try { await rpc.StopAsync(cleanup.Token); }
             catch (Exception error) when (error is not OutOfMemoryException) { outcome = "failed"; errorType ??= error.GetType().Name; }
@@ -477,6 +509,12 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                 try { await pump.WaitAsync(cleanup.Token); }
                 catch (Exception error) when (error is not OutOfMemoryException) { outcome = "failed"; errorType ??= error.GetType().Name; }
             }
+            try
+            {
+                if (coordinator is not null) await coordinator.DisposeAsync();
+                else if (controller is not null) await controller.DisposeAsync();
+            }
+            catch (Exception error) when (error is not OutOfMemoryException) { outcome = "failed"; errorType ??= error.GetType().Name; }
             var trace = JsonSerializer.SerializeToNode(new
             {
                 schemaVersion = 1, lane = "live", route = webRtc ? "chatgpt-native-webrtc-sideband" : "chatgpt-native-direct-websocket",
@@ -502,6 +540,8 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                 trace["attachmentBeforeId"] = firstAttachment?.ToString("D");
                 trace["attachmentAfterId"] = secondAttachment?.ToString("D");
                 trace["reattachedCallDigest"] = reattachedCallDigest;
+                // Failure-only diagnostics; never present a write as remote hangup confirmation.
+                if (outcome != "passed") trace["setupCleanup"] = setupCleanup;
             }
             await JsonSerializer.SerializeAsync(receipt, trace, cancellationToken: CancellationToken.None);
         }
