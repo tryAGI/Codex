@@ -32,9 +32,47 @@ jobs:
     with:
       project-path: Codex.slnx
       dotnet-version: 10.0.x
-      # Publication requires both the owner's switch and the independent acceptance gate.
-      publish: ${{ vars.NUGET_RELEASES == 'true' && needs.parity-release-readiness.outputs.ready == 'true' }}
+      # The reusable workflow's publish input uploads CI artifacts only.
+      # Public NuGet pushes below still require both parity readiness and the owner's switch.
+      publish: true
+      auto-stable-release: false
+      publish-stable: false
       additional-test-arguments: '--logger GitHubActions'
+
+  integration-package-smoke:
+    name: Consume the exact SDK package (offline)
+    needs: build-test-publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-packages-Linux
+          path: ${{ runner.temp }}/codex-package-artifacts
+      - name: Restore and run the package consumer without provider credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' packages < <(find "$RUNNER_TEMP/codex-package-artifacts" -type f -name 'tryAGI.Codex.*.nupkg' -print0)
+          if (( ${#packages[@]} != 1 )); then
+            echo "::error::Expected exactly one SDK package, got ${#packages[@]}."
+            exit 1
+          fi
+          package="${packages[0]}"
+          version="$(basename "$package" .nupkg)"
+          version="${version#tryAGI.Codex.}"
+          feed="$RUNNER_TEMP/codex-package-feed"
+          mkdir -p "$feed"
+          cp "$package" "$feed/"
+          project="samples/tryAGI.Codex.Sample/tryAGI.Codex.Sample.csproj"
+          dotnet restore "$project" --source "$feed" --packages "$RUNNER_TEMP/codex-package-cache" "-p:TryAgiCodexVersion=[$version]" -p:UseLocalProject=false
+          dotnet build "$project" --configuration Release --no-restore "-p:TryAgiCodexVersion=[$version]" -p:UseLocalProject=false
+          dotnet run --project "$project" --configuration Release --no-build --no-restore -- --offline-smoke
+          printf 'Verified integration package: tryAGI.Codex %s\n\n' "$version" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$package" >> "$GITHUB_STEP_SUMMARY"
 
   # Fails in seconds when the nuget.org trusted-publishing policy is missing or no longer matches, rather
   # than letting the whole build run and surfacing the mismatch as an HTTP 401 at the push. It declares no
@@ -56,7 +94,7 @@ jobs:
   # workflow file, so both pushes run here rather than inside the reusable workflow.
   nuget-trusted-publish:
     name: NuGet trusted publishing
-    needs: [build-test-publish, parity-release-readiness]
+    needs: [build-test-publish, integration-package-smoke, parity-release-readiness]
     if: github.event_name == 'push' && vars.NUGET_RELEASES == 'true' && needs.parity-release-readiness.outputs.ready == 'true'
     runs-on: ubuntu-latest
     permissions:

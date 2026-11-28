@@ -41,6 +41,19 @@ persistence. There is no built-in shell, browsing, sandboxing or fallback to pai
 
 ## Installation
 
+For basic integration, download the `nuget-packages-Linux` artifact from a successful
+[Build, test and publish workflow](https://github.com/tryAGI/Codex/actions/workflows/dotnet.yml)
+on the desired main revision. The consumer smoke job restores the exact built package from a
+fresh local NuGet source and exercises the native realtime API without credentials. Extract
+the SDK's `.nupkg` into a local feed and use its exact version in your project:
+
+```bash
+dotnet add package tryAGI.Codex --version <package-version> --source <local-feed>
+```
+
+The integration artifact is a preview, not a public NuGet release or certification of live
+provider behavior. For versions already published on NuGet:
+
 ```bash
 dotnet add package tryAGI.Codex --prerelease
 ```

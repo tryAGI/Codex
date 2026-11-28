@@ -3,11 +3,43 @@ using tryAGI.Codex;
 
 // Usage:
 //   dotnet run                       sign in with ChatGPT, then run one agent turn natively
+//   dotnet run -- --offline-smoke    verify the restored SDK without credentials or network requests
 //   dotnet run -- --app-server       drive an installed `codex app-server` instead
 //   dotnet run -- --live-credentials <dir>
 //                                    sign in and write only a short-lived access token and the account ID
 //                                    to <dir> for scripts/run-authenticated-live-tests.sh; the refresh token is discarded
 var model = Environment.GetEnvironmentVariable("CODEX_MODEL") ?? "gpt-6.1-sol";
+
+if (args.Contains("--offline-smoke"))
+{
+    // Exercise the public API of the restored package, without opening a connection.
+    var settings = new CodexRealtimeSessionOptions("Offline package smoke");
+    if (settings.Protocol != "v3" || string.IsNullOrWhiteSpace(settings.Model) ||
+        !CodexProtocolCatalog.Voices.Contains(settings.Voice))
+        throw new InvalidOperationException("Realtime defaults or embedded protocol catalog are unavailable.");
+
+    var audio = new CodexRealtimeEvent("output_audio.delta", Json("""
+        {"type":"output_audio.delta","audio":"AwAEAA=="}
+        """), 0) { Protocol = "v3" };
+    var transcript = new CodexRealtimeEvent("input_transcript.added", Json("""
+        {"type":"input_transcript.added","item":{"text":"offline voice"}}
+        """), 0) { Protocol = "v3" };
+    var delegation = new CodexRealtimeEvent("delegation.created", Json("""
+        {"type":"delegation.created","item":{"type":"delegation","target":"client","id":"offline_handoff","content":[{"type":"input_text","text":"verify package"}]}}
+        """), 0) { Protocol = "v3" };
+    if (audio.Audio is not { SampleRate: 24000, Channels: 1 } pcm ||
+        !pcm.Pcm16.Span.SequenceEqual(new byte[] { 3, 0, 4, 0 }) ||
+        transcript.Transcript is not { Role: "user", Text: "offline voice" } ||
+        delegation.Delegation is not { Id: "offline_handoff" })
+        throw new InvalidOperationException("Realtime event projection failed.");
+
+    foreach (var method in new[] { "start", "appendAudio", "appendText", "appendSpeech", "list", "listVoices", "stop" })
+        if (!CodexThreadRpc.Handles("thread/realtime/" + method))
+            throw new InvalidOperationException("Missing native realtime RPC: " + method);
+
+    Console.WriteLine("Native realtime package smoke passed (offline; no provider requests).");
+    return;
+}
 
 if (args.Contains("--app-server"))
 {
