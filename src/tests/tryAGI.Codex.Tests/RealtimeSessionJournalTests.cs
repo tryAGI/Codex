@@ -50,6 +50,65 @@ public sealed class RealtimeSessionJournalTests
         => Assert.Single(thread.RealtimeSessions ?? []);
 
     [Fact]
+    public async Task LiveDecisionAdmissionSurvivesLostReceiptAndAttachmentReplacement()
+    {
+        var (storage, store, thread) = await SetupAsync();
+        var attachment = Guid.NewGuid();
+        thread = await store.AttachRealtimeSessionAsync(thread.Id, thread.Revision, "session", "owner", attachment, Ct);
+        var selection = new CodexLiveDecisionSelection("input_1", "session.input_transcript.delta", "trigger_1",
+            CodexLiveDecisionRoute.Reasoning, new string('a', 64), new string('b', 64));
+        storage.ThrowAfterCommit = true;
+        await Assert.ThrowsAsync<IOException>(() => store.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+            "session", "owner", attachment, selection, Ct));
+
+        var recovered = new CodexThreadStore(storage, "account");
+        thread = await recovered.ReadAsync(thread.Id, Ct);
+        var stored = Assert.Single(Session(thread).LiveDecisionAdmissions!);
+        Assert.Equal(attachment, stored.AttachmentId);
+        Assert.Equal(CodexLiveDecisionRoute.Reasoning, stored.Route);
+        Assert.False((await recovered.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+            "session", "owner", attachment, selection, Ct)).Admitted);
+        Assert.Equal(thread.Revision, (await recovered.ReadAsync(thread.Id, Ct)).Revision);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => recovered.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+            "session", "owner", attachment, selection with { Route = CodexLiveDecisionRoute.Speech }, Ct));
+
+        thread = await recovered.DetachRealtimeSessionAsync(thread.Id, thread.Revision, "session", "owner", attachment, Ct);
+        var successor = Guid.NewGuid();
+        thread = await recovered.AttachRealtimeSessionAsync(thread.Id, thread.Revision, "session", "owner", successor, Ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => recovered.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+            "session", "owner", attachment, selection, Ct));
+        Assert.False((await recovered.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+            "session", "owner", successor, selection, Ct)).Admitted);
+        var next = await recovered.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+            "session", "owner", successor, selection with { SourceEventId = "input_2", Route = CodexLiveDecisionRoute.None }, Ct);
+        Assert.True(next.Admitted);
+        thread = await recovered.ReadAsync(thread.Id, Ct);
+        Assert.Equal(2, Session(thread).LiveDecisionAdmissions!.Length);
+        Assert.Empty(thread.Turns);
+    }
+
+    [Fact]
+    public async Task CompetingLiveDecisionOwnersCannotBothAdmitTheSameSource()
+    {
+        var (storage, store, thread) = await SetupAsync();
+        var attachment = Guid.NewGuid();
+        thread = await store.AttachRealtimeSessionAsync(thread.Id, thread.Revision, "session", "owner", attachment, Ct);
+        var selected = new CodexLiveDecisionSelection("source", "session.input_transcript.delta", "trigger",
+            CodexLiveDecisionRoute.Speech, new string('a', 64), new string('c', 64));
+        var second = new CodexThreadStore(storage, "account");
+        async Task<bool> Attempt(CodexThreadStore writer)
+        {
+            try { return (await writer.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+                "session", "owner", attachment, selected, Ct)).Admitted; }
+            catch (CodexThreadConflictException) { return false; }
+        }
+        Assert.Single(await Task.WhenAll(Attempt(store), Attempt(second)), admitted => admitted);
+        thread = await second.ReadAsync(thread.Id, Ct);
+        Assert.Single(Session(thread).LiveDecisionAdmissions!);
+        Assert.Empty(thread.Turns);
+    }
+
+    [Fact]
     public async Task TwoAttachersAreFencedAndOldAttachmentCannotBeReused()
     {
         var (storage, store, thread) = await SetupAsync();

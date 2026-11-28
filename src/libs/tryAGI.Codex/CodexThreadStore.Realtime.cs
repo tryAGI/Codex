@@ -44,6 +44,10 @@ public sealed record CodexStoredRealtimeSession(
     /// <summary>Durable start-or-steer receipts. A receipt never grants permission to replay provider dispatch.</summary>
     public CodexStoredRealtimeHandoffAdmission[]? HandoffAdmissions { get; init; }
 
+    /// <summary>Optional Live Decisions routing receipts. They do not authorize replay or provider effects.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CodexStoredRealtimeDecisionAdmission[]? LiveDecisionAdmissions { get; init; }
+
     /// <summary>Immutable backing model mode instructions for this logical call.</summary>
     public CodexRealtimeModeInstructions? ModeInstructions { get; init; }
 
@@ -339,6 +343,7 @@ public sealed partial class CodexThreadStore
                 throw new InvalidDataException("Invalid realtime session journal.");
             CodexRealtimeModeContext.Validate(session.ModeInstructions);
             ValidateRealtimeHandoffAdmissions(session);
+            ValidateLiveDecisionAdmissions(session);
             open = session.State != "ended";
         }
     }

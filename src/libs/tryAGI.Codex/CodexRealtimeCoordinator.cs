@@ -169,6 +169,57 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
     /// <summary>Queue explicit standalone speech without manufacturing a user message.</summary>
     public bool TryAppendSpeech(string text) => TryControl(text, true, "developer");
 
+    /// <summary>Admit an explicitly selected Live decision against the exact observed source
+    /// event and current attachment generation. This records only a routing intent; it does not
+    /// grant tool or paid-provider authorization, fabricate a delegation, or dispatch reasoning.
+    /// A stale generation returns null; an already admitted source returns Admitted=false.
+    /// Never dispatch after a failed or ambiguous admission.</summary>
+    public async Task<CodexLiveDecisionAdmission?> AdmitLiveDecisionAsync(CodexLiveDecisionPolicy policy,
+        CodexRealtimeEvent source, CodexRealtimeEvent completed, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(completed);
+        var selected = policy.Select(source, completed);
+        if (selected is null || source.StaleForFeedback || completed.StaleForFeedback ||
+            source.Admission is not { } original || completed.Admission is not { } decision ||
+            !ReferenceEquals(original.Stamp, decision.Stamp)) return null;
+
+        RunState run;
+        Guid attachment;
+        lock (gate)
+        {
+            if (disposed || current is not { } active || controller.AttachmentId is not { } attached ||
+                !active.Connection.IsFeedbackAdmissionCurrent(original) ||
+                !active.Connection.IsFeedbackAdmissionCurrent(decision)) return null;
+            run = active;
+            attachment = attached;
+        }
+
+        bool Current()
+        {
+            lock (gate)
+                return !disposed && current == run && controller.AttachmentId == attachment &&
+                    run.Connection.IsFeedbackAdmissionCurrent(original) &&
+                    run.Connection.IsFeedbackAdmissionCurrent(decision);
+        }
+
+        for (var attempt = 0; ; attempt++)
+        {
+            var thread = await ReadBoundAsync(ct).ConfigureAwait(false);
+            if (!Current()) return null;
+            try
+            {
+                var admission = await store.AdmitLiveDecisionAsync(thread.Id, thread.Revision,
+                    sessionId, ownerId, attachment, selected, ct).ConfigureAwait(false);
+                // A committed decision may become stale before the owner receives its receipt.
+                // Keep it consumed and never release an action for that retired generation.
+                return Current() ? admission : null;
+            }
+            catch (CodexThreadConflictException) when (attempt < 3) { }
+        }
+    }
+
     /// <summary>Queue explicitly authored quiet reasoning status if the current V3 handoff permits it.</summary>
     public bool TryAppendReasoningStatus(string text)
     {

@@ -85,23 +85,37 @@ internal static class CodexLiveFeatures
 
     public static CodexLiveDecisionEvent? ReadDecision(JsonElement payload)
     {
-        if (CodexRealtimeProtocol.Text(payload, "type") != "decision.event" ||
-            !payload.TryGetProperty("event", out var inner) || CodexRealtimeProtocol.Text(inner, "type") != "decision.completed" ||
+        if (!UniqueObject(payload) || CodexRealtimeProtocol.Text(payload, "type") != "decision.event" ||
+            !payload.TryGetProperty("event", out var inner) || !UniqueObject(inner) ||
+            CodexRealtimeProtocol.Text(inner, "type") != "decision.completed" ||
             !inner.TryGetProperty("decision", out var decision)) return null;
         var answers = ReadAnswers(decision);
         if (answers is null) return null;
         static string? Id(JsonElement p, string name) => CodexRealtimeProtocol.Text(p, name) is { } value && Identifier(value) ? value : null;
-        return new(Id(payload, "source_event_id"), Id(payload, "source_event_type"), Id(payload, "trigger_id"), answers);
+        var source = Id(payload, "source_event_id");
+        var sourceType = Id(payload, "source_event_type");
+        var trigger = Id(payload, "trigger_id");
+        if (source is null || trigger is null || sourceType is not ("session.input_transcript.delta" or "session.output_transcript.delta"))
+            return null;
+        return new(source, sourceType, trigger, answers);
+    }
+
+    internal static bool UniqueObject(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object) return false;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        return value.EnumerateObject().All(property => names.Add(property.Name));
     }
 
     public static IReadOnlyList<CodexLiveDecisionAnswer>? ReadAnswers(JsonElement decision)
     {
-        if (decision.ValueKind != JsonValueKind.Object || !decision.TryGetProperty("answers", out var answers) ||
+        if (!UniqueObject(decision) || !decision.TryGetProperty("answers", out var answers) ||
             answers.ValueKind != JsonValueKind.Array || answers.GetArrayLength() is < 1 or > 8) return null;
         var result = new List<CodexLiveDecisionAnswer>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var answer in answers.EnumerateArray())
         {
+            if (!UniqueObject(answer)) return null;
             var name = CodexRealtimeProtocol.Text(answer, "name"); var choice = CodexRealtimeProtocol.Text(answer, "choice");
             if (CodexRealtimeProtocol.Text(answer, "type") != "choice" || !Identifier(name, 64) || !Identifier(choice, 64) || !names.Add(name ?? "")) return null;
             double? confidence = null;

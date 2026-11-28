@@ -148,6 +148,11 @@ public sealed record CodexRealtimeEvent(string Type, JsonElement Payload, double
         ? new(handoff.HandoffId, handoff.InputTranscript)
         : Protocol is null or "v2" ? CodexRealtimeGaProtocol.ReadDelegation(Payload) : null;
 
+    /// <summary>Correlated completed Live Decisions extension receipt, not a pinned Rust delegation
+    /// or provider capability proof. Only explicit V3 events are projected.</summary>
+    public CodexLiveDecisionEvent? Decision => Protocol == "v3" && Type == "decision.event"
+        ? CodexLiveFeatures.ReadDecision(Payload) : null;
+
     /// <summary>The transcript fragment carried by this event, if any.</summary>
     public CodexRealtimeTranscript? Transcript => Protocol == "v3" ? CodexRealtimeProtocol.ReadTranscript(Payload)
         : Protocol is "v1" or "v2" ? (RecognizedByRust ? CodexRealtimeGaProtocol.ReadTranscript(Payload) : null)

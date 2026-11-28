@@ -11,6 +11,76 @@ public sealed class RealtimeEventParityTests
         return new(payload.GetProperty("type").GetString()!, payload, 0) { Protocol = protocol };
     }
 
+    private static CodexLiveDecisionPolicy DecisionPolicy()
+        => new("trigger_1", new("session.input_transcript.delta",
+            [new("route", "Select a route.", ["reasoning", "speech", "none"]),
+             new("topic", "Select a topic.", ["code", "other"])]), "route",
+            new Dictionary<string, CodexLiveDecisionRoute>
+            {
+                ["reasoning"] = CodexLiveDecisionRoute.Reasoning,
+                ["speech"] = CodexLiveDecisionRoute.Speech,
+                ["none"] = CodexLiveDecisionRoute.None,
+            });
+
+    private static string DecisionPayload(string choice, string source = "source_1", string trigger = "trigger_1")
+        => JsonSerializer.Serialize(new
+        {
+            type = "decision.event", source_event_id = source,
+            source_event_type = "session.input_transcript.delta", trigger_id = trigger,
+            @event = new
+            {
+                type = "decision.completed",
+                decision = new { answers = new[]
+                {
+                    new { type = "choice", name = "route", choice },
+                    new { type = "choice", name = "topic", choice = "code" },
+                } },
+            },
+        });
+
+    [Theory]
+    [InlineData("reasoning", CodexLiveDecisionRoute.Reasoning)]
+    [InlineData("speech", CodexLiveDecisionRoute.Speech)]
+    [InlineData("none", CodexLiveDecisionRoute.None)]
+    public void LiveDecisionSelectsOnlyHostConfiguredRoute(string choice, CodexLiveDecisionRoute route)
+    {
+        var source = Event("v3", """{"type":"session.input_transcript.delta","event_id":"source_1","delta":"synthetic"}""");
+        var item = Event("v3", DecisionPayload(choice));
+        Assert.False(item.RecognizedByRust);
+        Assert.Null(item.Delegation);
+        Assert.Equal("source_1", item.Decision?.SourceEventId);
+        Assert.Equal("trigger_1", item.Decision?.TriggerId);
+        var selection = Assert.IsType<CodexLiveDecisionSelection>(DecisionPolicy().Select(source, item));
+        Assert.Equal(route, selection.Route);
+        Assert.Equal(64, selection.DecisionSha256.Length);
+        Assert.Equal(64, selection.SourceSha256.Length);
+        Assert.Null(Event("v2", DecisionPayload(choice)).Decision);
+    }
+
+    [Fact]
+    public void LiveDecisionRejectsUnboundIncompleteAndAmbiguousReceipts()
+    {
+        var source = Event("v3", """{"type":"session.input_transcript.delta","event_id":"source_1","delta":"synthetic"}""");
+        var policy = DecisionPolicy();
+        var valid = DecisionPayload("reasoning");
+        foreach (var bad in new[]
+        {
+            DecisionPayload("unadvertised"), DecisionPayload("reasoning", "other"), DecisionPayload("reasoning", trigger: "other"),
+            valid.Replace("session.input_transcript.delta", "session.output_transcript.delta", StringComparison.Ordinal),
+            valid.Replace("decision.completed", "decision.delta", StringComparison.Ordinal),
+            valid.Replace("""{"type":"choice","name":"topic","choice":"code"}""", """{"type":"choice","name":"route","choice":"speech"}""", StringComparison.Ordinal),
+            valid.Replace("\"source_event_id\":\"source_1\"", "\"source_event_id\":\"other\",\"source_event_id\":\"source_1\"", StringComparison.Ordinal),
+            """{"type":"decision.event","event":null}""",
+            """{"type":"decision.event","event":{"type":"decision.completed","decision":{"answers":[null]}}}""",
+        })
+            Assert.Null(policy.Select(source, Event("v3", bad)));
+        Assert.Null(policy.Select(source with { Protocol = "v2" }, Event("v3", valid)));
+        var missing = valid.Replace("""{"type":"choice","name":"topic","choice":"code"}""", """{"type":"choice","name":"unknown","choice":"code"}""", StringComparison.Ordinal);
+        Assert.Null(policy.Select(source, Event("v3", missing)));
+        var duplicateSource = Event("v3", """{"type":"session.input_transcript.delta","event_id":"other","event_id":"source_1"}""");
+        Assert.Null(policy.Select(duplicateSource, Event("v3", valid)));
+    }
+
     // Each event name is taken from the three upstream Rust parser match arms.
     [Theory]
     [InlineData("v1", "session.updated")]
