@@ -71,6 +71,57 @@ public sealed class RealtimeStartupContextTests
         Assert.DoesNotContain("unpaired", context);
         Assert.DoesNotContain("old handoff", context);
     }
+    [Theory]
+    [InlineData("omitted", true)]
+    [InlineData("null", true)]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public async Task RpcStartupContextOptOutDoesNotReadOwnerMetadataOrAlterPrompt(string setting, bool include)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var settings = JsonDocument.Parse("{}");
+        var store = new CodexThreadStore(new RealtimeHistoryTests.Storage(), "account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), settings.RootElement, ct);
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            settings.RootElement, (_, _, _) => throw new InvalidOperationException("Unexpected inference."),
+            (_, _) => Task.CompletedTask);
+        CodexNativeRealtimeStart? captured = null;
+        var metadataReads = 0;
+        rpc.EnableRealtime((request, _) =>
+        {
+            captured = request;
+            // Inspect the real RPC request without opening any transport or model request.
+            throw new InvalidOperationException("fixture stops before transport");
+        }, (ownerThread, _) =>
+        {
+            Assert.Equal(thread.Id, ownerThread.Id);
+            Assert.Equal(thread.AccountId, ownerThread.AccountId);
+            metadataReads++;
+            return Task.FromResult<CodexRealtimeStartupMetadata?>(new("trusted recent work", "trusted workspace"));
+        });
+        var p = new System.Text.Json.Nodes.JsonObject
+        {
+            ["threadId"] = thread.Id.ToString(),
+            ["outputModality"] = "audio",
+            ["prompt"] = "explicit prompt",
+        };
+        if (setting != "omitted") p["includeStartupContext"] = setting == "null" ? null :
+            System.Text.Json.Nodes.JsonValue.Create(setting == "true");
+        var failure = await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+            rpc.InvokeAsync("thread/realtime/start", JsonSerializer.SerializeToElement(p), ct));
+        Assert.Equal("fixture stops before transport", failure.Message);
+        var request = Assert.IsType<CodexNativeRealtimeStart>(captured);
+        Assert.Equal(include ? 1 : 0, metadataReads);
+        if (include)
+        {
+            Assert.StartsWith("explicit prompt\n\n<startup_context>", request.SessionOptions.Instructions);
+            Assert.Contains("trusted recent work", request.SessionOptions.Instructions);
+            Assert.Contains("trusted workspace", request.SessionOptions.Instructions);
+        }
+        else Assert.Equal("explicit prompt", request.SessionOptions.Instructions);
+        Assert.Equal(thread.Revision, (await store.ReadAsync(thread.Id, ct)).Revision);
+    }
+
     [Fact]
     public void EmptyContextDoesNotAddInstructionsAndDeveloperMessagesAreExcluded()
     {
