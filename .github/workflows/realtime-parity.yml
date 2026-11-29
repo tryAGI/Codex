@@ -28,7 +28,7 @@ jobs:
       - name: Generate deterministic report
         run: python3 -B scripts/realtime-parity.py report > realtime-parity-report.json
       - name: Store machine-readable report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: realtime-parity-report
           path: realtime-parity-report.json
@@ -47,7 +47,7 @@ jobs:
         run: python3 -B scripts/realtime_parity_evidence.py run --output realtime-parity-offline-receipt.json
       - name: Store sanitized per-case evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: realtime-parity-offline-receipt
           path: realtime-parity-offline-receipt.json
