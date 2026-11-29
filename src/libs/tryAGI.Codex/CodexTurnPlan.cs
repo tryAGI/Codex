@@ -4,14 +4,17 @@ using System.Text.Json;
 namespace tryAGI.Codex;
 
 /// <summary>Local plan state tool. It cannot authorize filesystem, process or device effects.</summary>
-internal static class CodexTurnPlan
+public static class CodexTurnPlan
 {
+    /// <summary>Name of the local plan-update tool.</summary>
     public const string ToolName = "update_plan";
+    /// <summary>Tool definition for recording task progress.</summary>
     public static JsonElement Tool { get; } = Parse("""
         {"type":"function","name":"update_plan","description":"Update the current task plan. This records progress only and grants no action permissions.",
         "parameters":{"type":"object","properties":{"explanation":{"type":"string"},"plan":{"type":"array","items":{"type":"object","properties":{"step":{"type":"string"},"status":{"type":"string","enum":["pending","in_progress","completed"]}},"required":["step","status"],"additionalProperties":false}}},"required":["plan"],"additionalProperties":false}}
         """);
 
+    /// <summary>Validate a bounded plan and publish the progress update.</summary>
     public static async Task<CodexToolOutput> ExecuteAsync(string arguments, Func<JsonElement, Task> publish,
         CancellationToken cancellationToken = default)
     {

@@ -6,23 +6,32 @@ namespace tryAGI.Codex;
 
 /// <summary>Immutable, value-comparable settings collection; identical imports do not restart live voice.</summary>
 [JsonConverter(typeof(CodexRealtimeInitialItems.Converter))]
-internal sealed class CodexRealtimeInitialItems : IReadOnlyList<CodexRealtimeInitialItem>, IEquatable<CodexRealtimeInitialItems>
+public sealed class CodexRealtimeInitialItems : IReadOnlyList<CodexRealtimeInitialItem>, IEquatable<CodexRealtimeInitialItems>
 {
     private readonly CodexRealtimeInitialItem[] items;
+    /// <summary>Create an immutable, validated copy of the seed messages.</summary>
     public CodexRealtimeInitialItems(IEnumerable<CodexRealtimeInitialItem> items)
     {
         this.items = items.ToArray();
         CodexRealtimeStartupContext.ValidateInitialItems(this.items);
     }
+    /// <summary>Number of initial messages.</summary>
     public int Count => items.Length;
+    /// <summary>Get the message at the specified index.</summary>
     public CodexRealtimeInitialItem this[int index] => items[index];
+    /// <summary>Enumerate the initial messages.</summary>
     public IEnumerator<CodexRealtimeInitialItem> GetEnumerator() => ((IEnumerable<CodexRealtimeInitialItem>)items).GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    /// <summary>Compare initial messages by value.</summary>
     public bool Equals(CodexRealtimeInitialItems? other) => other is not null && items.SequenceEqual(other.items);
+    /// <summary>Compare initial messages by value.</summary>
     public override bool Equals(object? obj) => obj is CodexRealtimeInitialItems other && Equals(other);
+    /// <summary>Get a hash of the initial message values.</summary>
     public override int GetHashCode() { var hash = new HashCode(); foreach (var item in items) hash.Add(item); return hash.ToHashCode(); }
+    /// <summary>JSON converter for the bounded initial-message array.</summary>
     public sealed class Converter : JsonConverter<CodexRealtimeInitialItems>
     {
+        /// <summary>Read and validate a JSON array of initial messages.</summary>
         public override CodexRealtimeInitialItems Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
         {
             using var document = JsonDocument.ParseValue(ref reader);
@@ -47,6 +56,7 @@ internal sealed class CodexRealtimeInitialItems : IReadOnlyList<CodexRealtimeIni
             }
             return new(result);
         }
+        /// <summary>Write the initial-message array.</summary>
         public override void Write(Utf8JsonWriter writer, CodexRealtimeInitialItems value, JsonSerializerOptions options)
         {
             writer.WriteStartArray();

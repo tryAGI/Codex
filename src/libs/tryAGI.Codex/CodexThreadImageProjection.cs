@@ -4,10 +4,11 @@ using System.Text.Json.Nodes;
 namespace tryAGI.Codex;
 
 /// <summary>Retain text, identities and provenance without duplicating inference image pixels.</summary>
-internal static class CodexThreadImageProjection
+public static class CodexThreadImageProjection
 {
     // One-to-one history projection: preserve ordering, provenance and tool receipts,
     // while pixel payloads live only in the active inference request.
+    /// <summary>Project a history item without retaining inference image pixels.</summary>
     public static JsonElement Redact(JsonElement item)
     {
         JsonNode? Project(JsonNode? node)

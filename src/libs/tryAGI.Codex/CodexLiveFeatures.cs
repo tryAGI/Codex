@@ -35,8 +35,9 @@ public sealed record CodexLiveDecisionEvent(string? SourceEventId, string? Sourc
 public sealed record CodexPromptVoice(string Id, string Name, string Prompt);
 
 /// <summary>Explicit opt-in Live API fields. Sending them is not evidence of Codex OAuth support.</summary>
-internal static class CodexLiveFeatures
+public static class CodexLiveFeatures
 {
+    /// <summary>Build the bounded provider decision-trigger array.</summary>
     public static JsonArray Triggers(IReadOnlyList<CodexLiveDecisionTrigger> triggers)
     {
         if (triggers.Count is < 1 or > 2) throw new ArgumentException("Use one or two bounded transcript triggers.");
@@ -52,6 +53,7 @@ internal static class CodexLiveFeatures
         return result;
     }
 
+    /// <summary>Build the bounded provider choice-question array.</summary>
     public static JsonArray Questions(IReadOnlyList<CodexLiveChoiceQuestion> questions)
     {
         if (questions.Count is < 1 or > 8) throw new ArgumentException("Use 1..8 choice questions.");
@@ -70,9 +72,11 @@ internal static class CodexLiveFeatures
         return result;
     }
 
+    /// <summary>Check the length and syntax of a provider identifier.</summary>
     public static bool Identifier(string? value, int maximum = 128) => value is { Length: > 0 } && value.Length <= maximum &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 
+    /// <summary>Build a custom-voice definition without sending it.</summary>
     public static JsonObject PromptVoice(string name, string prompt, string? scriptHint = null)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 100 || string.IsNullOrWhiteSpace(prompt) || prompt.Length > 4000 ||
@@ -83,6 +87,7 @@ internal static class CodexLiveFeatures
         return result;
     }
 
+    /// <summary>Read a recognized provider decision event.</summary>
     public static CodexLiveDecisionEvent? ReadDecision(JsonElement payload)
     {
         if (!UniqueObject(payload) || CodexRealtimeProtocol.Text(payload, "type") != "decision.event" ||
@@ -107,6 +112,7 @@ internal static class CodexLiveFeatures
         return value.EnumerateObject().All(property => names.Add(property.Name));
     }
 
+    /// <summary>Read choices and optional confidence from a decision payload.</summary>
     public static IReadOnlyList<CodexLiveDecisionAnswer>? ReadAnswers(JsonElement decision)
     {
         if (!UniqueObject(decision) || !decision.TryGetProperty("answers", out var answers) ||

@@ -4,13 +4,14 @@ using System.Text;
 namespace tryAGI.Codex;
 
 /// <summary>Net content diff from verified worker captures. Never parses model claims as effects.</summary>
-internal sealed class CodexTurnDiff
+public sealed class CodexTurnDiff
 {
     private const int MaximumBytes = 524_288;
     private readonly Dictionary<string, CodexWorkspaceDiffFile> files = new(StringComparer.Ordinal);
     private readonly object gate = new();
     private string? root;
 
+    /// <summary>Aggregate a verified applied patch into the turn's net content diff.</summary>
     public string Apply(CodexWorkspacePatchResult result)
     {
         ArgumentNullException.ThrowIfNull(result);

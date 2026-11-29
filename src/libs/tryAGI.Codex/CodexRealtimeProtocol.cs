@@ -209,7 +209,7 @@ public sealed record CodexRealtimeAudio(ReadOnlyMemory<byte> Pcm16, int SampleRa
 public sealed record CodexRealtimeError(string? EventId, string? Code, string? Kind, string? Parameter);
 
 /// <summary>Frameless bidi (Codex realtime V3) wire shapes, pinned in UPSTREAM.md.</summary>
-internal static class CodexRealtimeProtocol
+public static class CodexRealtimeProtocol
 {
     /// <summary>V3 update intentionally omits model, matching upstream methods_frameless_bidi.
     /// Sending this command does not prove acceptance: retain session.updated/error receipts.</summary>
@@ -221,12 +221,14 @@ internal static class CodexRealtimeProtocol
         if (options.LiveCustomVoiceId is not null) session.Remove("audio"); // Never reset a saved custom voice on sleep/wake.
         return new JsonObject { ["type"] = "session.update", ["session"] = session };
     }
+    /// <summary>Build a bounded 24 kHz mono PCM16 append event.</summary>
     public static JsonObject AudioAppend(ReadOnlySpan<byte> pcm16)
     {
         if (pcm16.Length is <= 0 or > 262144 || pcm16.Length % 2 != 0)
             throw new ArgumentException("Audio must contain bounded PCM16 samples at 24kHz mono.", nameof(pcm16));
         return new JsonObject { ["type"] = "input_audio.append", ["audio"] = Convert.ToBase64String(pcm16) };
     }
+    /// <summary>Read a recognized V3 output audio frame.</summary>
     public static CodexRealtimeAudio? ReadAudio(JsonElement payload)
     {
         if (Text(payload, "type") != "output_audio.delta") return null;
@@ -240,6 +242,7 @@ internal static class CodexRealtimeProtocol
         // Pinned frameless parser supplies 24kHz mono and no item/sample-boundary ID.
         return new(bytes);
     }
+    /// <summary>Read a recognized V3 transcript delta or final.</summary>
     public static CodexRealtimeTranscript? ReadTranscript(JsonElement payload)
     {
         var type = Text(payload, "type");
@@ -256,6 +259,7 @@ internal static class CodexRealtimeProtocol
             return new((Text(turn, "role") ?? throw new InvalidDataException("Required data was null.")), text, true) { ReplaceFinalText = true };
         return null;
     }
+    /// <summary>Read a recognized provider error without retaining private content.</summary>
     public static CodexRealtimeError? ReadError(JsonElement payload)
     {
         if (Text(payload, "type") != "error") return null;
@@ -290,6 +294,7 @@ internal static class CodexRealtimeProtocol
             throw new ArgumentException("Invalid realtime session identity.", parameterName);
     }
 
+    /// <summary>Build the validated realtime session wire configuration.</summary>
     public static JsonObject Session(CodexRealtimeSessionOptions options, bool chatGptCall = true)
     {
         ValidateSessionOptions(options);
@@ -415,6 +420,7 @@ internal static class CodexRealtimeProtocol
             .Replace("~", "%7E", StringComparison.Ordinal);
     }
 
+    /// <summary>Read a recognized realtime delegation event.</summary>
     public static CodexDelegation? ReadDelegation(JsonElement payload)
     {
         if (Text(payload, "type") != "delegation.created" || !payload.TryGetProperty("item", out var item) ||
@@ -423,6 +429,7 @@ internal static class CodexRealtimeProtocol
         return new(id, string.Concat(content.EnumerateArray().Where(x => Text(x, "type") == "input_text").Select(x => Text(x, "text") ?? "")));
     }
 
+    /// <summary>Split a text context append into bounded UTF-8 wire events.</summary>
     public static IEnumerable<JsonObject> Context(string text, string? delegationId = null, string? channel = "speakable")
     {
         if (channel is not (null or "speakable" or "commentary")) throw new ArgumentException("Unknown context channel.", nameof(channel));
@@ -448,6 +455,7 @@ internal static class CodexRealtimeProtocol
         if (chunk.Length > 0 || text.Length == 0) yield return chunk.ToString();
     }
 
+    /// <summary>Read a string property from an object, or null.</summary>
     public static string? Text(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object &&
         value.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.String ? item.GetString() : null;
 

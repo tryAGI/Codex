@@ -4,9 +4,11 @@ using System.Text.Json.Nodes;
 namespace tryAGI.Codex;
 
 /// <summary>Public GA Realtime wire protocol. Raw events and session fields remain available alongside typed helpers.</summary>
-internal static class CodexRealtimeGaProtocol
+public static class CodexRealtimeGaProtocol
 {
+    /// <summary>Supported GA realtime voices.</summary>
     public static IReadOnlyList<string> Voices => CodexProtocolCatalog.V2Voices;
+    /// <summary>Build a GA session configuration without sending it.</summary>
     public static JsonObject Session(CodexRealtimeSessionOptions options)
     {
         if (options.Protocol != "v2") throw new ArgumentException("GA Realtime requires protocol v2.");
@@ -74,24 +76,45 @@ internal static class CodexRealtimeGaProtocol
         if (!parent.ContainsKey(key)) parent[key] = new JsonObject();
         return parent[key] as JsonObject ?? throw new ArgumentException(key + " must be an object.");
     }
+    /// <summary>Build a GA session update omitting immutable identity fields.</summary>
     public static JsonObject SessionUpdate(CodexRealtimeSessionOptions options)
     {
         var session = Session(options);
         session.Remove("id"); session.Remove("model");
         return new() { ["type"] = "session.update", ["session"] = session };
     }
+    /// <summary>Change GA output modality without resending voice/model or restarting microphone transcription.</summary>
+    public static JsonObject OutputModalityUpdate(CodexRealtimeSessionOptions options)
+    {
+        var session = Session(options);
+        return new JsonObject
+        {
+            ["type"] = "session.update",
+            ["session"] = new JsonObject
+            {
+                ["type"] = "realtime",
+                ["output_modalities"] = session["output_modalities"]?.DeepClone()
+                    ?? throw new InvalidDataException("GA output modalities were not configured."),
+            },
+        };
+    }
+
+    /// <summary>Encode a bounded PCM16 audio append event.</summary>
     public static JsonObject AudioAppend(ReadOnlySpan<byte> pcm)
     {
         var result = CodexRealtimeProtocol.AudioAppend(pcm); result["type"] = "input_audio_buffer.append"; return result;
     }
+    /// <summary>Build a conversation message with the requested role.</summary>
     public static JsonObject Message(string role, string text, bool preserveDeveloperRole = false)
     {
         if (role is not ("user" or "assistant" or "developer" or "system")) throw new ArgumentException("Unsupported message role.");
         return new() { ["type"] = "conversation.item.create", ["item"] = new JsonObject { ["type"] = "message", ["role"] = role == "developer" && !preserveDeveloperRole ? "system" : role,
             ["content"] = new JsonArray(new JsonObject { ["type"] = role == "assistant" ? "output_text" : "input_text", ["text"] = text }) } };
     }
+    /// <summary>Build a function call output correlated to its call ID.</summary>
     public static JsonObject FunctionOutput(string callId, string output) => new() { ["type"] = "conversation.item.create", ["item"] = new JsonObject
     { ["type"] = "function_call_output", ["call_id"] = callId, ["output"] = output } };
+    /// <summary>Read a recognized GA or legacy audio frame.</summary>
     public static CodexRealtimeAudio? ReadAudio(JsonElement payload)
     {
         var type = CodexRealtimeProtocol.Text(payload, "type");
@@ -118,6 +141,7 @@ internal static class CodexRealtimeGaProtocol
             SamplesPerChannel = CodexRealtimeEventProjections.Unsigned(payload, "samples_per_channel"),
         };
     }
+    /// <summary>Read a recognized GA transcript delta or final event.</summary>
     public static CodexRealtimeTranscript? ReadTranscript(JsonElement payload)
     {
         var type = CodexRealtimeProtocol.Text(payload, "type");

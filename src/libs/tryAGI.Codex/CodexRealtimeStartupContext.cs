@@ -9,13 +9,18 @@ public sealed record CodexRealtimeStartupMetadata(string? RecentWork = null, str
 
 /// <summary>Bounded background context matching the sections and budgets of pinned Rust realtime_context.rs.
 /// Sources are supplied by the host: a backend must never describe its container as the owner's workspace.</summary>
-internal static class CodexRealtimeStartupContext
+public static class CodexRealtimeStartupContext
 {
+    /// <summary>Maximum number of initial conversation messages.</summary>
     public const int MaximumInitialItems = 128;
+    /// <summary>Maximum estimated initial-message tokens.</summary>
     public const int MaximumInitialTokens = 8192;
+    /// <summary>Budget for startup background context.</summary>
     public const int StartupTokens = 5300;
+    /// <summary>Estimate tokens from the UTF-8 byte count.</summary>
     public static int ApproximateTokens(string text) => (Encoding.UTF8.GetByteCount(text) + 3) / 4;
 
+    /// <summary>Validate seed message roles and the bounded token budget.</summary>
     public static void ValidateInitialItems(IReadOnlyList<CodexRealtimeInitialItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -30,6 +35,7 @@ internal static class CodexRealtimeStartupContext
         }
     }
 
+    /// <summary>Truncate text to the estimated token budget without splitting UTF-8 characters.</summary>
     public static string Truncate(string text, int tokens)
     {
         if (tokens < 0) throw new ArgumentOutOfRangeException(nameof(tokens));
@@ -49,6 +55,7 @@ internal static class CodexRealtimeStartupContext
         return left + marker + string.Concat(right.Select(x => x.ToString()));
     }
 
+    /// <summary>Extract conversation text messages from stored items.</summary>
     public static IReadOnlyList<CodexRealtimeInitialItem> ConversationMessages(IEnumerable<JsonElement> items)
     {
         var result = new List<CodexRealtimeInitialItem>();
@@ -75,6 +82,7 @@ internal static class CodexRealtimeStartupContext
         return result;
     }
 
+    /// <summary>Build bounded startup background context from explicitly supplied host sections.</summary>
     public static string? Build(IReadOnlyList<CodexRealtimeInitialItem> history, string? recentWork = null,
         string? workspace = null, string? notes = null)
     {

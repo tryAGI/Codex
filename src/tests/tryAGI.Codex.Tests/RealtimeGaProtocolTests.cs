@@ -8,6 +8,22 @@ namespace tryAGI.Codex.Tests;
 public sealed class RealtimeGaProtocolTests
 {
     private static JsonElement Json(string value) => JsonDocument.Parse(value).RootElement.Clone();
+
+    [Fact]
+    public void OutputModalityUpdateDoesNotResetUnrelatedSessionOrAudioConfiguration()
+    {
+        var options = new CodexRealtimeSessionOptions("Do not speak")
+        {
+            Protocol = "v2",
+            ProviderSession = Json("""{"output_modalities":["text"],"audio":{"input":{"turn_detection":null}},"tools":[]}"""),
+        };
+        var update = CodexRealtimeGaProtocol.OutputModalityUpdate(options);
+        Assert.Equal("session.update", update["type"]?.GetValue<string>());
+        var session = Assert.IsType<JsonObject>(update["session"]);
+        Assert.Equal("realtime", session["type"]?.GetValue<string>());
+        Assert.Equal("text", session["output_modalities"]?[0]?.GetValue<string>());
+        Assert.Equal(2, session.Count);
+    }
     [Theory]
     [InlineData("response.output_audio_transcript.done", "transcript", "assistant")]
     [InlineData("response.output_text.done", "text", "assistant")]
