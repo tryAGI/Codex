@@ -3,13 +3,22 @@ using System.Text.Json.Nodes;
 
 namespace tryAGI.Codex;
 
-internal sealed record CodexCustomToolProbeResult(string Model, string ReasoningEffort,
+/// <summary>Outcome of an explicitly requested synthetic custom-tool verification.</summary>
+/// <param name="Model">Requested model.</param>
+/// <param name="ReasoningEffort">Requested reasoning effort.</param>
+/// <param name="InputMatched">Whether the synthetic call input matched.</param>
+/// <param name="ResultMatched">Whether the final answer matched the synthetic tool result.</param>
+/// <param name="Requests">Number of model requests.</param>
+/// <param name="ToolCalls">Number of tool calls.</param>
+/// <param name="EffectsExecuted">Number of real effects, always zero for this probe.</param>
+public sealed record CodexCustomToolProbeResult(string Model, string ReasoningEffort,
     bool InputMatched, bool ResultMatched, int Requests, int ToolCalls, int EffectsExecuted = 0);
 
 /// <summary>Explicit two-request synthetic custom-tool canary. It never reads host
 /// context, edits files, launches commands or sends playback. The caller owns cost admission.</summary>
-internal static class CodexCustomToolProbe
+public static class CodexCustomToolProbe
 {
+    /// <summary>Runs the synthetic probe using the caller's explicitly admitted client and diagnostics observer.</summary>
     public static async Task<CodexCustomToolProbeResult> RunAsync(CodexClient client, string model, string effort,
         CancellationToken cancellationToken = default, Action<CodexResponseDiagnostic>? observeDiagnostics = null)
     {
