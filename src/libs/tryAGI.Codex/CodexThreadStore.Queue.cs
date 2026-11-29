@@ -121,7 +121,7 @@ public sealed partial class CodexThreadStore
     }
 
     private Task<CodexThreadDocument> WriteQueueAsync(CodexThreadDocument before, CodexStoredQueuedSubmission[] queue, CancellationToken ct)
-        => PublishAsync(before.Revision, before with { Revision = checked(before.Revision + 1), QueuedSubmissions = queue.Length == 0 ? null : queue }, ct);
+        => PublishMutationAsync(before, before with { Revision = checked(before.Revision + 1), QueuedSubmissions = queue.Length == 0 ? null : queue }, ct);
 
     private static bool SameQueueMetadata(JsonElement? a, JsonElement? b)
         => a is { } left && b is { } right ? JsonElement.DeepEquals(left, right) : a is null && b is null;

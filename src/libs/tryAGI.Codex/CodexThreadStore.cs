@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -14,6 +15,8 @@ public sealed partial class CodexThreadStore
     private const int MaximumTurns = 4096;
     private const int MaximumItems = 32768;
     private readonly ICodexThreadStorage storage;
+    // Bind commit authority to the exact decoded read, never to a thread ID or a refreshed revision.
+    private readonly ConditionalWeakTable<CodexThreadDocument, CodexThreadMutationSnapshot> mutationReads = new();
     private readonly string accountId;
     private readonly TimeProvider time;
     private readonly object ephemeralGate = new();
@@ -216,7 +219,7 @@ public sealed partial class CodexThreadStore
         var turn = active with { Dispatches = [.. active.Dispatches, dispatch],
             GoalLifecycle = active.GoalLifecycle ?? (active.GoalContinuation is null ? CaptureTurnGoal(before) : null) };
         var next = Replace(before, turn) with { Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow() };
-        return new(true, await PublishAsync(before.Revision, next, cancellationToken, goalNotice).ConfigureAwait(false));
+        return new(true, await PublishMutationAsync(before, next, cancellationToken, goalNotice).ConfigureAwait(false));
     }
 
     /// <summary>Records the outcome of a dispatch: <c>succeeded</c>, <c>failed</c> or <c>unknown</c>.</summary>
@@ -330,9 +333,25 @@ public sealed partial class CodexThreadStore
             Settings = effectiveSettings?.Clone() ?? source.Settings }, cancellationToken).ConfigureAwait(false);
     }
 
+    private async Task<CodexThreadDocument> ReadForMutationAsync(Guid threadId, CancellationToken ct)
+    {
+        if (storage is not ICodexThreadMutationStorage mutationStorage)
+            return await ReadAsync(threadId, ct).ConfigureAwait(false);
+        Id(threadId);
+        ct.ThrowIfCancellationRequested();
+        lock (ephemeralGate)
+            if (ephemeral.TryGetValue(threadId, out var memory)) return Decode(memory);
+        var snapshot = await mutationStorage.ReadForMutationAsync(threadId, ct).ConfigureAwait(false)
+            ?? throw new KeyNotFoundException("Native thread not found.");
+        var value = Decode(snapshot.Body);
+        if (value.Id != threadId) throw new InvalidDataException("Native thread identity mismatch.");
+        mutationReads.Add(value, snapshot);
+        return value;
+    }
+
     private async Task<CodexThreadDocument> CurrentAsync(Guid threadId, long expected, CancellationToken ct)
     {
-        var value = await ReadAsync(threadId, ct).ConfigureAwait(false);
+        var value = await ReadForMutationAsync(threadId, ct).ConfigureAwait(false);
         if (expected < 1 || value.Revision != expected) throw new CodexThreadConflictException();
         return value;
     }
@@ -341,7 +360,7 @@ public sealed partial class CodexThreadStore
     {
         var before = await CurrentAsync(threadId, revision, ct).ConfigureAwait(false);
         var goalNotice = CaptureGoalNotice(before, before.Turns.LastOrDefault() is { Status: "inProgress" } activeTurn ? activeTurn.Id : null);
-        return await PublishAsync(before.Revision, InvalidateChangedCompactionPrefix(update(before)) with { Revision = checked(before.Revision + 1),
+        return await PublishMutationAsync(before, InvalidateChangedCompactionPrefix(update(before)) with { Revision = checked(before.Revision + 1),
             UpdatedAt = time.GetUtcNow() }, ct, goalNotice).ConfigureAwait(false);
     }
     private Task<CodexThreadDocument> ChangeTurnAsync(Guid threadId, long revision, Guid turnId, string ownerId,
@@ -356,8 +375,17 @@ public sealed partial class CodexThreadStore
     }
     private static CodexThreadDocument Replace(CodexThreadDocument value, CodexStoredTurn turn)
         => value with { Turns = value.Turns.Select(t => t.Id == turn.Id ? turn : t).ToArray() };
+    private Task<CodexThreadDocument> PublishMutationAsync(CodexThreadDocument before, CodexThreadDocument value,
+        CancellationToken ct, CodexGoalNotice? goalNotice = null)
+    {
+        if (value.Id != before.Id) throw new InvalidOperationException("Native thread mutation changed identity.");
+        mutationReads.TryGetValue(before, out var snapshot);
+        if (snapshot is not null && !mutationReads.Remove(before)) throw new CodexThreadConflictException();
+        return PublishAsync(before.Revision, value, ct, goalNotice, snapshot);
+    }
+
     private async Task<CodexThreadDocument> PublishAsync(long? expected, CodexThreadDocument value, CancellationToken ct,
-        CodexGoalNotice? goalNotice = null)
+        CodexGoalNotice? goalNotice = null, CodexThreadMutationSnapshot? snapshot = null)
     {
         if (value.Revision != checked((expected ?? 0) + 1)) throw new InvalidOperationException("Invalid next native thread revision.");
         // Archive is a durable execution fence, including writers entering through other hosts.
@@ -378,8 +406,12 @@ public sealed partial class CodexThreadStore
                 return next;
             }
         }
-        if (!await storage.CompareExchangeAsync(value.Id, expected, body, ct).ConfigureAwait(false))
+        if (expected is not null && storage is ICodexThreadMutationStorage && snapshot is null)
             throw new CodexThreadConflictException();
+        var committed = snapshot is null
+            ? await storage.CompareExchangeAsync(value.Id, expected, body, ct).ConfigureAwait(false)
+            : await snapshot.TryCommitAsync(body, ct).ConfigureAwait(false);
+        if (!committed) throw new CodexThreadConflictException();
         NotifyGoalCommit(next, goalNotice);
         NotifyRealtimeCommit(next, body);
         return next;

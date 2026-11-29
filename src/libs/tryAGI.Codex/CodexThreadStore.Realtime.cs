@@ -226,7 +226,7 @@ public sealed partial class CodexThreadStore
             return new(false, before);
         }
         var next = ReplaceRealtimeSession(before, session with { EndOperationId = operationId, DirectCloseDraining = true });
-        return new(true, await PublishAsync(before.Revision, next with
+        return new(true, await PublishMutationAsync(before, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, ct).ConfigureAwait(false));
@@ -264,7 +264,7 @@ public sealed partial class CodexThreadStore
         {
             State = "ending", AttachmentId = null, EndOperationId = endOperationId, DirectCloseDraining = false,
         });
-        return new(true, await PublishAsync(before.Revision, next with
+        return new(true, await PublishMutationAsync(before, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, cancellationToken).ConfigureAwait(false));
@@ -281,7 +281,7 @@ public sealed partial class CodexThreadStore
         if (session.EndOperationId != endOperationId || session.State is not ("ending" or "ended"))
             throw new InvalidOperationException("Realtime end intent does not match.");
         if (session.State == "ended") return before;
-        return await PublishAsync(before.Revision, ReplaceRealtimeSession(before, session with
+        return await PublishMutationAsync(before, ReplaceRealtimeSession(before, session with
         { State = "ended", ClosedRevision = checked(before.Revision + 1) }) with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),

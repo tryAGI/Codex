@@ -43,7 +43,7 @@ public sealed partial class CodexThreadStore
         if (receipts.Length >= MaximumLiveDecisionAdmissions)
             throw new InvalidOperationException("Live decision journal capacity exhausted.");
         var updated = ReplaceRealtimeSession(before, session with { LiveDecisionAdmissions = [.. receipts, candidate] });
-        await PublishAsync(before.Revision, updated with
+        await PublishMutationAsync(before, updated with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, ct).ConfigureAwait(false);

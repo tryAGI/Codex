@@ -147,7 +147,7 @@ public sealed partial class CodexThreadStore
 
     private Task<CodexThreadDocument> WriteGoalAsync(CodexThreadDocument before, CodexStoredThreadGoal? goal, CancellationToken ct,
         CodexGoalNotice? notice)
-        => PublishAsync(before.Revision, RebindGoalClock(before with { Revision = checked(before.Revision + 1), Goal = goal,
+        => PublishMutationAsync(before, RebindGoalClock(before with { Revision = checked(before.Revision + 1), Goal = goal,
             DeferredGoalId = goal?.Id == before.DeferredGoalId ? before.DeferredGoalId : null }), ct, notice);
 
     private static CodexStoredThreadGoal? ForkGoal(CodexThreadDocument source, System.Text.Json.JsonElement settings)

@@ -65,7 +65,7 @@ public sealed partial class CodexThreadStore
         var next = before with { CompactionCheckpoint = checkpoint, Format = 2, Revision = checked(before.Revision + 1), UpdatedAt = now };
         CodexThreadCompaction.Validate(next, checkpoint);
         ct.ThrowIfCancellationRequested();
-        return await PublishAsync(before.Revision, next, ct).ConfigureAwait(false);
+        return await PublishMutationAsync(before, next, ct).ConfigureAwait(false);
     }
 
     internal static bool SameHistory(IReadOnlyList<JsonElement> left, IReadOnlyList<JsonElement> right)
@@ -95,7 +95,7 @@ public sealed partial class CodexThreadStore
         var next = before with { CompactionCheckpoint = checkpoint, Format = 2, Revision = checked(before.Revision + 1), UpdatedAt = now };
         CodexThreadCompaction.Validate(next, checkpoint);
         cancellationToken.ThrowIfCancellationRequested();
-        return await PublishAsync(before.Revision, next, cancellationToken).ConfigureAwait(false);
+        return await PublishMutationAsync(before, next, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Adopt a speculative compaction at an idle turn boundary. Appended turns
@@ -129,7 +129,7 @@ public sealed partial class CodexThreadStore
         var next = before with { CompactionCheckpoint = checkpoint, Format = 2, Revision = checked(before.Revision + 1), UpdatedAt = now };
         CodexThreadCompaction.Validate(next, checkpoint);
         cancellationToken.ThrowIfCancellationRequested();
-        return await PublishAsync(before.Revision, next, cancellationToken).ConfigureAwait(false);
+        return await PublishMutationAsync(before, next, cancellationToken).ConfigureAwait(false);
     }
 
     internal static bool CanAdoptBackgroundCompaction(CodexThreadDocument before, CodexThreadCompactionCandidate candidate,

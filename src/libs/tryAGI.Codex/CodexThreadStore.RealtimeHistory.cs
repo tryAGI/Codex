@@ -227,7 +227,7 @@ public sealed partial class CodexThreadStore
             History = reduced,
             ClosureByteReserve = session.ClosureByteReserve || !recovery,
         });
-        return new(await PublishAsync(before.Revision, next with
+        return new(await PublishMutationAsync(before, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, cancellationToken).ConfigureAwait(false), admitted);
@@ -248,7 +248,7 @@ public sealed partial class CodexThreadStore
             throw new InvalidOperationException("Realtime transcript seal does not own this lifecycle state.");
         var next = SealRealtimeHistory(before, session, sealId, reason);
         if (ReferenceEquals(before, next)) return new(false, before);
-        return new(true, await PublishAsync(before.Revision, next with
+        return new(true, await PublishMutationAsync(before, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, cancellationToken).ConfigureAwait(false));

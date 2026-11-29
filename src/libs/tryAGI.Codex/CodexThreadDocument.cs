@@ -17,6 +17,20 @@ public interface ICodexThreadStorage
     Task<bool> CompareExchangeAsync(Guid threadId, long? expectedRevision, JsonElement document, CancellationToken cancellationToken);
 }
 
+/// <summary>Optional host storage capability for a mutation based on the exact authenticated storage version.
+/// The commit function must never refresh its observed version on retries and returns true only after durable commit.</summary>
+public interface ICodexThreadMutationStorage : ICodexThreadStorage
+{
+    /// <summary>Read the document and its single-use, storage-version-bound commit authority.</summary>
+    Task<CodexThreadMutationSnapshot?> ReadForMutationAsync(Guid threadId, CancellationToken cancellationToken);
+}
+
+/// <summary>An exact host storage read and the commit function bound to that read.</summary>
+/// <param name="Body">Authenticated stored document.</param>
+/// <param name="TryCommitAsync">Compare and commit against the original storage version.</param>
+public sealed record CodexThreadMutationSnapshot(JsonElement Body,
+    Func<JsonElement, CancellationToken, Task<bool>> TryCommitAsync);
+
 /// <summary>Native continuation journal, not the App Server Thread/Turn wire projection.
 /// Settings are already resolved by the trusted host. Reads never execute or resume work.</summary>
 /// <param name="Format">Document format version.</param>

@@ -66,7 +66,7 @@ public sealed partial class CodexThreadStore
         if (attachments.Length >= MaximumAttachments) throw new ArgumentException("Thread attachment capacity exceeded.");
         var attachment = new CodexStoredThreadAttachment(Guid.CreateVersion7(), type, key, payload.Clone(), time.GetUtcNow().ToUnixTimeSeconds());
         // Attachment metadata does not change the reasoning history or thread recency.
-        await PublishAsync(before.Revision, before with { Revision = checked(before.Revision + 1), Attachments = [.. attachments, attachment] }, ct).ConfigureAwait(false);
+        await PublishMutationAsync(before, before with { Revision = checked(before.Revision + 1), Attachments = [.. attachments, attachment] }, ct).ConfigureAwait(false);
         return (attachment, true);
     }
 
@@ -79,7 +79,7 @@ public sealed partial class CodexThreadStore
         var attachments = before.Attachments ?? [];
         var existing = attachments.SingleOrDefault(a => MatchesAttachment(a, type, key));
         if (existing is null) return null;
-        await PublishAsync(before.Revision, before with { Revision = checked(before.Revision + 1),
+        await PublishMutationAsync(before, before with { Revision = checked(before.Revision + 1),
             Attachments = attachments.Where(a => a.Id != existing.Id).ToArray() }, ct).ConfigureAwait(false);
         return existing;
     }

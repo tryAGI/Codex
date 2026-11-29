@@ -77,7 +77,7 @@ public sealed partial class CodexThreadStore
             next = ReplaceRealtimeSession(next, holder with { ArtifactPreviewUpdates = records.Length == 0 ? null : records });
         }
         if (ReferenceEquals(next, before)) return before;
-        return await PublishAsync(before.Revision, next with
+        return await PublishMutationAsync(before, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, ct).ConfigureAwait(false);

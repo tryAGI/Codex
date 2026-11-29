@@ -139,7 +139,7 @@ public sealed partial class CodexThreadStore
         var receipt = new CodexStoredRealtimeHandoffAdmission(handoffId, submissionId, attachmentId, digest,
             state ?? throw new InvalidOperationException("Missing realtime handoff decision."), receivingTurn, inputIndex);
         next = ReplaceRealtimeSession(next, updated with { HandoffAdmissions = [.. receipts, receipt] });
-        var committed = await PublishAsync(before.Revision, next with
+        var committed = await PublishMutationAsync(before, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, ct).ConfigureAwait(false);

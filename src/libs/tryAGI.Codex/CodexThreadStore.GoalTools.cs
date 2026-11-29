@@ -64,7 +64,7 @@ public sealed partial class CodexThreadStore
         // mutation when the CAS acknowledgement is ambiguous.
         if (goal is not null) next = ResetGoalExecutionFailures(next, id, goal.Id);
         next = PromoteRealtimeArtifacts(RebindGoalClock(next), turn, updated);
-        return new(await PublishAsync(before.Revision, next, ct, notice).ConfigureAwait(false), output,
+        return new(await PublishMutationAsync(before, next, ct, notice).ConfigureAwait(false), output,
             command.Name != CodexNativeGoalTools.Get);
     }
 

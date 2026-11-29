@@ -39,7 +39,7 @@ public sealed partial class CodexThreadStore
             throw new ArgumentException("Invalid read state revision.");
         for (var attempt = 0; ; attempt++)
         {
-            var before = await ReadAsync(id, ct).ConfigureAwait(false);
+            var before = await ReadForMutationAsync(id, ct).ConfigureAwait(false);
             if (!ReadStateEligible(before)) throw new ArgumentException("Thread read state unavailable.");
             if (!string.Equals(ReadStateRevision(before), expectedRevision, StringComparison.Ordinal))
                 return new(false, before);
@@ -51,7 +51,7 @@ public sealed partial class CodexThreadStore
                 Revision = checked(before.Revision + 1),
                 ReadReceipt = new(Guid.NewGuid(), unread ? "" : null, before.ReadReceipt?.LastPublishedTurnId)
             };
-            try { return new(true, await PublishAsync(before.Revision, next, ct).ConfigureAwait(false)); }
+            try { return new(true, await PublishMutationAsync(before, next, ct).ConfigureAwait(false)); }
             catch (CodexThreadConflictException) when (attempt < 3) { }
         }
     }
