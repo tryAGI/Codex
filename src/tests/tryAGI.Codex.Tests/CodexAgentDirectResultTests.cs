@@ -58,6 +58,43 @@ public sealed class CodexAgentDirectResultTests
         Assert.Equal(2, handler.Requests);
     }
 
+    [Fact]
+    public async Task ConfirmedTerminalActionStopsLaterCallsAndRecordsTheirDisposition()
+    {
+        var second = Function.Replace("\"f1\"", "\"f2\"", StringComparison.Ordinal)
+            .Replace("\"c1\"", "\"c2\"", StringComparison.Ordinal);
+        var handler = new Handler(n => Done(n == 1 ? Function + "," + second : Message));
+        using var client = new CodexClient(new Credentials(), handler: handler);
+        var executed = new List<string>();
+        var skipped = new List<string>();
+        var result = await new CodexAgent(client).RunWithRichResultsAsync(Options, [], (call, _) =>
+        {
+            executed.Add(call.Id);
+            return Task.FromResult(new CodexToolOutput("confirmed"));
+        }, completeAfterConfirmedAction: (call, output) => call.Id == "c1" && output == "confirmed",
+            observeSkippedAction: (call, output, _) =>
+            {
+                Assert.Contains("prior_confirmed_terminal_action", output);
+                skipped.Add(call.Id);
+                return Task.CompletedTask;
+            }, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { "c1" }, executed);
+        Assert.Equal(new[] { "c2" }, skipped);
+        Assert.Equal(1, result.ToolCalls);
+        Assert.Equal(1, handler.Requests);
+        Assert.True(result.CompletedDirectly);
+        Assert.Equal("c1", result.TerminalActionCallId);
+        Assert.Equal(new[] { "c1", "c2" }, result.ExecutedCallIds);
+        Assert.Empty(result.Text);
+        Assert.Equal(4, result.History.Count);
+        Assert.Equal("c2", result.History[3].GetProperty("call_id").GetString());
+        Assert.Contains("not_executed", result.History[3].GetProperty("output").GetString());
+        var next = await new CodexAgent(client).RunAsync(Options, result.History,
+            (_, _) => throw new InvalidOperationException("Must not repeat a fenced call."),
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("continued", next.Text);
+    }
+
     [Theory]
     [InlineData(false, "")]
     [InlineData(true, " ")]

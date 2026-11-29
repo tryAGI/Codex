@@ -22,7 +22,9 @@ public sealed record CodexAgentResult(string Text, IReadOnlyList<JsonElement> Hi
 {
     /// <summary>The run ended from a known tool result or native terminal policy without a final model request.</summary>
     public bool CompletedDirectly { get; init; }
-    /// <summary>IDs of the calls executed in this run. Pass them back as <c>previouslyExecutedCallIds</c> to never repeat one.</summary>
+    /// <summary>The exact host-confirmed terminal action call ID, or null for other completion modes.</summary>
+    public string? TerminalActionCallId { get; init; }
+    /// <summary>Call IDs fenced against replay, including validated calls skipped after a confirmed terminal effect.</summary>
     public IReadOnlyList<string> ExecutedCallIds { get; init; } = [];
 }
 
@@ -70,12 +72,16 @@ public sealed class CodexAgent(CodexClient client)
         IReadOnlyCollection<string>? previouslyExecutedCallIds = null,
         bool allowSilentCompletion = false,
         Func<CodexResponseEvent, CancellationToken, Task>? observeAsync = null,
-        Func<JsonElement, CancellationToken, Task>? observeValidatedItem = null)
+        Func<JsonElement, CancellationToken, Task>? observeValidatedItem = null,
+        Func<CodexFunctionCall, string, bool>? completeAfterConfirmedAction = null,
+        Func<CodexFunctionCall, string, CancellationToken, Task>? observeSkippedAction = null)
         => await RunToolsAsync(options, history, (call, ct) => execute(call.Function(), ct), maximumRequests,
             observe, cancellationToken, observeDiagnostics,
             completeAfterSingleTool is null ? null : (call, text) => completeAfterSingleTool(call.Function(), text),
             canExecuteConcurrently is null ? null : call => canExecuteConcurrently(call.Function()),
-            previouslyExecutedCallIds, allowCustom: false, allowSilentCompletion, observeAsync, observeValidatedItem).ConfigureAwait(false);
+            previouslyExecutedCallIds, allowCustom: false, allowSilentCompletion, observeAsync, observeValidatedItem,
+            completeAfterConfirmedAction: completeAfterConfirmedAction is null ? null : (call, output) => completeAfterConfirmedAction(call.Function(), output),
+            observeSkippedAction: observeSkippedAction is null ? null : (call, output, ct) => observeSkippedAction(call.Function(), output, ct)).ConfigureAwait(false);
 
     /// <summary>Executes advertised function and custom tools with explicit type/namespace identity.
     /// Freeform input remains data; the caller supplies authorization and a durable dispatch ledger.</summary>
@@ -117,7 +123,9 @@ public sealed class CodexAgent(CodexClient client)
         IReadOnlyCollection<string>? previouslyExecutedCallIds, bool allowCustom, bool allowSilentCompletion = false,
         Func<CodexResponseEvent, CancellationToken, Task>? observeAsync = null,
         Func<JsonElement, CancellationToken, Task>? observeValidatedItem = null,
-        CodexAgentControl? control = null)
+        CodexAgentControl? control = null,
+        Func<CodexToolCall, string, bool>? completeAfterConfirmedAction = null,
+        Func<CodexToolCall, string, CancellationToken, Task>? observeSkippedAction = null)
     {
         if (maximumRequests is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(maximumRequests));
         if (options.MaximumConcurrentTools is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(options.MaximumConcurrentTools));
@@ -252,14 +260,39 @@ public sealed class CodexAgent(CodexClient client)
                 catch { MarkTool("tool.failed", true); throw; }
                 MarkTool("tool.completed", true);
             }
+            int? terminalActionIndex = null;
+            var executedCount = 0;
             for (var index = 0; index < validated.Count;)
             {
-                if (!parallel[index]) { await ExecuteAt(index++).ConfigureAwait(false); continue; }
+                if (!parallel[index])
+                {
+                    await ExecuteAt(index).ConfigureAwait(false);
+                    executedCount++;
+                    // Only an explicitly host-confirmed serial action can terminate the batch.
+                    if (completeAfterConfirmedAction?.Invoke(validated[index], outputs[index].Text) == true)
+                    {
+                        terminalActionIndex = index;
+                        break;
+                    }
+                    index++;
+                    continue;
+                }
                 var pending = new List<Task>();
                 do { pending.Add(ExecuteAt(index++)); }
                 while (index < validated.Count && parallel[index] && pending.Count < options.MaximumConcurrentTools);
                 // Await all in-flight calls even on failure. Never retry a partially completed batch.
                 await Task.WhenAll(pending).ConfigureAwait(false);
+                executedCount += pending.Count;
+            }
+            if (terminalActionIndex is { } terminal)
+            {
+                const string skipped = """{"ok":false,"status":"not_executed","code":"prior_confirmed_terminal_action"}""";
+                for (var index = terminal + 1; index < validated.Count; index++)
+                {
+                    outputs[index] = new CodexToolOutput(skipped);
+                    if (observeSkippedAction is not null)
+                        await observeSkippedAction(validated[index], skipped, cancellationToken).ConfigureAwait(false);
+                }
             }
             for (var index = 0; index < validated.Count; index++)
             {
@@ -267,7 +300,19 @@ public sealed class CodexAgent(CodexClient client)
                     ["call_id"] = validated[index].Id, ["output"] = outputs[index].Content() }.ToJsonString());
                 input.Add(toolOutput.RootElement.Clone());
             }
-            calls += validated.Count;
+            calls += executedCount;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (terminalActionIndex is { } finished)
+            {
+                if (control is not null && !await control.TryFinishAsync(cancellationToken).ConfigureAwait(false))
+                    throw new CodexAgentRequestLimitException(maximumRequests, calls);
+                return new("", input, request, calls)
+                {
+                    CompletedDirectly = true,
+                    TerminalActionCallId = validated[finished].Id,
+                    ExecutedCallIds = seen.Order(StringComparer.Ordinal).ToArray()
+                };
+            }
             if (terminalBatch)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -275,8 +320,8 @@ public sealed class CodexAgent(CodexClient client)
                     throw new CodexAgentRequestLimitException(maximumRequests, calls);
                 return FinishLocally(NativeTerminalSummary!(), request);
             }
-            // A host may finish an explicitly terminal, known result. Never cut a batch short,
-            // skip terminal response validation, or swallow accompanying model messages.
+            // Hinted narration is limited to a single known result without model text.
+            // Unlike a confirmed terminal action, a hint cannot cut a batch short.
             cancellationToken.ThrowIfCancellationRequested();
             if (validated.Count == 1 && outputs[0].Images.Count == 0 && !items.Any(x => CodexRealtimeProtocol.Text(x, "type") == "message") &&
                 completeAfterSingleTool?.Invoke(validated[0], outputs[0].Text) is { Length: <= 4096 } direct &&
