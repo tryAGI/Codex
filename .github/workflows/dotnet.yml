@@ -6,6 +6,11 @@ on:
     tags:
       - v**
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: 'Publish the verified prerelease package to NuGet.org (not a stable release)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,7 +38,7 @@ jobs:
       project-path: Codex.slnx
       dotnet-version: 10.0.x
       # The reusable workflow's publish input uploads CI artifacts only.
-      # Public NuGet pushes below still require both parity readiness and the owner's switch.
+      # Stable publication requires parity readiness and the stable switch. Preview has its own opt-in.
       publish: true
       auto-stable-release: false
       publish-stable: false
@@ -43,6 +48,9 @@ jobs:
     name: Consume the exact SDK package (offline)
     needs: build-test-publish
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.consumer.outputs.version }}
+      sha256: ${{ steps.consumer.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -53,6 +61,7 @@ jobs:
           name: nuget-packages-Linux
           path: ${{ runner.temp }}/codex-package-artifacts
       - name: Restore and run the package consumer without provider credentials
+        id: consumer
         shell: bash
         run: |
           set -euo pipefail
@@ -73,6 +82,8 @@ jobs:
           dotnet run --project "$project" --configuration Release --no-build --no-restore -- --offline-smoke
           printf 'Verified integration package: tryAGI.Codex %s\n\n' "$version" >> "$GITHUB_STEP_SUMMARY"
           sha256sum "$package" >> "$GITHUB_STEP_SUMMARY"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$package" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
 
   # Fails in seconds when the nuget.org trusted-publishing policy is missing or no longer matches, rather
   # than letting the whole build run and surfacing the mismatch as an HTTP 401 at the push. It declares no
@@ -80,7 +91,10 @@ jobs:
   # same reason the push does: nuget.org matches the policy against job_workflow_ref.
   nuget-trusted-publish-check:
     name: Check NuGet trusted publishing
-    if: github.event_name == 'push' && vars.NUGET_RELEASES == 'true'
+    if: >-
+      ${{ (github.event_name == 'push' && vars.NUGET_RELEASES == 'true') ||
+          (github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.NUGET_PREVIEW_RELEASES == 'true') ||
+            (github.event_name == 'workflow_dispatch' && inputs.publish_preview))) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -89,6 +103,7 @@ jobs:
       - uses: tryAGI/workflows/.github/actions/nuget-trusted-publish-check@main
         with:
           user: havendv
+          packages: tryAGI.Codex
 
   # NuGet trusted publishing: nuget.org matches the policy (tryAGI / Codex / dotnet.yml) against this
   # workflow file, so both pushes run here rather than inside the reusable workflow.
@@ -104,6 +119,75 @@ jobs:
       - uses: tryAGI/workflows/.github/actions/nuget-publish@main
         with:
           user: havendv
+
+  # An explicit preview opt-in is independent of the stable parity release gate.
+  # Publish only the exact prerelease package exercised by the offline consumer.
+  nuget-preview-publish:
+    name: Publish verified NuGet preview
+    needs: [build-test-publish, integration-package-smoke, nuget-trusted-publish-check, parity-release-readiness]
+    if: >-
+      ${{ github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'push' && vars.NUGET_PREVIEW_RELEASES == 'true' &&
+            !(vars.NUGET_RELEASES == 'true' && needs.parity-release-readiness.outputs.ready == 'true')) ||
+           (github.event_name == 'workflow_dispatch' && inputs.publish_preview)) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-packages-Linux
+          path: ${{ runner.temp }}/codex-preview-publish
+      - name: Verify exact preview identity
+        id: package
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.integration-package-smoke.outputs.version }}
+          EXPECTED_SHA256: ${{ needs.integration-package-smoke.outputs.sha256 }}
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, os, re, zipfile
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "codex-preview-publish"
+          packages = [p for p in root.rglob("*.nupkg") if "EmptyFiles" not in p.relative_to(root).parts]
+          if len(packages) != 1:
+              raise SystemExit("Expected exactly one SDK package")
+          package = packages[0]
+          version = os.environ["EXPECTED_VERSION"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*", version):
+              raise SystemExit("Refusing to publish a stable or malformed version through the preview lane")
+          if hashlib.sha256(package.read_bytes()).hexdigest() != os.environ["EXPECTED_SHA256"]:
+              raise SystemExit("Package differs from the exact offline-tested artifact")
+          with zipfile.ZipFile(package) as archive:
+              specs = [n for n in archive.namelist() if n.endswith(".nuspec")]
+              if len(specs) != 1:
+                  raise SystemExit("Expected one package manifest")
+              metadata = ET.fromstring(archive.read(specs[0])).find("{*}metadata")
+              if (metadata.findtext("{*}id") != "tryAGI.Codex"
+                      or metadata.findtext("{*}version") != version
+                      or metadata.find("{*}repository").get("commit") != os.environ["GITHUB_SHA"]):
+                  raise SystemExit("SDK package identity or source revision mismatch")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"path={package}", file=output)
+          print(f"Verified preview tryAGI.Codex {version} from {os.environ['GITHUB_SHA']}")
+          PY
+      - name: NuGet trusted publishing login
+        id: nuget_login
+        uses: NuGet/login@v1
+        with:
+          user: havendv
+      - name: Push verified prerelease package
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
+          PACKAGE: ${{ steps.package.outputs.path }}
+        run: dotnet nuget push "$PACKAGE" --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key "$NUGET_API_KEY"
 
   auto-stable-release:
     name: Automatic stable release

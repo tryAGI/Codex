@@ -41,22 +41,17 @@ persistence. There is no built-in shell, browsing, sandboxing or fallback to pai
 
 ## Installation
 
-For basic integration, download the `nuget-packages-Linux` artifact from a successful
-[Build, test and publish workflow](https://github.com/tryAGI/Codex/actions/workflows/dotnet.yml)
-on the desired main revision. The consumer smoke job restores the exact built package from a
-fresh local NuGet source and exercises the native realtime API without credentials. Extract
-the SDK's `.nupkg` into a local feed and use its exact version in your project:
-
-```bash
-dotnet add package tryAGI.Codex --version <package-version> --source <local-feed>
-```
-
-The integration artifact is a preview, not a public NuGet release or certification of live
-provider behavior. For versions already published on NuGet:
+Install the published prerelease from NuGet.org:
 
 ```bash
 dotnet add package tryAGI.Codex --prerelease
 ```
+
+For reproducible builds, pin an exact published version. For an unpublished revision, the
+`nuget-packages-Linux` artifact from a successful [CI run](https://github.com/tryAGI/Codex/actions/workflows/dotnet.yml)
+is available as a local feed. The preview publisher uses the same exact package tested by the
+credential-free offline consumer. Preview versions do not certify full Rust/provider parity;
+stable publication remains subject to the combined parity gate.
 
 Requires .NET 10. No dependencies: Codex `config.toml` layers are read by a small built-in TOML 1.0
 parser (dates and times, which have no JSON form, are rejected).
