@@ -85,6 +85,101 @@ After the local media preflight and required offline acceptance, use the same ex
 
 This is a host-directed routing admission primitive. Actual provider trigger availability, delegation-mode response shape, completed-utterance correlation and execution of the selected native reasoning/speech route remain separate acceptance requirements. A synthetic receipt or successful serialization is not provider support evidence. Do not route every partial transcript decision as a new reasoning turn.
 
+### Scoped tools on subscribed Realtime V3 (#168)
+
+The [versioned protocol investigation](https://github.com/tryAGI/Codex/issues/168)
+distinguishes the frameless client delegation protocol from the public Realtime
+GA and Responses contracts. A successful raw event write is not evidence of
+provider admission, argument production, or result awareness.
+
+| Capability | Subscribed V3 WebRTC | Public Realtime GA V2 | Responses |
+| --- | --- | --- | --- |
+| Dynamic tool declarations | Tested native declaration shapes rejected; no supported scoped tool API | Session tools and response-level tools/tool choice | Request tools and supported `additional_tools` history items |
+| Arguments | Client delegation text, not a typed function-call guarantee | Structured function-call arguments | Structured function-call arguments |
+| Insert executed call into history | Tested function-call item rejected | Conversation items and function-call output wire contract | Function-call and correlated output items |
+| Correlated result | Text context append using the delegation item ID | Function-call output using call ID | Function-call output using call ID |
+| Scope expiry | Not established for arbitrary tools | Response overrides apply to the response; session tools are separate | Do not assume automatic expiry of history declarations |
+
+The V2/Responses columns describe their distinct public wire contracts, not
+an assertion of native V3 support or a new SDK parity acceptance. See the
+[Realtime tools guide](https://developers.openai.com/api/docs/guides/realtime-mcp)
+and [Responses prefix guidance](https://developers.openai.com/api/docs/guides/keep-prefix-unchanged).
+The pinned frameless adapter only encodes text context and reads client
+delegation text; see the upstream and SDK source references in #168.
+Native V3 declarations and arbitrary structured tool calls must not be
+advertised on the basis of `SendEventAsync` or successful transport writes.
+
+On 2026-11-29 the owner-authorized [isolated subscribed WebRTC matrix](https://github.com/tryAGI/Codex/issues/168#issuecomment-7256137622)
+ran through the normal Advantage backend subscription route. Source
+`eee8faff916ef8a98453f75a4ba6a03358c35b81` was verified in serving image
+`b93d1da381dae340b0c37362a94df753a19df5f3`. Requested model:
+`gpt-live-1.1-codex`; the provider did not echo model identity.
+
+| Tested shape | Observed provider result | Schema write (ms) |
+| --- | --- | ---: |
+| Baseline | Assistant turn confirmed; 22,560 decoded non-silent samples | — |
+| `response.create` with response tools | `unknown_parameter: response` | 17.6194 |
+| `session.context.append` with additional_tools | `missing_required_parameter` (parameter unreported) | 0.1399 |
+| `conversation.item.create` with additional_tools | `invalid_value: type` | 0.1283 |
+| Post-start `session.update` with initial_items | `unknown_parameter: session.initial_items` | 0.1004 |
+| Insert executed function_call into history | `invalid_value: type`; output not sent | 0.5506 |
+| Text schema in commentary, client delegation | Delegation received; strict schema/nonce validation failed | 5.0945 |
+
+The seven isolated sessions confirmed establishment in 2.267–2.521 seconds;
+all close writes completed. The text delegation was observed 6.104 seconds
+after its scenario began, including the schema observation window and
+synthetic audio input. No valid arguments were admitted, so no synthetic
+result was submitted and result awareness or expiry could be measured.
+Transport writes are not schema acknowledgements or inference latency.
+These exact negative results do not prove that every conceivable provider
+extension or a startup initial_items declaration is impossible.
+
+The [follow-up structured delegation matrix](https://github.com/tryAGI/Codex/issues/168#issuecomment-7258511900)
+ran on the verified serving image `9790af5d568714f4794576936230581309a9d4d9`
+at 15:56–15:57 UTC on the same date. A separate baseline passed (21,600
+decoded non-silent samples). All four client-delegation variants returned the
+same 35-character synthetic user transcript: not JSON, exact normalized
+input match, no independently generated schema nonce.
+
+| Schema delivery | Schema write (ms) | Delegation observed (ms from scoped stage start) |
+| --- | ---: | ---: |
+| Original commentary | 4.0085 | 5861.4541 |
+| Compact commentary in one text frame | 0.5901 | 5520.1155 |
+| Speakable context | 0.1561 | 6726.2462 |
+| Startup instructions (control, not dynamic scope) | — | 5060.4111 |
+
+All five sessions established (2.287–2.680 seconds); all close writes
+completed without event overflow or outer transport failure. The provider
+again did not echo the requested model identity. None yielded typed
+arguments; no result was submitted and result awareness/expiry were not
+exercised. Observed call timing includes the observation window and
+synthetic audio, not isolated model inference. The four tested delivery
+methods provide no verified structured fallback. Keep client delegation
+as text, not a function-call API. Direct host execution is possible only
+when independently available arguments are complete and schema-validated
+under the usual admission and consent rules; otherwise retain the
+existing reasoning path. No additional model request is necessary merely
+to repeat the schema.
+
+Reproduce the host-side matrix only on the already-authorized subscription
+backend with the owner's explicit approval and bounded synthetic input:
+
+```sh
+python3 -B scripts/codex-scoped-tools-probe.py --confirm-live --scenario all
+# Run only the baseline and structured delegation variants:
+python3 -B scripts/codex-scoped-tools-probe.py --confirm-live --scenario fallback
+```
+
+This runner lives in HavenDV/Advantage, not in this SDK. It does not read or
+export OAuth credentials, call a real tool, use the owner's microphone,
+attach to an active voice call, or fall back to API-key billing. Keep the
+standard client-delegation/backing-reasoning path for strict arbitrary
+arguments unless a host has separately obtained and validated the complete
+arguments. Treat text schemas as experimental: a delegation is not a native
+function call, unvalidated text must not authorize execution, and the host
+must enforce schema, identity, one-shot scope, consent and duplicate/stale
+receipt rejection.
+
 ### Private single-login native runner (#51/#52)
 
 On the selected macOS development host, prepare one owner-only output directory outside the checkout. The runner checks clean immutable source, creates synthetic PCM locally (Samantha through `say` and `afconvert`, or two explicit raw PCM files), builds both the native test and the existing credential-only sample through host admission, executes the local native media and guard tests and hashes the actual release assemblies/dependencies. On a registered workspace slot, pass `--build-artifacts` with its exact host-admitted cache/artifacts path. Only the compiled runtime directories are copied into the private envelope and both source and copied hashes are checked. No credentials or provider requests are used during preparation.
