@@ -26,7 +26,7 @@ jobs:
           python3 -B scripts/realtime_parity_evidence.py self-test
       - name: Generate independent lane report
         run: python3 -B scripts/global-parity.py report > global-parity-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: global-parity-report
           path: global-parity-report.json
@@ -43,7 +43,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Run credential-free cross-domain acceptance tests
         run: python3 -B scripts/global_parity_evidence.py --output global-parity-offline-receipt.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: global-parity-offline-receipt
