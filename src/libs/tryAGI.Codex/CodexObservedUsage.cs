@@ -83,6 +83,10 @@ public sealed record CodexObservedUsage
     public long? ContextRemainingTokens { get; init; }
     /// <summary>Whether the last context count includes retained reasoning, when supplied.</summary>
     public bool? LastUsageIncludesReasoning { get; init; }
+    /// <summary>Provider-reported reasoning input removals by bounded reason, not token counts.
+    /// Null means unavailable; an empty dictionary means no removals were reported.
+    /// Unrecognized reasons are grouped under <c>other</c>.</summary>
+    public IReadOnlyDictionary<string, long>? ReasoningRemovals { get; init; }
     /// <summary>Explicit quota metadata.</summary>
     public CodexObservedQuota? Quota { get; init; }
     /// <summary>Bounded shape and numeric/boolean diagnostics for new accounting fields; raw event is separate.</summary>
@@ -125,6 +129,7 @@ public sealed record CodexObservedUsage
             ContextUsedTokens = Count(context, "used_tokens"),
             ContextRemainingTokens = Count(context, "remaining_tokens"),
             LastUsageIncludesReasoning = Boolean(info, "last_usage_includes_reasoning"),
+            ReasoningRemovals = type == "response.completed" ? ReadReasoningRemovals(response) : null,
             Quota = quota,
             Schema = CodexUsageSchema.ObserveAccounting(payload, type, at),
         };
@@ -207,6 +212,33 @@ public sealed record CodexObservedUsage
         TotalTokens = Count(usage, "total_tokens"),
         RolloutBudgetUnits = Decimal(Property(usage, "codex_rollout_budget_units")),
     };
+
+    private static IReadOnlyDictionary<string, long>? ReadReasoningRemovals(JsonElement response)
+    {
+        var transformations = Property(response, "input_transformations");
+        if (transformations.ValueKind != JsonValueKind.Array) return null;
+        var counts = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var transformation in transformations.EnumerateArray())
+        {
+            if (Text(transformation, "type") != "reasoning" || Text(transformation, "action") != "removed")
+                continue;
+
+            var reason = Text(transformation, "reason") switch
+            {
+                "organization_mismatch" => "organization_mismatch",
+                "end_user_mismatch" => "end_user_mismatch",
+                "model_mismatch" => "model_mismatch",
+                "prefix_mismatch" => "prefix_mismatch",
+                "turn_boundary" => "turn_boundary",
+                _ => "other",
+            };
+            counts[reason] = counts.GetValueOrDefault(reason) + 1;
+        }
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, long>(counts);
+
+        static string? Text(JsonElement parent, string name) =>
+            Property(parent, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+    }
 
     private static JsonElement FirstObject(params JsonElement[] values) =>
         values.FirstOrDefault(value => value.ValueKind == JsonValueKind.Object);

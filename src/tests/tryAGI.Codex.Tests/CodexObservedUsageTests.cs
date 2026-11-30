@@ -10,6 +10,59 @@ public sealed class CodexObservedUsageTests
     private static JsonElement Parse(string json) => JsonSerializer.Deserialize<JsonElement>(json);
 
     [Fact]
+    public void Rust0172ReasoningRemovalsAreBoundedDiagnosticsNotTokenCounts()
+    {
+        var usage = CodexObservedUsage.Read(Parse("""
+            {"type":"response.completed","response":{"id":"resp","input_transformations":[
+                {"type":"reasoning","action":"removed","reason":"organization_mismatch"},
+                {"type":"reasoning","action":"removed","reason":"end_user_mismatch"},
+                {"type":"reasoning","action":"removed","reason":"model_mismatch"},
+                {"type":"reasoning","action":"removed","reason":"prefix_mismatch"},
+                {"type":"reasoning","action":"removed","reason":"prefix_mismatch"},
+                {"type":"reasoning","action":"removed","reason":"turn_boundary"},
+                {"type":"reasoning","action":"removed","reason":"future_private_reason"},
+                {"type":"reasoning","action":"removed"},
+                {"type":"reasoning","action":"removed","reason":12},
+                {"type":"message","action":"removed","reason":"prefix_mismatch"},
+                {"type":"reasoning","action":"retained","reason":"prefix_mismatch"},
+                null, 3
+            ]}}
+            """))!;
+        var counts = Assert.IsAssignableFrom<IReadOnlyDictionary<string, long>>(usage.ReasoningRemovals);
+        Assert.Equal(6, counts.Count);
+        Assert.Equal(1, counts["organization_mismatch"]);
+        Assert.Equal(1, counts["end_user_mismatch"]);
+        Assert.Equal(1, counts["model_mismatch"]);
+        Assert.Equal(2, counts["prefix_mismatch"]);
+        Assert.Equal(1, counts["turn_boundary"]);
+        Assert.Equal(3, counts["other"]);
+        Assert.Null(usage.Tokens);
+        Assert.DoesNotContain("future_private_reason", JsonSerializer.Serialize(usage));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"input_transformations\":null}")]
+    [InlineData("{\"input_transformations\":{}}")]
+    public void Rust0172UnavailableReasoningRemovalsRemainUnknown(string response)
+    {
+        var usage = CodexObservedUsage.Read(Parse("{\"type\":\"response.completed\",\"response\":" + response + "}"))!;
+        Assert.Null(usage.ReasoningRemovals);
+    }
+
+    [Fact]
+    public void Rust0172EmptyReasoningTransformationsAreObservedZero()
+    {
+        var usage = CodexObservedUsage.Read(Parse("""
+            {"type":"response.completed","response":{"input_transformations":[]}}
+            """))!;
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyDictionary<string, long>>(usage.ReasoningRemovals));
+        Assert.Null(CodexObservedUsage.Read(Parse("""
+            {"type":"response.failed","response":{"input_transformations":[]}}
+            """))!.ReasoningRemovals);
+    }
+
+    [Fact]
     public void SparseAndEvolvingResponsesKeepUnknownDistinctFromZero()
     {
         var payload = Parse("""
