@@ -75,6 +75,45 @@ public sealed class LiveFeatureTests
         Assert.Equal("coding", CodexLiveFeatures.ReadAnswers(result)?[0].Choice); Assert.Equal(1, calls);
     }
 
+    [Fact]
+    public async Task CompleteDecisionRequestPreservesMessagesCacheControlsAndDistributions()
+    {
+        const string body = """
+            {"model":"gpt-6-luna","input":[{"type":"message","role":"developer","content":[{"type":"input_text","text":"Fixed context"}]},{"type":"message","role":"user","content":[{"type":"input_json","data":{"command":"synthetic"}}]}],"prompt_cache_key":"fixture","questions":[{"type":"choice","name":"route","instructions":"Select a route","choices":[{"value":"coding","description":"Coding"},{"value":"none","description":"None"}]}]}
+            """;
+        using var input = JsonDocument.Parse(body);
+        var calls = 0;
+        using var client = new CodexLiveFeatureClient(new Credentials(), handler: new Handler(async (request, ct) =>
+        {
+            calls++;
+            Assert.Equal("https://api.openai.com/v1/decisions", request.RequestUri?.AbsoluteUri);
+            Assert.Equal("private-token", request.Headers.Authorization?.Parameter);
+            Assert.Equal("private-account", request.Headers.GetValues("ChatGPT-Account-Id").Single());
+            var actual = await (request.Content ?? throw new InvalidDataException()).ReadAsStringAsync(ct);
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(body), JsonNode.Parse(actual)));
+            return Reply("""{"id":"dec_full","model":"gpt-6-luna","answers":[{"type":"choice","name":"route","choice":"coding","confidence":0.95,"probabilities":[{"value":"coding","probability":0.95},{"value":"none","probability":0.05}]}],"usage":{"input_tokens":32,"output_tokens":0}}""");
+        }));
+        var response = await client.DecideAsync(input.RootElement, TestContext.Current.CancellationToken);
+        Assert.Equal(0.95, response.GetProperty("answers")[0].GetProperty("probabilities")[0].GetProperty("probability").GetDouble());
+        Assert.Equal(32, response.GetProperty("usage").GetProperty("input_tokens").GetInt32());
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task CompleteDecisionRequestNeverRetriesRejectedOAuth()
+    {
+        using var input = JsonDocument.Parse("""{"model":"gpt-6-luna","input":"test","questions":[{"type":"choice","name":"route","choices":[{"value":"coding"}]}]}""");
+        var calls = 0;
+        using var client = new CodexLiveFeatureClient(new Credentials(), handler: new Handler((_, _) =>
+        {
+            calls++;
+            return Task.FromResult(Reply("""{"error":{"code":"rate_limit_exceeded"}}""", HttpStatusCode.TooManyRequests));
+        }));
+        var failure = await Assert.ThrowsAsync<CodexProtocolException>(() => client.DecideAsync(input.RootElement, TestContext.Current.CancellationToken));
+        Assert.Equal(429, failure.StatusCode);
+        Assert.Equal(1, calls);
+    }
+
     [Theory]
     [InlineData(401)]
     [InlineData(429)]

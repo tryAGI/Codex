@@ -63,7 +63,26 @@ public sealed class CodexLiveFeatureClient : IDisposable
         return result;
     }
 
-    private async Task<JsonElement> PostAsync(string path, JsonObject body, string? model, CancellationToken ct)
+    /// <summary>Sends a complete Decisions request without projecting it to the choice-only convenience API.</summary>
+    /// <param name="request">The full provider request, including ordered input, questions and cache controls.</param>
+    /// <param name="cancellationToken">Cancels the single provider attempt.</param>
+    /// <returns>The complete provider response, including distributions, refusals and usage.</returns>
+    public Task<JsonElement> DecideAsync(JsonElement request, CancellationToken cancellationToken = default)
+    {
+        if (request.ValueKind != JsonValueKind.Object ||
+            Encoding.UTF8.GetByteCount(request.GetRawText()) > 8 * 1024 * 1024 ||
+            !request.TryGetProperty("model", out var model) || model.ValueKind != JsonValueKind.String ||
+            model.GetString() != "gpt-6-luna" ||
+            !request.TryGetProperty("input", out var input) || input.ValueKind is not (JsonValueKind.String or JsonValueKind.Array) ||
+            !request.TryGetProperty("questions", out var questions) || questions.ValueKind != JsonValueKind.Array ||
+            questions.GetArrayLength() is < 1 or > 400)
+            throw new ArgumentException("Supply a bounded gpt-6-luna Decisions request with input and 1..400 questions.", nameof(request));
+        var body = JsonNode.Parse(request.GetRawText()) as JsonObject ??
+            throw new ArgumentException("Invalid Decisions request.", nameof(request));
+        return PostAsync("decisions", body, "gpt-6-luna", cancellationToken, 4 * 1024 * 1024);
+    }
+
+    private async Task<JsonElement> PostAsync(string path, JsonObject body, string? model, CancellationToken ct, int maximumResponseBytes = 65536)
     {
         var id = "live-feature-" + Guid.NewGuid().ToString("N");
         var reserved = false; var dispatched = false;
@@ -95,7 +114,7 @@ public sealed class CodexLiveFeatureClient : IDisposable
                 throw new CodexProtocolException($"Live feature request rejected (HTTP {(int)response.StatusCode}); provider text omitted.", (int)response.StatusCode) { RealtimeError = code };
             }
             JsonDocument parsed;
-            try { parsed = JsonDocument.Parse(await CodexClient.ReadBoundedAsync(response.Content, 65536, deadline.Token).ConfigureAwait(false)); }
+            try { parsed = JsonDocument.Parse(await CodexClient.ReadBoundedAsync(response.Content, maximumResponseBytes, deadline.Token).ConfigureAwait(false)); }
             catch (JsonException) { throw new CodexProtocolException("Live feature response is not valid JSON; provider text omitted."); }
             using var document = parsed;
             if (document.RootElement.ValueKind != JsonValueKind.Object) throw new CodexProtocolException("Live feature response must be an object.");
