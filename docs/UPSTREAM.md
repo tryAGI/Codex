@@ -13,6 +13,36 @@ python3 scripts/check-upstream-protocol.py --self-test
 This checks stable-tag selection and report generation without network access or changes to the
 reviewed protocol baseline. The regular check and update commands still require upstream access.
 
+## Rust 0.172.0 incremental review (#24)
+
+The upstream target is `3d86e43b075adeba2193ec5c22ac92f55afd82e6` (`rust-v0.172.0`).
+The App Server catalog and realtime default model/voice selection already target this release.
+The drift checker identified 11 changed files of 25, without changed tracked wire literals.
+The current review is not full native parity, and the reviewed protocol fingerprint remains at
+0.166.0 pending #24 acceptance.
+
+- Responses: optional `prompt_cache_options.ttl` (30m/12h), explicit `request_country`
+  (omitted, normalized country, or explicit unknown/null), and WebSocket continuation equality
+  are supported. Completed responses expose bounded reasoning-removal diagnostics without
+  retaining unknown reason strings or treating removals as token usage.
+- Realtime: the pinned destination defaults, native sideband attachment admission and
+  cancellation contracts are implemented. Host-owned thread voice preferences, provider
+  acceptance, and existing routing/identity divergences still require separate acceptance.
+- Compaction: `CodexRetainedContext.ProjectUnavailableFileAudio` removes only host-confirmed
+  unavailable file-backed message audio from a submitted projection, preserving the original
+  journal and aligning content metadata. Availability checks, rejection attribution and retry
+  admission remain host-owned; the SDK does not retry an ambiguous dispatched request.
+- The device authorization, tool specification and apply_patch files tracked by the existing
+  fingerprint are unchanged between the two releases.
+
+Actual Rust App Server differential acceptance at `71b3e2f4b3eb3ef9ff711e99c7a133400fd90f73`:
+[turn lifecycle](https://github.com/tryAGI/Codex/actions/runs/46383836711),
+[turn interruption](https://github.com/tryAGI/Codex/actions/runs/46383841279), and
+[tool continuation](https://github.com/tryAGI/Codex/actions/runs/46383845064).
+All three receipt-producing scenarios passed with the pinned Rust archive in an isolated network
+namespace. This is exact-revision interoperability evidence, not live-provider acceptance.
+The global parity and stable publication gates remain unchanged.
+
 Notes from the `rust-v0.166.0` review:
 
 - `apply_patch` removed its LF-normalizing update mode and always preserves line endings, so

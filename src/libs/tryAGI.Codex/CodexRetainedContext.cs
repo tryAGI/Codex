@@ -67,6 +67,64 @@ public sealed record CodexRetainedContextSelection(IReadOnlyList<CodexRetainedCo
 /// <summary>Pure retained history selection derived from Rust compact_remote_v2 and its media helper.</summary>
 public static class CodexRetainedContext
 {
+    /// <summary>Project a submitted history without file-backed audio that the host has authoritatively
+    /// confirmed unavailable. Preserves the original journal and item metadata; performs no availability
+    /// probe, upload, inference or retry. Apply before submitting a compaction request.</summary>
+    public static IReadOnlyList<CodexRetainedContextEntry> ProjectUnavailableFileAudio(
+        IReadOnlyList<CodexRetainedContextEntry> history, IReadOnlySet<string> unavailableFileIds)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(unavailableFileIds);
+        if (history.Any(e => e.Item.ValueKind != JsonValueKind.Object ||
+            e.Metadata is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null) }))
+            throw new ArgumentException("History and metadata entries must be objects.", nameof(history));
+
+        var unavailable = new HashSet<string>(unavailableFileIds, StringComparer.Ordinal);
+        var projected = new List<CodexRetainedContextEntry>(history.Count);
+        foreach (var source in history)
+        {
+            if (unavailable.Count == 0 || !IsMessage(source.Item) ||
+                Property(source.Item, "content") is not { ValueKind: JsonValueKind.Array } content)
+            {
+                projected.Add(Clone(source));
+                continue;
+            }
+
+            var parts = content.EnumerateArray().ToArray();
+            var keep = parts.Select(part => part.ValueKind != JsonValueKind.Object ||
+                Type(part) != "input_audio" || Text(part, "audio_url") is not null ||
+                Text(part, "file_id") is not { } id || !unavailable.Contains(id)).ToArray();
+            if (keep.All(value => value))
+            {
+                projected.Add(Clone(source));
+                continue;
+            }
+
+            if (!keep.Any(value => value) && Text(source.Item, "role") == "user")
+                continue;
+
+            var node = JsonNode.Parse(source.Item.GetRawText())!.AsObject();
+            node["content"] = new JsonArray(parts.Where((_, index) => keep[index])
+                .Select(part => JsonNode.Parse(part.GetRawText())).ToArray());
+
+            // The Rust projection clears a misaligned vector rather than attributing metadata to the wrong item.
+            if (node["internal_chat_message_metadata_passthrough"] is JsonObject metadata)
+            {
+                foreach (var field in new[] { "content_item_kinds", "content_item_metadata" })
+                {
+                    if (metadata[field] is not JsonArray aligned) continue;
+                    metadata[field] = aligned.Count == keep.Length
+                        ? new JsonArray(aligned.Where((_, index) => keep[index]).Select(value => value?.DeepClone()).ToArray())
+                        : new JsonArray();
+                }
+            }
+
+            using var document = JsonDocument.Parse(node.ToJsonString());
+            projected.Add(new(document.RootElement.Clone(), source.Metadata?.Clone()));
+        }
+        return projected.AsReadOnly();
+    }
+
     /// <summary>Select newest eligible groups first, then restore original order. Never mutates the audit journal.</summary>
     public static CodexRetainedContextSelection Select(IReadOnlyList<CodexRetainedContextEntry> history,
         CodexRetainedContextOptions? options = null)

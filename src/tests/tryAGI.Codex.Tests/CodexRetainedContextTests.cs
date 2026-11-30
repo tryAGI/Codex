@@ -27,6 +27,68 @@ public sealed class CodexRetainedContextTests
     private static readonly CodexRetainedContextEntry Image =
         new(Json("""{"type":"message","role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,abc"}]}"""));
 
+    [Fact]
+    public void Rust0172UnavailableAudioProjectionPreservesJournalAndRemapsMetadata()
+    {
+        var original = new CodexRetainedContextEntry(Json("""
+            {"type":"message","role":"user","content":[
+                {"type":"input_text","text":"keep"},
+                {"type":"input_audio","file_id":"gone"},
+                {"type":"input_audio","file_id":"present"},
+                {"type":"input_image","file_id":"gone"},
+                {"type":"input_audio","audio_url":"data:audio/wav;base64,abc"}
+            ],"internal_chat_message_metadata_passthrough":{"turn_id":"turn",
+                "content_item_kinds":["text","missing","audio","image","inline"],
+                "content_item_metadata":[{"i":0},{"i":1},{"i":2},{"i":3},{"i":4}]}}
+            """), Json("""{"history_sequence":7,"future":true}"""));
+        var history = new[] { original };
+        var result = Assert.Single(CodexRetainedContext.ProjectUnavailableFileAudio(history,
+            new HashSet<string>(StringComparer.Ordinal) { "gone" }));
+        var content = result.Item.GetProperty("content");
+        Assert.Equal(4, content.GetArrayLength());
+        Assert.Equal("present", content[1].GetProperty("file_id").GetString());
+        Assert.Equal("input_image", content[2].GetProperty("type").GetString());
+        Assert.Equal("gone", content[2].GetProperty("file_id").GetString());
+        Assert.Equal("data:audio/wav;base64,abc", content[3].GetProperty("audio_url").GetString());
+        var metadata = result.Item.GetProperty("internal_chat_message_metadata_passthrough");
+        Assert.Equal("turn", metadata.GetProperty("turn_id").GetString());
+        Assert.Equal(new[] { "text", "audio", "image", "inline" },
+            metadata.GetProperty("content_item_kinds").EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal(new[] { 0, 2, 3, 4 }, metadata.GetProperty("content_item_metadata").EnumerateArray()
+            .Select(value => value.GetProperty("i").GetInt32()));
+        Assert.True(JsonElement.DeepEquals(original.Metadata!.Value, result.Metadata!.Value));
+        Assert.Equal(5, original.Item.GetProperty("content").GetArrayLength());
+    }
+
+    [Fact]
+    public void Rust0172AudioProjectionDropsOnlyEmptyUsersAndClearsMisalignedVectors()
+    {
+        var user = new CodexRetainedContextEntry(Json("""
+            {"type":"message","role":"user","content":[{"type":"input_audio","file_id":"gone"}]}
+            """));
+        var developer = new CodexRetainedContextEntry(Json("""
+            {"type":"message","role":"developer","content":[{"type":"input_audio","file_id":"gone"}],
+            "internal_chat_message_metadata_passthrough":{"content_item_kinds":["a","b"],"content_item_metadata":[{}]}}
+            """));
+        var tool = new CodexRetainedContextEntry(Json("""
+            {"type":"function_call_output","call_id":"call","output":[{"type":"input_audio","file_id":"gone"}]}
+            """));
+        var caseDistinct = new CodexRetainedContextEntry(Json("""
+            {"type":"message","role":"user","content":[{"type":"input_audio","file_id":"GONE"}]}
+            """));
+        var result = CodexRetainedContext.ProjectUnavailableFileAudio([user, developer, tool, Checkpoint, caseDistinct],
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "gone" });
+        Assert.Equal(4, result.Count);
+        Assert.Equal("developer", result[0].Item.GetProperty("role").GetString());
+        Assert.Equal(0, result[0].Item.GetProperty("content").GetArrayLength());
+        var metadata = result[0].Item.GetProperty("internal_chat_message_metadata_passthrough");
+        Assert.Equal(0, metadata.GetProperty("content_item_kinds").GetArrayLength());
+        Assert.Equal(0, metadata.GetProperty("content_item_metadata").GetArrayLength());
+        Assert.True(JsonElement.DeepEquals(tool.Item, result[1].Item));
+        Assert.True(JsonElement.DeepEquals(Checkpoint.Item, result[2].Item));
+        Assert.True(JsonElement.DeepEquals(caseDistinct.Item, result[3].Item));
+    }
+
     // Derived from Rust build_v2_compacted_history_preserves_retained_metadata_sidecar.
     [Theory]
     [InlineData(false)]
