@@ -6,6 +6,15 @@ using System.Text.Json.Nodes;
 
 namespace tryAGI.Codex;
 
+/// <summary>Requested minimum lifetime for new prompt cache entries.</summary>
+public enum CodexPromptCacheTtl
+{
+    /// <summary>Thirty minutes.</summary>
+    ThirtyMinutes,
+    /// <summary>Twelve hours.</summary>
+    TwelveHours,
+}
+
 /// <summary>Settings of a Codex Responses request.</summary>
 /// <param name="Model">Model name.</param>
 /// <param name="Instructions">System instructions.</param>
@@ -20,6 +29,12 @@ public sealed record CodexResponseOptions(string Model, string Instructions)
     public string? RequiredFirstFunction { get; init; }
     /// <summary>Prompt cache key; reuse it across turns of one conversation.</summary>
     public string? PromptCacheKey { get; init; }
+
+    /// <summary>Requested minimum lifetime of new prompt cache entries; null omits the option.</summary>
+    public CodexPromptCacheTtl? PromptCacheTtl { get; init; }
+
+    /// <summary>Explicit two-letter request country. Null omits the field; XX explicitly declares an unknown country.</summary>
+    public string? RequestCountry { get; init; }
     /// <summary>Let the model request several tool calls at once.</summary>
     public bool ParallelToolCalls { get; init; }
     /// <summary>Most tool calls executed at the same time.</summary>
@@ -85,6 +100,23 @@ public sealed partial class CodexClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Model);
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Instructions);
+        var promptCacheTtl = settings.PromptCacheTtl switch
+        {
+            null => null,
+            CodexPromptCacheTtl.ThirtyMinutes => "30m",
+            CodexPromptCacheTtl.TwelveHours => "12h",
+            _ => throw new ArgumentOutOfRangeException(nameof(settings.PromptCacheTtl)),
+        };
+        var requestCountry = settings.RequestCountry?.Trim();
+        if (requestCountry is not null)
+        {
+            if (requestCountry.Length != 2 || !char.IsAsciiLetter(requestCountry[0]) || !char.IsAsciiLetter(requestCountry[1]))
+            {
+                throw new ArgumentException("Request country must contain exactly two ASCII letters.", nameof(settings.RequestCountry));
+            }
+            requestCountry = requestCountry.ToUpperInvariant();
+        }
+
         settings.Identity?.Validate();
         if (settings.RequiredFirstFunction is { } requiredFunction &&
             (string.IsNullOrWhiteSpace(requiredFunction) || settings.Tools.Count(tool =>
@@ -149,6 +181,8 @@ public sealed partial class CodexClient
             body["text"] = text;
         }
         if (settings.PromptCacheKey is not null) body["prompt_cache_key"] = settings.PromptCacheKey;
+        if (promptCacheTtl is not null) body["prompt_cache_options"] = new JsonObject { ["ttl"] = promptCacheTtl };
+        if (requestCountry is not null) body["request_country"] = requestCountry == "XX" ? null : JsonValue.Create(requestCountry);
         using var transportDeadline = new CancellationTokenSource(options.RequestTimeout);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, transportDeadline.Token);
         requestCancellation = deadline.Token;

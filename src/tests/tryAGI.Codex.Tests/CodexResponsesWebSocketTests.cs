@@ -89,6 +89,38 @@ public sealed class CodexResponsesWebSocketTests
     }
 
     [Fact]
+    public async Task Rust0172CountryTravelsOnContinuationButCacheTtlChangeRequiresFullInput()
+    {
+        var socket = new Socket(Completed("first"), Completed("second"), Completed("third"));
+        await using var session = new CodexResponsesWebSocketSession((_, _) =>
+            Task.FromResult<CodexResponsesWebSocketSession.Connection?>(new(socket)));
+        using var client = new CodexClient(new Credentials(), handler: new Handler());
+        var settings = new CodexResponseOptions("model", "instructions")
+        {
+            Identity = Identity,
+            WebSocketSession = session,
+            PromptCacheTtl = CodexPromptCacheTtl.ThirtyMinutes,
+            RequestCountry = "US",
+        };
+
+        await Read(client, settings, User);
+        await Read(client, settings with { RequestCountry = "XX" }, User, User);
+        await Read(client, settings with { RequestCountry = "CA", PromptCacheTtl = CodexPromptCacheTtl.TwelveHours }, User, User, User);
+
+        Assert.Equal(3, socket.Frames.Count);
+        Assert.Equal("US", socket.Frames[0]["request_country"]!.GetValue<string>());
+        Assert.Equal("30m", socket.Frames[0]["prompt_cache_options"]!["ttl"]!.GetValue<string>());
+        Assert.Equal("first", socket.Frames[1]["previous_response_id"]!.GetValue<string>());
+        Assert.True(socket.Frames[1].ContainsKey("request_country"));
+        Assert.Null(socket.Frames[1]["request_country"]);
+        Assert.Single(socket.Frames[1]["input"]!.AsArray());
+        Assert.False(socket.Frames[2].ContainsKey("previous_response_id"));
+        Assert.Equal("CA", socket.Frames[2]["request_country"]!.GetValue<string>());
+        Assert.Equal("12h", socket.Frames[2]["prompt_cache_options"]!["ttl"]!.GetValue<string>());
+        Assert.Equal(3, socket.Frames[2]["input"]!.AsArray().Count);
+    }
+
+    [Fact]
     public async Task SparseCompletionPreservesRawReceiptAndUsesStreamedEncryptedItemsForContinuation()
     {
         var socket = new Socket(

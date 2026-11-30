@@ -163,9 +163,9 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         // Exact equality is intentionally conservative for opaque and unknown provider fields.
         var oldProperties = (JsonObject)previous.DeepClone();
         var newProperties = (JsonObject)current.DeepClone();
-        // Rust excludes per-response delivery options and client metadata from context equality.
+        // Rust excludes per-response delivery options, client metadata and request country from context equality.
         // The connection's authenticated turn scope is fenced separately.
-        foreach (var key in new[] { "input", "stream_options", "client_metadata" })
+        foreach (var key in new[] { "input", "stream_options", "client_metadata", "request_country" })
         {
             oldProperties.Remove(key);
             newProperties.Remove(key);

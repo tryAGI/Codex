@@ -33,6 +33,59 @@ public sealed class CodexResponsesIdentityTests
     private static async Task Read(CodexClient client, CodexResponsesIdentity? identity = null)
     { await foreach (var _ in client.StreamResponseAsync(new("model", "instructions") { Identity = identity }, [])) { } }
 
+    [Theory]
+    [InlineData(null, null, null, null)]
+    [InlineData(CodexPromptCacheTtl.ThirtyMinutes, " us ", "30m", "US")]
+    [InlineData(CodexPromptCacheTtl.TwelveHours, "xx", "12h", null)]
+    public async Task Rust0172RequestOptionsPreserveOmittedKnownAndUnknown(
+        CodexPromptCacheTtl? ttl, string? country, string? wireTtl, string? wireCountry)
+    {
+        var handler = new Handler(async request =>
+        {
+            using var doc = JsonDocument.Parse(await (request.Content ?? throw new InvalidDataException("Required data was null."))
+                .ReadAsStringAsync(TestContext.Current.CancellationToken));
+            var root = doc.RootElement;
+            Assert.Equal(ttl is not null, root.TryGetProperty("prompt_cache_options", out var cache));
+            if (ttl is not null) Assert.Equal(wireTtl, cache.GetProperty("ttl").GetString());
+
+            Assert.Equal(country is not null, root.TryGetProperty("request_country", out var value));
+            if (country is not null)
+            {
+                if (wireCountry is null) Assert.Equal(JsonValueKind.Null, value.ValueKind);
+                else Assert.Equal(wireCountry, value.GetString());
+            }
+        });
+        using var client = new CodexClient(new Credentials(), handler: handler);
+        await foreach (var _ in client.StreamResponseAsync(new("model", "instructions")
+        {
+            PromptCacheTtl = ttl,
+            RequestCountry = country,
+        }, [], TestContext.Current.CancellationToken)) { }
+
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("U1")]
+    [InlineData("USA")]
+    [InlineData("éé")]
+    public async Task Rust0172InvalidRequestCountryIsRejectedBeforeDispatch(string country)
+    {
+        var handler = new Handler(_ => Task.CompletedTask);
+        using var client = new CodexClient(new Credentials(), handler: handler);
+        async Task SendAsync()
+        {
+            await foreach (var _ in client.StreamResponseAsync(new("model", "instructions")
+            {
+                RequestCountry = country,
+            }, [], TestContext.Current.CancellationToken)) { }
+        }
+
+        await Assert.ThrowsAsync<ArgumentException>(SendAsync);
+        Assert.Equal(0, handler.Calls);
+    }
+
     [Fact]
     public async Task DurableIdentityMatchesBodyHeadersAndDiagnosticsBeforeDispatch()
     {
