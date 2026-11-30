@@ -372,7 +372,7 @@ public sealed class RustParityLifecycleTests
             Assert.Equal("v3", request.SessionOptions.Protocol);
             Assert.Equal(direct, request.CoordinatorOptions.DirectAudio);
             Assert.Equal(sessionId, request.SessionOptions.SessionId);
-            Assert.Equal("explicit fixture prompt", request.SessionOptions.Instructions);
+            Assert.Equal(transport == "existingCall" ? "" : "explicit fixture prompt", request.SessionOptions.Instructions);
             CodexRealtimeSessionController controller;
             if (direct)
             {
@@ -429,9 +429,10 @@ public sealed class RustParityLifecycleTests
             var start = new System.Text.Json.Nodes.JsonObject
             {
                 ["threadId"] = thread.Id.ToString(), ["version"] = "v3", ["outputModality"] = "audio",
-                ["realtimeSessionId"] = sessionId, ["prompt"] = "explicit fixture prompt",
+                ["realtimeSessionId"] = sessionId,
                 ["includeStartupContext"] = false, ["transport"] = transportParams,
             };
+            if (transport != "existingCall") start["prompt"] = "explicit fixture prompt";
             await Invoke("start", JsonSerializer.SerializeToElement(start));
             var started = await Notice("started");
             Assert.Equal(thread.Id, started.GetProperty("threadId").GetGuid());

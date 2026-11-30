@@ -2,7 +2,7 @@
 
 Tracking: [meta #25](https://github.com/tryAGI/Codex/issues/25), [inventory #54](https://github.com/tryAGI/Codex/issues/54), [fixtures #49](https://github.com/tryAGI/Codex/issues/49), [upstream drift #24](https://github.com/tryAGI/Codex/issues/24).
 
-Reference: Rust `rust-v0.172.0` / `3d86e43b075adeba2193ec5c22ac92f55afd82e6`, confirmed newest stable tag on 2026-11-27. This is the **acceptance target**, not a claim that the existing packaged protocol baseline has already been reviewed.
+Reference: Rust `rust-v0.172.0` / `3d86e43b075adeba2193ec5c22ac92f55afd82e6`, confirmed newest stable tag on 2026-11-27. This is the **acceptance target**, now also the packaged scoped source-review pin. Source-review alignment does not certify independent matrix rows or live-provider acceptance.
 
 ## Reproduce
 
@@ -14,7 +14,7 @@ python3 scripts/realtime-parity.py gate
 dotnet test src/tests/tryAGI.Codex.Tests/tryAGI.Codex.Tests.csproj --filter FullyQualifiedName~RustParityFixtureTests
 ```
 
-Use the machine-wide build admission wrapper on a shared Advantage host. The checker and report require no credentials or network. Only `refresh` fetches the pinned public Rust tree and source files. The generator records SHA-256 for each source and stable row IDs with source-line links. Use `review` after editing `realtime-parity-reviews.json`. Do not update the packaged baseline until #24 is accepted.
+Use the machine-wide build admission wrapper on a shared Advantage host. The checker and report require no credentials or network. Only `refresh` fetches the pinned public Rust tree and source files. The generator records SHA-256 for each source and stable row IDs with source-line links. Use `review` after editing `realtime-parity-reviews.json`. Keep source review (#24) separate from this revision-bound acceptance gate.
 
 ## What is counted
 

@@ -1,13 +1,48 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace tryAGI.Codex;
+
+/// <summary>Authoritative host availability snapshot for a single captured compaction prefix.
+    /// Unknown availability is not evidence of absence; only positively confirmed unavailable IDs belong here.</summary>
+public sealed class CodexCompactionAudioAvailability
+{
+    /// <summary>Creates an immutable, case-sensitive snapshot of unavailable file IDs.</summary>
+    public CodexCompactionAudioAvailability(IEnumerable<string> unavailableFileIds)
+    {
+        ArgumentNullException.ThrowIfNull(unavailableFileIds);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in unavailableFileIds)
+        {
+            if (string.IsNullOrWhiteSpace(id) || id.Length > 512 || id.Any(char.IsControl))
+                throw new ArgumentException("Invalid audio file ID.", nameof(unavailableFileIds));
+            ids.Add(id);
+            if (ids.Count > 32768) throw new ArgumentException("Too many unavailable file IDs.", nameof(unavailableFileIds));
+        }
+        UnavailableFileIds = ids.ToFrozenSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Host-confirmed unavailable file IDs; immutable for the lifetime of this snapshot.</summary>
+    public IReadOnlySet<string> UnavailableFileIds { get; }
+
+    internal IReadOnlyList<JsonElement> Project(IReadOnlyList<JsonElement> history) =>
+        Array.AsReadOnly(CodexRetainedContext.ProjectUnavailableFileAudio(
+            history.Select(item => new CodexRetainedContextEntry(item)).ToArray(), UnavailableFileIds)
+            .Select(entry => entry.Item).ToArray());
+}
 
 /// <summary>A model-context checkpoint, not a replacement for the host's original journal.
 /// Retain this result with its model identity and executed call IDs before using its projection.</summary>
 public sealed record CodexCompactionResult(string Model, string ResponseId, JsonElement Item,
     JsonElement? Usage, IReadOnlyList<JsonElement> OriginalHistory, IReadOnlyList<string> ExecutedCallIds)
 {
+    /// <summary>Availability snapshot used to build the submitted compaction request.</summary>
+    public CodexCompactionAudioAvailability? AudioAvailability { get; internal init; }
+
+    /// <summary>Exact projected input before appending the request-only trigger.</summary>
+    public IReadOnlyList<JsonElement> SubmittedHistory => AudioAvailability?.Project(OriginalHistory) ?? OriginalHistory;
+
     /// <summary>Compatibility overload for hosts selecting retained messages themselves. OriginalHistory remains intact.</summary>
     public IReadOnlyList<JsonElement> CreatePrompt(IReadOnlyList<JsonElement> retainedMessages)
     {
@@ -15,7 +50,8 @@ public sealed record CodexCompactionResult(string Model, string ResponseId, Json
             CodexRealtimeProtocol.Text(item, "role") is not ("user" or "developer") ||
             CodexRealtimeProtocol.Text(item, "type") is not (null or "message")))
             throw new ArgumentException("Retain only user or explicitly client-authored developer messages.", nameof(retainedMessages));
-        return retainedMessages.Select(item => item.Clone()).Append(Item.Clone()).ToArray();
+        var projected = AudioAvailability?.Project(retainedMessages) ?? retainedMessages;
+        return projected.Select(item => item.Clone()).Append(Item.Clone()).ToArray();
     }
 
     /// <summary>Build a retained context projection from original history and optional host metadata.</summary>
@@ -24,8 +60,11 @@ public sealed record CodexCompactionResult(string Model, string ResponseId, Json
     {
         if (metadata is not null && metadata.Count != OriginalHistory.Count)
             throw new ArgumentException("Metadata must correspond exactly to original history.", nameof(metadata));
-        return CodexRetainedContext.Select(OriginalHistory.Select((item, index) =>
-            new CodexRetainedContextEntry(item, metadata?[index])).ToArray(), options);
+        var entries = OriginalHistory.Select((item, index) =>
+            new CodexRetainedContextEntry(item, metadata?[index])).ToArray();
+        return CodexRetainedContext.Select(AudioAvailability is { } availability
+            ? CodexRetainedContext.ProjectUnavailableFileAudio(entries, availability.UnavailableFileIds)
+            : entries, options);
     }
 }
 
@@ -46,7 +85,8 @@ public sealed partial class CodexClient
         var seen = CodexAgent.ExecutedIds(history, previouslyExecutedCallIds);
         var original = history.Select(item => item.Clone()).ToArray();
         using var trigger = JsonDocument.Parse("{\"type\":\"compaction_trigger\"}");
-        var input = original.Append(trigger.RootElement.Clone()).ToArray();
+        var submitted = settings.CompactionAudioAvailability?.Project(original) ?? original;
+        var input = submitted.Append(trigger.RootElement.Clone()).ToArray();
         IReadOnlyList<JsonElement>? items = null;
         JsonElement? terminal = null;
         // Rust retains the current model/tools/instructions, enables parallel tool calls,
@@ -83,6 +123,7 @@ public sealed partial class CodexClient
             checkpoint = parsed.RootElement.Clone();
         }
         return new(settings.Model, (CodexRealtimeProtocol.Text(result, "id") ?? throw new InvalidDataException("Required data was null.")), checkpoint.Clone(),
-            result.TryGetProperty("usage", out var usage) ? usage.Clone() : null, original, seen.Order(StringComparer.Ordinal).ToArray());
+            result.TryGetProperty("usage", out var usage) ? usage.Clone() : null, original, seen.Order(StringComparer.Ordinal).ToArray())
+        { AudioAvailability = settings.CompactionAudioAvailability };
     }
 }

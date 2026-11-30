@@ -11,7 +11,7 @@ Usage:
       Exits 0 and prints "unchanged" when nothing differs, exits 3 when a review is
       needed (the Markdown report goes to FILE or stdout). The newest stable tag is
       used by default. Writes tag=... and changed=... to $GITHUB_OUTPUT when set.
-  scripts/check-upstream-protocol.py update --tag rust-vX.Y.Z
+  scripts/check-upstream-protocol.py update --tag rust-vX.Y.Z [--track-source PATH ...]
       After review: rewrites the fingerprints, wire symbols, reviewedRelease and
       upstreamCommit together.
   scripts/check-upstream-protocol.py --self-test
@@ -155,8 +155,18 @@ def check(tag: str | None, report_path: str | None) -> int:
     return NEEDS_REVIEW
 
 
-def update(tag: str) -> None:
+def track_sources(baseline: dict, paths: list[str]) -> None:
+    """Explicitly extend the reviewed source scope before fetching the pinned bytes."""
+    for path in paths:
+        if not re.fullmatch(r"codex-rs/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.rs", path):
+            raise SystemExit(f"Invalid Rust source path: {path}")
+        baseline["sourceFiles"].setdefault(path, "")
+        baseline["wireSymbols"].setdefault(path, [])
+
+
+def update(tag: str, track: list[str] | None = None) -> None:
     baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+    track_sources(baseline, track or [])
     tags = stable_tags()
     if tag not in tags:
         raise SystemExit(f"{tag} is not a stable openai/codex tag")
@@ -210,6 +220,17 @@ def self_test() -> None:
         {"path": "a.rs", "missing": False, "added": ["session.new"], "removed": []},
         {"path": "b.rs", "missing": True}])
     assert "`session.new`" in text and "file removed or moved" in text and "update --tag rust-v1.1.0" in text
+    tracked = {"sourceFiles": {}, "wireSymbols": {}}
+    track_sources(tracked, ["codex-rs/protocol/src/request_country.rs"])
+    assert tracked["sourceFiles"] == {"codex-rs/protocol/src/request_country.rs": ""}
+    assert tracked["wireSymbols"] == {"codex-rs/protocol/src/request_country.rs": []}
+    for path in ("../bad.rs", "codex-rs/../bad.rs", "https://example.com/bad.rs"):
+        try:
+            track_sources(tracked, [path])
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError("Expected unsafe source path to be rejected")
     print("self-test passed")
 
 
@@ -224,10 +245,11 @@ def main() -> None:
     check_parser.add_argument("--report")
     update_parser = commands.add_parser("update")
     update_parser.add_argument("--tag", required=True)
+    update_parser.add_argument("--track-source", action="append", default=[])
     arguments = parser.parse_args()
     if arguments.command == "check":
         sys.exit(check(arguments.tag, arguments.report))
-    update(arguments.tag)
+    update(arguments.tag, arguments.track_source)
 
 
 if __name__ == "__main__":

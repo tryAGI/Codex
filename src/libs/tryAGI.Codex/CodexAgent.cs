@@ -158,6 +158,7 @@ public sealed class CodexAgent(CodexClient client)
                 terminalRequest = plan.TerminalRequest;
             }
             IReadOnlyList<JsonElement>? completedOutput = null;
+            bool? endTurn = null;
             CodexResponseDiagnostic? requestDiagnostic = null;
             var wireHistory = PrepareNativeHistory is null ? input :
                 await PrepareNativeHistory(requestOptions, input, cancellationToken).ConfigureAwait(false);
@@ -173,6 +174,7 @@ public sealed class CodexAgent(CodexClient client)
                 if (item.CompletedOutput is not null)
                 {
                     completedOutput = item.CompletedOutput;
+                    endTurn = item.Interrupted ? null : item.EndTurn;
                     ObserveNativeCompletion?.Invoke(requestOptions, wireHistory, item);
                 }
             }
@@ -194,6 +196,13 @@ public sealed class CodexAgent(CodexClient client)
             if (functions.Length > 16) throw new CodexProtocolException("Response exceeded the tool call limit.");
             if (functions.Length == 0)
             {
+                // A validated non-final response requests another bounded inference step.
+                // An interrupted or ambiguous dispatch never authorizes a replay.
+                if (endTurn == false)
+                {
+                    if (request == maximumRequests) throw new CodexAgentRequestLimitException(maximumRequests, calls);
+                    continue;
+                }
                 if (control is not null && !await control.TryFinishAsync(cancellationToken).ConfigureAwait(false))
                 {
                     if (request == maximumRequests) throw new CodexAgentRequestLimitException(maximumRequests, calls);

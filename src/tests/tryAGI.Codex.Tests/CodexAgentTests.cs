@@ -36,6 +36,27 @@ public sealed class CodexAgentTests
     { Tools = [Json("""{"type":"function","name":"act","parameters":{"type":"object"}}""")] };
 
     [Fact]
+    public async Task Rust0172ExplicitNonfinalResponseContinuesWithoutTools()
+    {
+        var captured = new List<JsonElement>();
+        var endTurns = new List<bool?>();
+        const string reasoning = """{"type":"reasoning","encrypted_content":"opaque","summary":[]}""";
+        var first = "data: " + """{"type":"response.completed","response":{"id":"first","end_turn":false,"output":[""" +
+            reasoning + "]}}\n\n";
+        var second = "data: " + """{"type":"response.completed","response":{"id":"second","end_turn":true,"output":[""" +
+            Message + "]}}\n\n";
+        using var client = new CodexClient(new Credentials(), handler: new Handler(number => number == 1 ? first : second,
+            (_, body) => captured.Add(body.Clone())));
+        var result = await new CodexAgent(client).RunAsync(Options, [], (_, _) => throw new InvalidOperationException("Unexpected tool."),
+            observe: item => { if (item.CompletedOutput is not null) endTurns.Add(item.EndTurn); },
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("готов", result.Text);
+        Assert.Equal(new bool?[] { false, true }, endTurns);
+        Assert.Equal(2, captured.Count);
+        Assert.Equal("opaque", captured[1].GetProperty("input")[0].GetProperty("encrypted_content").GetString());
+    }
+
+    [Fact]
     public async Task SparseCompletionAuthorizesCompletedToolOnlyAfterReceipt()
     {
         const string sparse = "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"response-one\"}}\n\n";

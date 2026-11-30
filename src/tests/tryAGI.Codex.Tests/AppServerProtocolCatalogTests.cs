@@ -7,6 +7,17 @@ public sealed class AppServerProtocolCatalogTests
     private static readonly string SpecsDirectory = Path.Combine(AppContext.BaseDirectory, "specs");
 
     [Fact]
+    public void NativeAndRealtimeDefaultsShareTheReviewedUpstreamPin()
+    {
+        var snapshot = CodexProtocolCatalog.Snapshot;
+        Assert.Equal("rust-v0.172.0", snapshot.GetProperty("reviewedRelease").GetString());
+        Assert.Equal(snapshot.GetProperty("reviewedRelease").GetString(), snapshot.GetProperty("realtimeDefaultsReviewedRelease").GetString());
+        Assert.Equal("3d86e43b075adeba2193ec5c22ac92f55afd82e6", snapshot.GetProperty("upstreamCommit").GetString());
+        Assert.Equal(snapshot.GetProperty("upstreamCommit").GetString(), snapshot.GetProperty("realtimeDefaultsUpstreamCommit").GetString());
+        Assert.Equal("0.172.0", CodexAppServerProtocol.Version);
+    }
+
+    [Fact]
     public void CatalogMatchesNewestSchemaSnapshot()
     {
         var newest = Directory.GetDirectories(SpecsDirectory)

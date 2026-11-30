@@ -9,6 +9,57 @@ public sealed class RealtimeModelRouteTests
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
     { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => send(request, ct); }
     [Fact]
+    public void Rust0172VoiceOverrideDistinguishesOmissionAndExplicitNull()
+    {
+        var inherited = new CodexRealtimeSessionOptions("instructions") { ConfiguredVoice = "maple" };
+        Assert.False(inherited.HasVoiceOverride);
+        Assert.Equal("maple", inherited.ResolveVoice(true));
+        Assert.Equal("maple", inherited.ResolveVoice(false));
+        var reset = inherited with { Voice = null };
+        Assert.True(reset.HasVoiceOverride);
+        Assert.Equal("cove", reset.ResolveVoice(true));
+        Assert.Equal("marin", reset.ResolveVoice(false));
+        Assert.Equal("juniper", (reset with { Voice = "juniper" }).ResolveVoice(true));
+    }
+
+    [Theory]
+    [InlineData("websocket", false, "v3", "maple")]
+    [InlineData("webrtc", false, "v1", "cove")]
+    [InlineData("webrtc", true, "v3", "maple")]
+    [InlineData("existingCall", false, "v1", "cove")]
+    [InlineData("existingCall", true, "v3", "cove")]
+    public async Task Rust0172RpcVoiceAndVersionRespectTransport(string transport, bool explicitVersion,
+        string expectedVersion, string expectedVoice)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var settings = JsonDocument.Parse("""{"realtime":{"voice":"maple","version":"v3"}}""");
+        var store = new CodexThreadStore(new RealtimeHistoryTests.Storage(), "account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), settings.RootElement, ct);
+        var t = new System.Text.Json.Nodes.JsonObject { ["type"] = transport };
+        if (transport == "webrtc") t["sdp"] = "offer";
+        if (transport == "existingCall") t["callId"] = "rtc_fixture";
+        var request = new System.Text.Json.Nodes.JsonObject
+        {
+            ["threadId"] = thread.Id.ToString(), ["outputModality"] = "audio",
+            ["includeStartupContext"] = false, ["transport"] = t,
+        };
+        if (explicitVersion) request["version"] = "v3";
+        var session = CodexThreadRpc.RealtimeStart(thread, JsonSerializer.SerializeToElement(request)).SessionOptions;
+        Assert.Equal(expectedVersion, session.Protocol);
+        Assert.Equal(expectedVoice, session.ResolveVoice(true));
+        Assert.False(session.HasVoiceOverride);
+        request["voice"] = null;
+        if (transport == "existingCall")
+            Assert.Throws<CodexThreadRpcException>(() => CodexThreadRpc.RealtimeStart(thread, JsonSerializer.SerializeToElement(request)));
+        else
+        {
+            session = CodexThreadRpc.RealtimeStart(thread, JsonSerializer.SerializeToElement(request)).SessionOptions;
+            Assert.True(session.HasVoiceOverride);
+            Assert.Equal("cove", session.ResolveVoice(true));
+        }
+    }
+
+    [Fact]
     public async Task LegacySubscriptionProbeUsesReviewedHeaderAndSession()
     {
         using var client = new CodexClient(new Credentials(), handler: new Handler(async (request, ct) =>

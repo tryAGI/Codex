@@ -235,13 +235,15 @@ A runnable version of these snippets is in [`samples/tryAGI.Codex.Sample`](sampl
 
 | Surface | Checked against |
 |---------|-----------------|
-| Realtime catalog (models, voices) | `openai/codex` `rust-v0.166.0` (`ProtocolBaseline.json`) |
-| Realtime V3, Responses, compaction, tools, device sign-in, `apply_patch` | `openai/codex` `rust-v0.166.0` source review ([provenance](docs/UPSTREAM.md)) |
-| Native thread/turn RPC (`CodexThreadRpc`) | App Server protocol `0.162.1` (schema-validated in tests) |
+| Realtime catalog (models, voices) | `openai/codex` `rust-v0.172.0` (`ProtocolBaseline.json`) |
+| Realtime V3, Responses, compaction, tools, device sign-in, `apply_patch` | `openai/codex` `rust-v0.172.0` scoped source review ([provenance](docs/UPSTREAM.md)) |
+| Native thread/turn RPC (`CodexThreadRpc`) | App Server protocol `0.172.0` (required root fields checked in tests; native subset) |
 | `CodexAppServerClient`, `CodexAppServerProtocol` | App Server protocol <!-- app-server-version -->0.172.0<!-- /app-server-version --> (method catalog packaged in the library) |
 
 `CodexAppServerProtocol` lists every request and notification method of that App Server version, so
-a host can check a method name before sending it.
+a host can check a method name before sending it. The shared upstream pin identifies the
+reviewed SDK source and schema, not a guarantee that every Rust capability has native or live
+provider acceptance. The independent [global parity gate](docs/GLOBAL-PARITY.md) governs stable releases.
 
 The schemas are in [`specs/codex-app-server`](specs/codex-app-server). Regenerate one for your
 installed version with `codex app-server generate-json-schema --experimental --out <dir>`.

@@ -118,9 +118,9 @@ internal sealed class CodexDetachedCompactionObserver(
     public async Task PreparedAsync(string id, string model, JsonElement request, CancellationToken ct)
     {
         var input = request.GetProperty("input").EnumerateArray().ToArray();
-        if (requestId is not null || model != candidate.Model || input.Length != candidate.History.Count + 1 ||
+        if (requestId is not null || model != candidate.Model || input.Length != candidate.SubmittedHistory.Count + 1 ||
             CodexRealtimeProtocol.Text(input[^1], "type") != "compaction_trigger" ||
-            !CodexThreadStore.SameHistory(input.Take(input.Length - 1).ToArray(), candidate.History))
+            !CodexThreadStore.SameHistory(input.Take(input.Length - 1).ToArray(), candidate.SubmittedHistory))
             throw new CodexProtocolException("Detached compaction request does not match its captured candidate.");
         requestId = id;
         requestHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(request.GetRawText())));

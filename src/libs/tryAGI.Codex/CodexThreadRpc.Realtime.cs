@@ -77,11 +77,8 @@ public sealed partial class CodexThreadRpc
             "backendReasoningStatus", "clientManagedHandoffs", "codexResponsesAsItems", "codexResponseItemPrefix",
             "codexResponseHandoffMode", "codexResponseHandoffChannelPrefixes", "flushTranscriptTailOnSessionEnd",
             "realtimeStartInstructions", "realtimeEndInstructions"]);
-        var version = Text(p, "version") ?? "v3";
-        if (version is not ("v1" or "v2" or "v3")) throw Invalid("Invalid realtime protocol version.");
+        var requestedVersion = Text(p, "version");
         var output = Text(p, "outputModality");
-        if (output is not ("audio" or "text") || output == "text" && version != "v2")
-            throw Invalid("Text-only realtime output requires V2; outputModality is required.");
         var transport = "websocket";
         if (p.TryGetProperty("transport", out var t) && t.ValueKind != JsonValueKind.Null)
         {
@@ -96,10 +93,34 @@ public sealed partial class CodexThreadRpc
                 transport == "existingCall" && string.IsNullOrWhiteSpace(Text(t, "callId")))
                 throw Invalid("Missing realtime transport identity or SDP.");
         }
-        // Existing call ownership is never inferred from the provider's call identifier.
+        var configured = thread.Settings.ValueKind == JsonValueKind.Object &&
+            thread.Settings.TryGetProperty("realtime", out var realtimeConfig) && realtimeConfig.ValueKind == JsonValueKind.Object
+            ? realtimeConfig : default;
+        string? Configured(string name) => configured.ValueKind == JsonValueKind.Object ? Text(configured, name) : null;
+        var version = requestedVersion ?? (transport == "websocket" ? Configured("version") ?? "v3" : "v1");
+        if (version is not ("v1" or "v2" or "v3")) throw Invalid("Invalid realtime protocol version.");
+        if (output is not ("audio" or "text") || output == "text" && version != "v2")
+            throw Invalid("Text-only realtime output requires V2; outputModality is required.");
+        if (transport != "websocket" && version == "v2")
+            throw Invalid("AVAS realtime calls require V1 or V3.");
+
+        // Existing-call attachment observes the provider-owned session; never reconfigure it.
+        var hasVoiceOverride = p.TryGetProperty("voice", out var suppliedVoice);
+        if (hasVoiceOverride && suppliedVoice.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
+            throw Invalid("Invalid realtime voice.");
         var voice = Text(p, "voice");
-        if (voice is not null && !(version switch
-        { "v1" => CodexProtocolCatalog.V1Voices, "v2" => CodexProtocolCatalog.V2Voices, _ => CodexProtocolCatalog.Voices }).Contains(voice))
+        if (transport == "existingCall" &&
+            (StartupContextEnabled(p) || Text(p, "prompt") is not null || Text(p, "model") is not null || hasVoiceOverride ||
+             p.TryGetProperty("initialItems", out var existingItems) && existingItems.ValueKind != JsonValueKind.Null &&
+                (existingItems.ValueKind != JsonValueKind.Array || existingItems.GetArrayLength() != 0) ||
+             p.TryGetProperty("delegationAckFiller", out var existingFiller) && existingFiller.ValueKind != JsonValueKind.Null))
+            throw Invalid("Existing realtime calls do not support session configuration options.");
+
+        var configuredVoice = transport == "existingCall" || transport == "webrtc" && requestedVersion is null
+            ? null : Configured("voice");
+        var selectedVoice = hasVoiceOverride ? voice : configuredVoice;
+        if (selectedVoice is not null && !(version switch
+        { "v1" => CodexProtocolCatalog.V1Voices, "v2" => CodexProtocolCatalog.V2Voices, _ => CodexProtocolCatalog.Voices }).Contains(selectedVoice))
             throw Invalid("Unsupported voice for the selected realtime adapter.");
         List<CodexRealtimeInitialItem> items = [];
         if (p.TryGetProperty("initialItems", out var initial) && initial.ValueKind != JsonValueKind.Null)
@@ -149,13 +170,15 @@ public sealed partial class CodexThreadRpc
             "bemTags" => CodexRealtimeReasoningChannelMode.BemTags,
             _ => throw Invalid("Invalid handoff channel mode."),
         };
-        return new(thread, p.Clone(), new CodexRealtimeSessionOptions(prompt)
+        var sessionOptions = new CodexRealtimeSessionOptions(prompt)
         {
-            Protocol = version, Model = Text(p, "model"), Voice = voice,
+            Protocol = version, Model = Text(p, "model"), ConfiguredVoice = configuredVoice,
             SessionId = Text(p, "realtimeSessionId"), VoiceSessionId = Text(p, "voiceSessionId"),
             OutputModality = output == "text" ? CodexRealtimeOutputModality.Text : CodexRealtimeOutputModality.Audio,
             InitialItems = items, DelegationAckFillerSetting = filler,
-        }, new CodexRealtimeCoordinatorOptions
+        };
+        if (hasVoiceOverride) sessionOptions = sessionOptions with { Voice = voice };
+        return new(thread, p.Clone(), sessionOptions, new CodexRealtimeCoordinatorOptions
         {
             DirectAudio = transport == "websocket", ClientManagedHandoffs = Flag(p, "clientManagedHandoffs"),
             BackendReasoningStatus = Flag(p, "backendReasoningStatus"), ResponsesAsItems = Flag(p, "codexResponsesAsItems"),

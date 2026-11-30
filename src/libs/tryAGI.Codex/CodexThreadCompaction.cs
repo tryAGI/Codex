@@ -105,13 +105,17 @@ public sealed class CodexThreadCompactionCandidate
     internal string? PriorCheckpointResponseId { get; }
     /// <summary>Exact model prompt to compact.</summary>
     public IReadOnlyList<JsonElement> History { get; }
+    /// <summary>Exact submitted prompt after applying the captured host availability snapshot.</summary>
+    public IReadOnlyList<JsonElement> SubmittedHistory { get; }
+    internal CodexCompactionAudioAvailability? AudioAvailability { get; }
     /// <summary>Exact host metadata aligned with the captured history. Null entries have no annotation.</summary>
     public IReadOnlyList<JsonElement?> HistoryMetadata { get; }
     /// <summary>All known durable tool call identities, including ambiguous dispatches.</summary>
     public IReadOnlyList<string> ExecutedCallIds { get; }
     internal CodexThreadCompactionCandidate(CodexThreadDocument document, string model, string scope,
         IReadOnlyList<JsonElement> history, CodexActiveCompactionBoundary? activeBoundary = null,
-        IReadOnlyList<JsonElement?>? metadata = null, CodexDescendantGoalAttribution? descendantGoal = null)
+        IReadOnlyList<JsonElement?>? metadata = null, CodexDescendantGoalAttribution? descendantGoal = null,
+        CodexCompactionAudioAvailability? audioAvailability = null)
     {
         ThreadId = document.Id;
         DescendantGoal = descendantGoal ?? (activeBoundary is not null ? document.Turns[^1].DescendantGoal : null);
@@ -129,6 +133,8 @@ public sealed class CodexThreadCompactionCandidate
         ScopeSha256 = scope;
         Model = model;
         History = Array.AsReadOnly(history.Select(item => item.Clone()).ToArray());
+        AudioAvailability = audioAvailability;
+        SubmittedHistory = audioAvailability?.Project(History) ?? History;
         if (metadata is not null && metadata.Count != history.Count)
             throw new ArgumentException("Retention metadata must align with captured history.", nameof(metadata));
         HistoryMetadata = Array.AsReadOnly(metadata?.Select(item => item?.Clone()).ToArray() ?? new JsonElement?[history.Count]);
@@ -173,6 +179,8 @@ public static class CodexThreadCompaction
         writer.WriteString("reasoning_effort", settings.ReasoningEffort);
         writer.WriteString("reasoning_summary", settings.ReasoningSummary);
         writer.WriteString("service_tier", settings.ServiceTier);
+        if (settings.PromptCacheTtl is { } ttl)
+            writer.WriteString("prompt_cache_ttl", ttl.ToString());
         writer.WriteEndObject();
     });
 
@@ -414,6 +422,7 @@ public static class CodexThreadCompaction
         if (candidate.Model != result.Model || !ValidId(result.ResponseId) || !IsCheckpoint(result.Item) ||
             result.OriginalHistory.Count != candidate.History.Count ||
             result.OriginalHistory.Where((item, index) => !JsonElement.DeepEquals(item, candidate.History[index])).Any() ||
+            !CodexThreadStore.SameHistory(candidate.SubmittedHistory, result.SubmittedHistory) ||
             candidate.ExecutedCallIds.Except(result.ExecutedCallIds, StringComparer.Ordinal).Any())
             throw new CodexProtocolException("Compaction result does not match the captured native thread prefix.");
         // Use only captured host annotations. Provider-returned metadata never acquires

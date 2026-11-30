@@ -50,6 +50,37 @@ public sealed class CodexCompactionTests
     }
 
     [Fact]
+    public async Task Rust0172CompactionSubmitsAndRetainsTheSameAvailabilityProjection()
+    {
+        var audio = Json("""{"type":"message","role":"user","content":[{"type":"input_audio","file_id":"expired"}]}""");
+        var mixed = Json("""{"type":"message","role":"user","content":[{"type":"input_text","text":"keep"},{"type":"input_audio","file_id":"expired"}]}""");
+        var history = new[] { audio, mixed };
+        var missing = new List<string> { "expired" };
+        var availability = new CodexCompactionAudioAvailability(missing);
+        missing.Clear();
+        var accounting = new Accounting();
+        var handler = new Handler(body =>
+        {
+            var input = body.GetProperty("input");
+            Assert.Equal(2, input.GetArrayLength());
+            Assert.Single(input[0].GetProperty("content").EnumerateArray());
+            Assert.Equal("keep", input[0].GetProperty("content")[0].GetProperty("text").GetString());
+            Assert.Equal("compaction_trigger", input[1].GetProperty("type").GetString());
+            return Complete(Checkpoint);
+        });
+        using var client = new CodexClient(new Credentials(), handler: handler, usageObserver: accounting);
+        var result = await client.CompactAsync(new("test", "test") { CompactionAudioAvailability = availability },
+            history, TestContext.Current.CancellationToken);
+        Assert.Equal(2, result.OriginalHistory.Count);
+        Assert.Single(result.SubmittedHistory);
+        Assert.Single(result.SelectRetainedContext(metadata: [Json("""{"history_sequence":1}"""), Json("""{"history_sequence":2}""")]).Entries);
+        Assert.Equal(2, result.CreatePrompt(history).Count);
+        Assert.Equal(1, handler.Requests);
+        Assert.Equal(new[] { "reserved", "complete" }, accounting.Events);
+        Assert.Equal(2, mixed.GetProperty("content").GetArrayLength());
+    }
+
+    [Fact]
     public async Task CheckpointWaitsForDurableFinalUsage()
     {
         var accounting = new DelayedAccounting();

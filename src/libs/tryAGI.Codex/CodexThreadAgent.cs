@@ -169,7 +169,8 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 using var compactor = clientFactory is null ? new CodexClient(guard, endpoints, usageObserver: accounting)
                     : clientFactory(guard, accounting);
                 if (!compactor.IsBoundTo(guard, accounting)) throw new InvalidOperationException("Compaction client must retain account and budget guards.");
-                var result = await compactor.CompactAsync(options with { RequiredFirstFunction = null }, candidate.History,
+                var result = await compactor.CompactAsync(options with { RequiredFirstFunction = null,
+                    CompactionAudioAvailability = candidate.AudioAvailability }, candidate.History,
                     cancellationToken, observeDiagnostics, candidate.ExecutedCallIds).ConfigureAwait(false);
                 await guard.GetCredentialsAsync(cancellationToken).ConfigureAwait(false);
                 var latest = await store.ReadAsync(before.Id, cancellationToken).ConfigureAwait(false);
@@ -306,7 +307,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 : clientFactory(guard, accounting);
             if (!compactor.IsBoundTo(guard, accounting))
                 throw new InvalidOperationException("Background compaction must retain account and budget guards.");
-            var result = await compactor.CompactAsync(snapshot, candidate.History, ct,
+            var result = await compactor.CompactAsync(snapshot with { CompactionAudioAvailability = candidate.AudioAvailability }, candidate.History, ct,
                 previouslyExecutedCallIds: candidate.ExecutedCallIds).ConfigureAwait(false);
             await guard.GetCredentialsAsync(ct).ConfigureAwait(false);
             return result;
@@ -752,6 +753,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 {
                     RequiredFirstFunction = null,
                     WebSocketDrain = default,
+                    CompactionAudioAvailability = candidate.AudioAvailability,
                 }, candidate.History, ct, observeDiagnostics, candidate.ExecutedCallIds).ConfigureAwait(false);
                 await gate.WaitAsync(ct).ConfigureAwait(false);
                 try
@@ -794,8 +796,8 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             {
                 if (inlineCandidate is { } candidate)
                 {
-                    if (Current.Revision != candidate.Revision || input.Length != candidate.History.Count + 1 ||
-                        !CodexThreadStore.SameHistory(input.Take(input.Length - 1).ToArray(), candidate.History) ||
+                    if (Current.Revision != candidate.Revision || input.Length != candidate.SubmittedHistory.Count + 1 ||
+                        !CodexThreadStore.SameHistory(input.Take(input.Length - 1).ToArray(), candidate.SubmittedHistory) ||
                         CodexRealtimeProtocol.Text(input[^1], "type") != "compaction_trigger")
                         throw new CodexThreadConflictException();
                     // No CAS retry: compaction must be admitted against its exact captured prefix.

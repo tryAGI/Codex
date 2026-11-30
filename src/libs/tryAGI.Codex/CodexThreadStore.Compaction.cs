@@ -24,7 +24,8 @@ public sealed partial class CodexThreadStore
         var metadata = new List<JsonElement?>();
         var history = CodexThreadCompaction.Project(before, before.CompactionCheckpoint, settings.Model, scope, before.Turns.Length,
             metadata: metadata);
-        return new(before, settings.Model, scope, history, metadata: metadata, descendantGoal: descendantGoal);
+        return new(before, settings.Model, scope, history, metadata: metadata, descendantGoal: descendantGoal,
+            audioAvailability: settings.CompactionAudioAvailability);
     }
 
     internal static CodexThreadCompactionCandidate? CaptureActiveCompaction(CodexThreadDocument before,
@@ -35,7 +36,8 @@ public sealed partial class CodexThreadStore
         var metadata = new List<JsonElement?>();
         var history = CodexThreadCompaction.Project(before, before.CompactionCheckpoint, settings.Model, scope,
             before.Turns.Length, currentTurnId: turnId, includeActiveOutput: true, metadata: metadata);
-        return new(before, settings.Model, scope, history, boundary, metadata);
+        return new(before, settings.Model, scope, history, boundary, metadata,
+            audioAvailability: settings.CompactionAudioAvailability);
     }
 
     // Inline compaction reserves and settles one inference receipt through the same

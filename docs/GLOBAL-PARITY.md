@@ -1,6 +1,6 @@
 # Independent global Rust parity (#62 / #67)
 
-Acceptance baseline: rust-v0.172.0, commit 3d86e43b075adeba2193ec5c22ac92f55afd82e6. This is not the packaged protocol baseline.
+Acceptance baseline: rust-v0.172.0, commit 3d86e43b075adeba2193ec5c22ac92f55afd82e6. This independent acceptance inventory shares the packaged 0.172.0 source pin; the source-review fingerprint does not certify the global parity matrix.
 
 ## Inventory and evidence
 

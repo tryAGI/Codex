@@ -36,17 +36,27 @@ public sealed record CodexRealtimeSessionOptions(string Instructions)
 
     private string? model;
     private string? voice;
+    private bool voiceSpecified;
 
     /// <summary>Realtime model. Unset or null selects the Rust default for <see cref="Protocol"/>.</summary>
     [System.Diagnostics.CodeAnalysis.AllowNull]
     public string Model { get => model ?? CodexProtocolCatalog.GetDefaultRealtimeModel(Protocol); init => model = value; }
 
-    /// <summary>Built-in voice. Unset or null selects the destination default; the getter preserves the ChatGPT V3 call default.</summary>
-    [System.Diagnostics.CodeAnalysis.AllowNull]
-    public string Voice { get => ResolveVoice(chatGptCall: Protocol != "v2"); init => voice = value; }
+    /// <summary>Optional host-configured voice inherited when the request does not select a voice.
+    /// An explicit null Voice override selects the transport default instead.</summary>
+    public string? ConfiguredVoice { get; init; }
 
-    /// <summary>Resolves the explicit voice or the default for the actual transport destination.</summary>
-    public string ResolveVoice(bool chatGptCall) => voice ?? CodexProtocolCatalog.GetDefaultVoice(Protocol, chatGptCall);
+    /// <summary>Whether the caller explicitly selected a voice, including a null provider-default override.</summary>
+    public bool HasVoiceOverride => voiceSpecified;
+
+    /// <summary>Built-in voice. Omission inherits ConfiguredVoice; null selects the destination default.
+    /// The getter preserves the ChatGPT V3 call default.</summary>
+    [System.Diagnostics.CodeAnalysis.AllowNull]
+    public string Voice { get => ResolveVoice(chatGptCall: Protocol != "v2"); init { voice = value; voiceSpecified = true; } }
+
+    /// <summary>Resolves the request override, configured voice, or destination default.</summary>
+    public string ResolveVoice(bool chatGptCall) =>
+        (voiceSpecified ? voice : ConfiguredVoice) ?? CodexProtocolCatalog.GetDefaultVoice(Protocol, chatGptCall);
 
     private bool? delegationAckFiller;
 

@@ -14,11 +14,13 @@ override).
 | V3 | gpt-live-1.1-codex | marin | cove |
 
 V3 now includes marin in its voice list. Explicit model or voice settings are
-not replaced. Unset or null Model/Voice selects the actual destination default.
+not replaced. Unset Model selects the default. Omitted Voice inherits ConfiguredVoice;
+an explicit null Voice selects the actual destination default instead. Existing-call
+attachments do not apply session configuration.
 The Voice getter preserves the V3 ChatGPT call default for compatibility;
 ResolveVoice selects the actual destination (false for direct WebSocket or API).
 To continue requesting the old model explicitly set Model = "gpt-live-1-codex".
 Requested model is not proof of provider-reported identity.
 
-This is a scoped review of defaults, not a change to the broader fingerprinted
-protocol baseline or a claim of live-provider acceptance.
+The broader fingerprinted source baseline is now aligned to the same 0.172.0
+revision. This defaults review is not a claim of full native or live-provider acceptance.

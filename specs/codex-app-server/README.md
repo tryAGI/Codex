@@ -8,8 +8,9 @@ codex app-server generate-json-schema --experimental --out specs/codex-app-serve
 
 | Version | Used by |
 |---------|---------|
-| `0.162.1` | Test fixture: `CodexThreadRpc` responses are validated against its required fields. |
-| `0.165.0` | Reference for `CodexAppServerClient` and the samples. |
+| `0.162.1` | Historical native required-field fixture. |
+| `0.165.0` | Historical App Server client reference. |
+| `0.172.0` | Current packaged method catalog and native `CodexThreadRpc` required-field fixture. |
 
 Snapshots are immutable; add a new directory for a new version. The schemas are generated from
 OpenAI Codex, which is licensed under Apache-2.0.

@@ -17,7 +17,7 @@ public sealed class ThreadRpcTests
     private static readonly Lazy<JsonElement> PinnedSchema = new(() =>
     {
         using var stream = typeof(ThreadRpcTests).Assembly.GetManifestResourceStream("NativeThreadRpc.PinnedSchema")
-            ?? throw new InvalidOperationException("Fixed 0.162.1 contract fixture unavailable; do not silently use latest upstream.");
+            ?? throw new InvalidOperationException("Fixed 0.172.0 contract fixture unavailable; do not silently use latest upstream.");
         using var document = JsonDocument.Parse(stream);
         return document.RootElement.Clone();
     });

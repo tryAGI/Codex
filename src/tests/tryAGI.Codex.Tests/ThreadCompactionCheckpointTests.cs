@@ -41,6 +41,39 @@ public sealed class ThreadCompactionCheckpointTests
         new(candidate.Model, "response-id", Checkpoint, Json("""{"input_tokens":15,"output_tokens":3}"""),
             candidate.History, candidate.ExecutedCallIds);
 
+    [Fact]
+    public async Task Rust0172NativeDetachedCompactionPreservesCapturedJournalAndProjectsMissingAudio()
+    {
+        var storage = new RealtimeHistoryTests.Storage();
+        var store = new CodexThreadStore(storage, "account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Json("{}"), Ct);
+        var oldTurn = Guid.NewGuid();
+        var audio = Json("""{"type":"message","role":"user","content":[{"type":"input_text","text":"keep"},{"type":"input_audio","file_id":"expired"}]}""");
+        thread = await store.StartTurnAsync(thread.Id, thread.Revision, oldTurn, "owner", [audio], cancellationToken: Ct);
+        thread = await store.CompleteAsync(thread.Id, thread.Revision, oldTurn, "owner", "completed", [], Ct);
+        var server = new Server();
+        var budget = new Budget();
+        var agent = new CodexThreadAgent(store, new Credentials(), budget,
+            clientFactory: (credentials, observer) => new CodexClient(credentials, handler: server.Handler(), usageObserver: observer));
+        var turn = Guid.NewGuid();
+        var settings = Settings(thread.Id, turn) with
+        {
+            AutomaticCompaction = new() { TokenThreshold = 1 },
+            CompactionAudioAvailability = new(["expired"]),
+        };
+        var candidate = await store.CaptureCompactionAsync(thread.Id, thread.Revision, settings, Ct);
+        Assert.Equal(2, candidate.History[0].GetProperty("content").GetArrayLength());
+        Assert.Single(candidate.SubmittedHistory[0].GetProperty("content").EnumerateArray());
+        var run = await agent.RunAsync(thread.Id, thread.Revision, turn, "owner", settings, [User("next")],
+            (_, _) => throw new InvalidOperationException("Unexpected tool"), cancellationToken: Ct);
+        Assert.Equal("done", run.Result.Text);
+        var restored = await store.ReadAsync(thread.Id, Ct);
+        Assert.Single(restored.DetachedCompactionReceipts!);
+        Assert.True(JsonElement.DeepEquals(audio, restored.Turns[0].Input[0]));
+        Assert.NotNull(restored.CompactionCheckpoint);
+        Assert.DoesNotContain("expired", string.Join(" ", restored.CompactionCheckpoint!.Projection.Select(item => item.GetRawText())));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

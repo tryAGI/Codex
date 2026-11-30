@@ -1,6 +1,8 @@
 # Protocol provenance
 
-Reviewed upstream: OpenAI Codex `6ff1e1ca3b30fc8b914720681fcf5fe62e95f856` (`rust-v0.166.0`).
+Reviewed upstream: OpenAI Codex `3d86e43b075adeba2193ec5c22ac92f55afd82e6` (`rust-v0.172.0`).
+This fingerprint is the source-review target for the supported SDK contracts; it is not a
+full functional or live-provider parity certificate.
 Every file listed below is fingerprinted in `ProtocolBaseline.json`, and a daily workflow opens a
 review issue when a newer stable release changes one of them.
 
@@ -13,27 +15,38 @@ python3 scripts/check-upstream-protocol.py --self-test
 This checks stable-tag selection and report generation without network access or changes to the
 reviewed protocol baseline. The regular check and update commands still require upstream access.
 
-## Rust 0.172.0 incremental review (#24)
+## Rust 0.172.0 scoped source review (#24)
 
-The upstream target is `3d86e43b075adeba2193ec5c22ac92f55afd82e6` (`rust-v0.172.0`).
-The App Server catalog and realtime default model/voice selection already target this release.
-The drift checker identified 11 changed files of 25, without changed tracked wire literals.
-The current review is not full native parity, and the reviewed protocol fingerprint remains at
-0.166.0 pending #24 acceptance.
+The App Server catalog, native required-field contract fixture, realtime defaults and reviewed
+protocol fingerprint use the same 0.172.0 source pin. The original drift check identified
+11 changed files of 25 with no changed tracked wire literals.
 
-- Responses: optional `prompt_cache_options.ttl` (30m/12h), explicit `request_country`
-  (omitted, normalized country, or explicit unknown/null), and WebSocket continuation equality
-  are supported. Completed responses expose bounded reasoning-removal diagnostics without
-  retaining unknown reason strings or treating removals as token usage.
-- Realtime: the pinned destination defaults, native sideband attachment admission and
-  cancellation contracts are implemented. Host-owned thread voice preferences, provider
-  acceptance, and existing routing/identity divergences still require separate acceptance.
-- Compaction: `CodexRetainedContext.ProjectUnavailableFileAudio` removes only host-confirmed
-  unavailable file-backed message audio from a submitted projection, preserving the original
-  journal and aligning content metadata. Availability checks, rejection attribution and retry
-  admission remain host-owned; the SDK does not retry an ambiguous dispatched request.
-- The device authorization, tool specification and apply_patch files tracked by the existing
-  fingerprint are unchanged between the two releases.
+| Changed Rust source | Supported SDK contract and evidence |
+| --- | --- |
+| `protocol/src/protocol.rs` | Version and destination-specific voice catalog, optional session override, attachment options and cancellation; `RealtimeModelRouteTests`, `CodexRealtimeAttachment`. |
+| `core/src/realtime_conversation.rs` | Inherit thread voice only for eligible transports, distinguish explicit null, legacy AVAS default and reject existing-call session configuration; `RealtimeModelRouteTests`, `RustParityLifecycleTests`. |
+| `core/src/client.rs` | Cache TTL/country and incremental continuation, explicit non-final response follow-up within the bounded agent loop; `CodexResponsesIdentityTests`, `CodexResponsesWebSocketTests`, `CodexAgentTests`. |
+| `codex-api/src/endpoint/realtime_call.rs` | ChatGPT cove fallback, API adapter default, JSON vs multipart creation; `RealtimeModelRouteTests`, `CodexClient.CreateRealtimeCallAsync`. |
+| `codex-api/src/endpoint/realtime_websocket/methods.rs` | Host-authorized fresh attachment headers, bounded transcript/replay handling; `CodexRealtimeAttachment`, `CodexRealtimeTranscriptAccumulator`. |
+| `codex-api/src/endpoint/realtime_websocket/protocol.rs` | Optional voice resolution and version-specific defaults; `RealtimeModelRouteTests`. |
+| `codex-api/src/common.rs` | Cache TTL, request country, bounded reasoning-removal diagnostics; `CodexObservedUsageTests`. |
+| `codex-api/src/endpoint/realtime_websocket/methods_common.rs` | Destination voice selection before session update; `CodexRealtimeProtocol.Session`, `CodexRealtimeGaProtocol.Session`. |
+| `core/src/compact_remote_v2_attempt.rs` | Project host-confirmed unavailable file audio before dispatch and preserve exact submitted input; `CodexCompactionTests`, `ThreadCompactionCheckpointTests`. |
+| `core/src/compact_remote_v2.rs` | Capture original prefix separately from projected input, preserve metadata/accounting and CAS settlement; `CodexRetainedContextTests`, `ThreadCompactionCheckpointTests`. |
+| `protocol/src/models.rs` | Raw optional string IDs and file-backed vs inline audio, preserving source items and opaque checkpoint data; `CodexRetainedContextTests`. |
+
+The updated fingerprint also tracks request_country, turn_input, response_item_id,
+Responses SSE parsing, the rejected-file-audio helper and the turn loop. The other 14
+originally tracked source files (including device authorization, tools, apply_patch and
+frameless wire contracts) were byte-identical across the releases.
+
+Boundaries: the native SDK does not infer authorization for connector observation-body
+enrichment or restricted provider access programs from untrusted items. Those require
+explicit host/provider contracts. Availability is an immutable host-confirmed snapshot;
+automatic provider rejection attribution/retry remains host-owned. Existing secure-routing
+and journal identity differences remain visible in the separate Realtime parity matrix.
+The source pin is aligned without marking any unverified matrix row passed or relaxing the
+stable release gate.
 
 Actual Rust App Server differential acceptance at `71b3e2f4b3eb3ef9ff711e99c7a133400fd90f73`:
 [turn lifecycle](https://github.com/tryAGI/Codex/actions/runs/46383836711),
@@ -65,9 +78,9 @@ This library instead implements the relevant network contracts documented by the
   conversation text to `session.context.append`, discarding the role. `AppendUserTextAsync` uses this
   V3 route with the speakable channel; it promises no preserved user-item identity, provider
   acknowledgement, reply or physical effect.
-- `codex-rs/core/src/realtime_conversation.rs`: `quicksilver=v2`, `gpt-live-1-codex` and the V3 lifecycle.
-- `codex-rs/protocol/src/protocol.rs`: `RealtimeVoicesList::builtin`; V3 uses the V1 ChatGPT voice
-  catalog and defaults to `cove`, not the V2 default `marin`.
+- `codex-rs/core/src/realtime_conversation.rs`: `quicksilver=v2`, `gpt-live-1.1-codex` and the V3 lifecycle.
+- `codex-rs/protocol/src/protocol.rs`: `RealtimeVoicesList::builtin`; V3 ChatGPT call creation defaults
+  to `cove`; direct V3 and V2 adapters default to `marin`.
 - `codex-rs/core/src/client.rs`: Responses stream, `store=false`, encrypted reasoning continuation.
 - `codex-rs/core/src/compact_remote_v2_attempt.rs` and `compact_remote_v2.rs`: normal Responses with
   `compaction_trigger`, parallel tools and no output schema, exactly one compaction output, terminal
@@ -87,7 +100,7 @@ This library instead implements the relevant network contracts documented by the
   contents and keeps every original hash/absence precondition. Net atomic planning differs from
   Rust's sequential writes and partial-effect delta.
 
-Source: https://github.com/openai/codex/tree/6ff1e1ca3b30fc8b914720681fcf5fe62e95f856
+Source: https://github.com/openai/codex/tree/3d86e43b075adeba2193ec5c22ac92f55afd82e6
 
 OpenAI's source is Apache-2.0. This implementation is independently written from the protocol;
 no upstream prompt, product policy or credential is copied. `CodexDeviceAuthorization.OfficialCodexClientId`

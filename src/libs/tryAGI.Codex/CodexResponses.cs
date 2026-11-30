@@ -64,6 +64,9 @@ public sealed record CodexResponseOptions(string Model, string Instructions)
     public CancellationToken WebSocketDrain { get; init; }
     /// <summary>Opt-in automatic compaction at a native thread's closed-turn boundary.</summary>
     public CodexThreadCompactionOptions? AutomaticCompaction { get; init; }
+    /// <summary>Immutable host-confirmed unavailable audio file IDs for compaction only.
+    /// This does not authorize fetching, uploading, or retrying a provider request.</summary>
+    public CodexCompactionAudioAvailability? CompactionAudioAvailability { get; init; }
 }
 /// <summary>One server-sent event of a Responses stream.</summary>
 /// <param name="Type">Event type, for example <c>response.output_text.delta</c>.</param>
@@ -85,6 +88,16 @@ public sealed record CodexResponseEvent(string Type, JsonElement Payload, double
     public IReadOnlyList<JsonElement>? CompletedOutput { get; init; }
     /// <summary>The provider explicitly completed an interrupted generation; a new turn may be needed.</summary>
     public bool Interrupted { get; init; }
+    /// <summary>Provider turn-ending signal. Null means unavailable; an interrupted generation does not end the turn.</summary>
+    public bool? EndTurn => CompletedOutput is null ? null : Interrupted ? false :
+        Payload.ValueKind == JsonValueKind.Object &&
+        Payload.TryGetProperty("response", out var response) && response.ValueKind == JsonValueKind.Object &&
+        response.TryGetProperty("end_turn", out var value) ? value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => null,
+        } : null;
     /// <summary>Local receipt time.</summary>
     public DateTimeOffset ObservedAt { get; init; } = DateTimeOffset.UtcNow;
 }
@@ -144,18 +157,18 @@ public sealed partial class CodexClient
         identity?.Validate();
         diagnostics.Identity = identity;
         if (usageObserver is not null) diagnostics.Mark("usage.reserved");
-        var body = new JsonObject
-        {
-            ["model"] = settings.Model, ["instructions"] = settings.Instructions,
-            ["input"] = new JsonArray(input.Select(x => JsonNode.Parse(x.GetRawText())).ToArray()),
-            ["tools"] = new JsonArray(settings.Tools.Select(x => JsonNode.Parse(x.GetRawText())).ToArray()),
-            ["tool_choice"] = settings.RequiredFirstFunction is { } function
-                ? new JsonObject { ["type"] = "function", ["name"] = function } : JsonValue.Create("auto"),
-            ["parallel_tool_calls"] = settings.RequiredFirstFunction is null && settings.ParallelToolCalls,
-            ["reasoning"] = new JsonObject { ["effort"] = settings.ReasoningEffort },
-            ["store"] = false, ["stream"] = true,
-            ["include"] = new JsonArray("reasoning.encrypted_content"),
-        };
+        // Keep routing fields before potentially large input, matching the Rust request layout.
+        var body = new JsonObject { ["model"] = settings.Model, ["stream"] = true };
+        if (settings.ServiceTier is { } tier) body["service_tier"] = tier;
+        body["instructions"] = settings.Instructions;
+        body["input"] = new JsonArray(input.Select(x => JsonNode.Parse(x.GetRawText())).ToArray());
+        body["tools"] = new JsonArray(settings.Tools.Select(x => JsonNode.Parse(x.GetRawText())).ToArray());
+        body["tool_choice"] = settings.RequiredFirstFunction is { } function
+            ? new JsonObject { ["type"] = "function", ["name"] = function } : JsonValue.Create("auto");
+        body["parallel_tool_calls"] = settings.RequiredFirstFunction is null && settings.ParallelToolCalls;
+        body["reasoning"] = new JsonObject { ["effort"] = settings.ReasoningEffort };
+        body["store"] = false;
+        body["include"] = new JsonArray("reasoning.encrypted_content");
         if (identity is not null) body["client_metadata"] = identity.ClientMetadata(settings.RequestKind);
         if (settings.ReasoningSummary is { } summary && body["reasoning"] is JsonObject reasoning)
         {
@@ -163,7 +176,6 @@ public sealed partial class CodexClient
             if (settings.ConcurrentReasoningSummaries && summary != "none")
                 body["stream_options"] = new JsonObject { ["reasoning_summary_delivery"] = "sequential_cutoff" };
         }
-        if (settings.ServiceTier is { } tier) body["service_tier"] = tier;
         if (settings.OutputSchema is not null || settings.Verbosity is not null)
         {
             var text = new JsonObject();
