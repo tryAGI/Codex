@@ -381,11 +381,12 @@ public sealed partial class CodexThreadStore
         if (value.Id != before.Id) throw new InvalidOperationException("Native thread mutation changed identity.");
         mutationReads.TryGetValue(before, out var snapshot);
         if (snapshot is not null && !mutationReads.Remove(before)) throw new CodexThreadConflictException();
-        return PublishAsync(before.Revision, value, ct, goalNotice, snapshot);
+        return PublishAsync(before.Revision, value, ct, goalNotice, snapshot, before);
     }
 
     private async Task<CodexThreadDocument> PublishAsync(long? expected, CodexThreadDocument value, CancellationToken ct,
-        CodexGoalNotice? goalNotice = null, CodexThreadMutationSnapshot? snapshot = null)
+        CodexGoalNotice? goalNotice = null, CodexThreadMutationSnapshot? snapshot = null,
+        CodexThreadDocument? before = null)
     {
         if (value.Revision != checked((expected ?? 0) + 1)) throw new InvalidOperationException("Invalid next native thread revision.");
         // Archive is a durable execution fence, including writers entering through other hosts.
@@ -403,6 +404,7 @@ public sealed partial class CodexThreadStore
                     .Sum(x => (long)Encoding.UTF8.GetByteCount(x.Value.GetRawText())) + Encoding.UTF8.GetByteCount(body.GetRawText()) > MaximumDocumentBytes)
                     throw new InvalidOperationException("Ephemeral thread memory capacity exhausted; no durable fallback.");
                 ephemeral[value.Id] = body.Clone();
+                NotifyRuntimeObservationCommit(before, value, durable: false);
                 return next;
             }
         }
@@ -412,6 +414,7 @@ public sealed partial class CodexThreadStore
             ? await storage.CompareExchangeAsync(value.Id, expected, body, ct).ConfigureAwait(false)
             : await snapshot.TryCommitAsync(body, ct).ConfigureAwait(false);
         if (!committed) throw new CodexThreadConflictException();
+        NotifyRuntimeObservationCommit(before, value, durable: true);
         NotifyGoalCommit(next, goalNotice);
         NotifyRealtimeCommit(next, body);
         return next;
