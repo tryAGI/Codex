@@ -11,10 +11,32 @@ public sealed class RuntimeObservationTests
         return document.RootElement.Clone();
     }
 
-    private sealed class Storage : ICodexThreadStorage
+    private sealed class Storage : ICodexAgentMailboxStorage
     {
         private readonly object gate = new();
         private readonly Dictionary<Guid, JsonElement> rows = [];
+        private readonly Dictionary<(string Account, Guid Root, Guid Recipient), CodexAgentMailbox> mailboxes = [];
+
+        public Task<CodexAgentMailbox> ReadAgentMailboxAsync(string accountId, Guid rootThreadId, Guid recipientThreadId, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            lock (gate) return Task.FromResult(mailboxes.TryGetValue((accountId, rootThreadId, recipientThreadId), out var value)
+                ? value : new CodexAgentMailbox(accountId, rootThreadId, recipientThreadId, 0, [], []));
+        }
+
+        public Task<bool> CompareExchangeAgentMailboxAsync(long expectedRevision, CodexAgentMailbox next,
+            CodexAgentMailboxOperation operation, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            lock (gate)
+            {
+                var key = (next.AccountId, next.RootThreadId, next.RecipientThreadId);
+                var previous = mailboxes.TryGetValue(key, out var value) ? value.Revision : 0;
+                if (previous != expectedRevision) return Task.FromResult(false);
+                mailboxes[key] = next;
+                return Task.FromResult(true);
+            }
+        }
         public Task<JsonElement?> ReadAsync(Guid id, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -111,6 +133,66 @@ public sealed class RuntimeObservationTests
         Assert.Equal(2, items.Count);
         Assert.True(items[0].IsDurable);
         Assert.False(items[1].IsDurable);
+    }
+
+    [Fact]
+    public void ProviderMetadataRetainsExplicitCountsAndDoesNotEmitAudioOrToolContents()
+    {
+        var store = new CodexThreadStore(new Storage(), "account");
+        var id = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        using var subscription = store.SubscribeRuntimeObservations(id);
+        using var other = store.SubscribeRuntimeObservations(Guid.NewGuid());
+        store.ObserveRuntimeResponseDiagnostic(id, turn, new("response.completed", "request", 15)
+        {
+            Usage = new() { EventType = "response.completed", Tokens = new() { InputTokens = 17, CachedInputTokens = 12 } },
+        });
+        store.ObserveRuntimeResponseDiagnostic(id, turn, new("response.quota_headers", "request", 1)
+        {
+            Quotas = [new() { HasCredits = true, CreditBalance = 13 }],
+        });
+        store.ObserveRuntimeRealtimeProvider(id, "session", new("response.output_audio.delta",
+            Json("{\"type\":\"response.output_audio.delta\",\"delta\":\"private-audio\"}"), 0));
+        var speech = new CodexRealtimeEvent("input_audio_buffer.speech_started",
+            Json("{\"type\":\"input_audio_buffer.speech_started\",\"event_id\":\"wire-event\",\"text\":\"private-transcript\"}"), 0);
+        store.ObserveRuntimeRealtimeProvider(id, "session", speech);
+        store.ObserveRuntimeRealtimeProvider(id, "session", speech);
+        var items = Drain(subscription);
+        Assert.Equal(4, items.Count);
+        Assert.Equal(17L, items[0].Usage?.Tokens?.InputTokens);
+        Assert.Equal(12L, items[0].Usage?.Tokens?.CachedInputTokens);
+        Assert.Equal(13m, Assert.Single(items[1].Quotas!).CreditBalance);
+        Assert.Equal(CodexRuntimeObservationSource.ResponsesProvider, items[0].Source);
+        Assert.Equal(CodexRuntimeObservationSource.RealtimeProvider, items[2].Source);
+        Assert.Equal("input_audio_buffer.speech_started", items[2].ProviderEventType);
+        Assert.Equal(items[2].EventId, items[3].EventId);
+        Assert.All(items, item => { Assert.False(item.IsDurable); Assert.Equal(0L, item.ThreadRevision); });
+        Assert.DoesNotContain("private-", string.Join(";", items));
+        Assert.Empty(Drain(other));
+    }
+
+    [Fact]
+    public async Task MailboxCommitHasIndependentRevisionAndDoesNotExposeMailOrReplay()
+    {
+        var store = new CodexThreadStore(new Storage(), "account");
+        var root = Guid.NewGuid();
+        var recipient = Guid.NewGuid();
+        using var subscription = store.SubscribeRuntimeObservations(recipient);
+        using var other = store.SubscribeRuntimeObservations(root);
+        var mail = new CodexAgentMail(Guid.NewGuid(), root, CodexAgentMailMode.QueueOnly, "private-mail");
+        await store.EnqueueAgentMailAsync(root, recipient, 0, mail, Ct);
+        await store.EnqueueAgentMailAsync(root, recipient, 1, mail, Ct);
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() => store.EnqueueAgentMailAsync(root, recipient, 0, mail, Ct));
+        var item = Assert.Single(Drain(subscription));
+        Assert.Equal(CodexRuntimeObservationKind.AgentMailboxChanged, item.Kind);
+        Assert.Equal(CodexRuntimeObservationSource.AgentMailbox, item.Source);
+        Assert.Equal(1L, item.SourceRevision);
+        Assert.Equal(0L, item.ThreadRevision);
+        Assert.Equal(1, item.PendingMailCount);
+        Assert.Equal(root, item.RootThreadId);
+        Assert.True(item.IsDurable);
+        Assert.DoesNotContain("private-mail", item.ToString());
+        Assert.Empty(Drain(other));
     }
 
     [Fact]

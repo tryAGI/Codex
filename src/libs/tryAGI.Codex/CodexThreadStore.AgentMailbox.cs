@@ -203,6 +203,7 @@ public sealed partial class CodexThreadStore
             throw new IOException("Agent mailbox commit is unconfirmed.", error);
         }
         if (!committed) throw new CodexThreadConflictException();
+        NotifyRuntimeMailboxCommit(next, operation);
         return next;
     }
 

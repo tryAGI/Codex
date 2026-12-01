@@ -591,6 +591,7 @@ public sealed class CodexRealtimeSessionController : IAsyncDisposable
 
         async Task DeliverAsync(CodexRealtimeEvent item)
         {
+            store.ObserveRuntimeRealtimeProvider(threadId, sessionId, item);
             if (observer is null || notify.IsCancellationRequested) return;
             try { await observer(item, notify.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (live.ObserverStop.IsCancellationRequested && !read.IsCancellationRequested)

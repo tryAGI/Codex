@@ -131,6 +131,15 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             await guard.GetCredentialsAsync(cancellationToken).ConfigureAwait(false));
         // Observed context is funding-owner scoped, including during ordinary foreground turns.
         guard = new AccountCredentials(credentials, before.AccountId, authOwner);
+        if (store.HasRuntimeObservationSubscriber(threadId))
+        {
+            var hostDiagnostics = observeDiagnostics;
+            observeDiagnostics = diagnostic =>
+            {
+                store.ObserveRuntimeResponseDiagnostic(threadId, turnId, diagnostic);
+                hostDiagnostics?.Invoke(diagnostic);
+            };
+        }
         if (historyTurnLimit is null && options.AutomaticCompaction is { } compaction && before.Turns.Length != 0 &&
             before.Turns.All(turn => turn.Status != "inProgress"))
         {
