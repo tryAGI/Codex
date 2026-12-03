@@ -74,7 +74,7 @@ public sealed class RuntimeObservationTests
             (_, _) => Task.FromResult(new CodexHookExecutionResult(0, Json("{\"systemMessage\":\"secret-output\"}"))),
             (_, _, _) => Task.CompletedTask) { RuntimeObservationStore = store };
         var context = new CodexHookContext("account", "private-connection", thread.ToString("D"), turn.ToString("D"),
-            "private-event", "PreToolUse", "/private/workdir", ToolName: "Bash");
+            "private-event", "PreToolUse", "/private/workdir", ToolName: "Bash", ToolUseId: "private-tool");
         var hook = new CodexHookDefinition("private-hook", "PreToolUse", "command", "/private/hook",
             "project", "trusted", 0);
         var input = Json("{\"tool_input\":{\"command\":\"private-input\"}}");
