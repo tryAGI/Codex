@@ -25,6 +25,7 @@ public sealed class ThreadAgentTests
         private readonly Dictionary<Guid, JsonElement> rows = [];
         internal Func<JsonElement, bool>? RejectOnce;
         internal bool AmbiguousInferenceAdmission;
+        internal int RejectInferenceAdmissionCas;
         public Task<JsonElement?> ReadAsync(Guid id, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -38,10 +39,16 @@ public sealed class ThreadAgentTests
                 long? before = rows.TryGetValue(id, out var row) ? row.GetProperty("revision").GetInt64() : null;
                 if (before != revision) return Task.FromResult(false);
                 if (RejectOnce?.Invoke(body) == true) { RejectOnce = null; throw new IOException("Injected write rejection."); }
-                rows[id] = body.Clone();
                 var turns = body.GetProperty("turns");
-                if (AmbiguousInferenceAdmission && turns.GetArrayLength() > 0 && turns.EnumerateArray().Last().GetProperty("dispatches")
-                    .EnumerateArray().Any(d => d.GetProperty("kind").GetString() == "inference" && d.GetProperty("state").GetString() == "dispatching"))
+                var inferenceAdmission = turns.GetArrayLength() > 0 && turns.EnumerateArray().Last().GetProperty("dispatches")
+                    .EnumerateArray().Any(d => d.GetProperty("kind").GetString() == "inference" && d.GetProperty("state").GetString() == "dispatching");
+                if (RejectInferenceAdmissionCas > 0 && inferenceAdmission)
+                {
+                    RejectInferenceAdmissionCas--;
+                    return Task.FromResult(false);
+                }
+                rows[id] = body.Clone();
+                if (AmbiguousInferenceAdmission && inferenceAdmission)
                 { AmbiguousInferenceAdmission = false; throw new IOException("Commit acknowledgment lost."); }
                 return Task.FromResult(true);
             }
@@ -378,6 +385,43 @@ public sealed class ThreadAgentTests
         Assert.Equal(2, thread.Format);
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.SynchronizeOutputAsync(thread.Id, thread.Revision, turn, "owner", [Json(Text("two"))], Ct));
         Assert.Equal("one", (await store.ReadAsync(thread.Id, Ct)).Turns[0].Output[0].GetProperty("content")[0].GetProperty("text").GetString());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task RejectedInferenceCasWithUnchangedThreadRetriesOnlyJournal(int rejectedWrites)
+    {
+        var (storage, store, thread, auth, budget, server) = await Setup();
+        storage.RejectInferenceAdmissionCas = rejectedWrites;
+        var turn = Guid.NewGuid();
+        server.Replies.Enqueue(Text("answer"));
+
+        var result = await Agent(store, auth, budget, server).RunAsync(thread.Id, thread.Revision, turn, "owner",
+            Options(thread.Id, turn), [Input("hello")], NoTools, cancellationToken: Ct);
+
+        Assert.Equal(0, storage.RejectInferenceAdmissionCas);
+        Assert.Single(server.Requests);
+        var saved = Assert.Single(result.Thread.Turns);
+        Assert.Equal("completed", saved.Status);
+        Assert.Equal("succeeded", Assert.Single(saved.Dispatches).State);
+    }
+
+    [Fact]
+    public async Task RepeatedRejectedInferenceCasNeverDispatchesWithoutAdmission()
+    {
+        var (storage, store, thread, auth, budget, server) = await Setup();
+        storage.RejectInferenceAdmissionCas = 5;
+        var turn = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() => Agent(store, auth, budget, server).RunAsync(
+            thread.Id, thread.Revision, turn, "owner", Options(thread.Id, turn), [Input("hello")], NoTools, cancellationToken: Ct));
+
+        Assert.Equal(1, storage.RejectInferenceAdmissionCas);
+        Assert.Empty(server.Requests);
+        var saved = Assert.Single((await store.ReadAsync(thread.Id, Ct)).Turns);
+        Assert.Equal("failed", saved.Status);
+        Assert.Empty(saved.Dispatches);
     }
 
     [Fact]

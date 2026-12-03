@@ -424,11 +424,19 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 catch (CodexThreadConflictException) when (attempt < 3)
                 {
                     var actual = await store.ReadAsync(Current.Id, ct).ConfigureAwait(false);
-                    if (actual.RealtimeSessions is null && actual.Turns.All(t => t.NativeBackingArtifacts is null)
+                    // A rejected storage CAS can leave the entire logical document unchanged.
+                    // Reopen the storage snapshot and retry the journal write, not the external dispatch.
+                    if (actual.Revision == Current.Revision)
+                    {
+                        if (!JsonElement.DeepEquals(CodexThreadStore.Encode(Current), CodexThreadStore.Encode(actual)))
+                            throw;
+                    }
+                    else if (actual.Revision < Current.Revision ||
+                        (actual.RealtimeSessions is null && actual.Turns.All(t => t.NativeBackingArtifacts is null)
                         && CodexThreadStore.SameQueuedSubmissions(Current, actual)
                         && CodexThreadStore.SameGoalSnapshot(Current.Goal, actual.Goal)
                         && Current.GoalExecutionClock == actual.GoalExecutionClock && Current.DeferredGoalId == actual.DeferredGoalId &&
-                        !CodexDetachedCompactionAccounting.Appended(Current, actual) ||
+                        !CodexDetachedCompactionAccounting.Appended(Current, actual)) ||
                         !JsonElement.DeepEquals(ExecutionSnapshot(Current), ExecutionSnapshot(actual)))
                         throw;
                     Current = actual;
