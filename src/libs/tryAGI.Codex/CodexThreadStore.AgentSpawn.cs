@@ -69,6 +69,10 @@ public sealed partial class CodexThreadStore
             throw new IOException("Named agent creation is unconfirmed; inspect the same child identity.", error);
         }
         if (!committed) throw new CodexThreadConflictException();
+        NotifyRuntimeObservationCommit(null, document, durable: true);
+        NotifyRuntimeGraphCommit(request.RootThreadId, directory.Graph.Revision, request.ParentThreadId,
+            request.ChildThreadId, CodexThreadSpawnEdgeStatus.Open);
+        NotifyRuntimeMailboxCommit(mailbox, CodexAgentMailboxOperation.Enqueue);
         return identity;
     }
 

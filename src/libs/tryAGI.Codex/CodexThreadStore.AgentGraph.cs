@@ -125,6 +125,7 @@ public sealed partial class CodexThreadStore
             throw new IOException("Spawn edge commit is unconfirmed.", error);
         }
         if (!committed) throw new CodexThreadConflictException();
+        NotifyRuntimeGraphCommit(graph.RootThreadId, graph.Revision, edge.ParentThreadId, edge.ChildThreadId, edge.Status);
     }
 
     private static void ValidateSpawnStatus(CodexThreadSpawnEdgeStatus? status)

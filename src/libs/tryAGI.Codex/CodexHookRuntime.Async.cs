@@ -20,6 +20,7 @@ public sealed partial class CodexHookRuntime
         CancellationToken ct)
     {
         var started = clock.GetUtcNow();
+        ObserveHookLifecycle(invocation, "running", started);
         var entries = new List<CodexHookOutputEntry>();
         var contexts = new List<string>();
         var warnings = new List<string>();
@@ -32,6 +33,7 @@ public sealed partial class CodexHookRuntime
                 !await authorize(invocation, ct).AsTask().WaitAsync(ct).ConfigureAwait(false))
                 throw new UnauthorizedAccessException("Async hook was not admitted.");
             ct.ThrowIfCancellationRequested();
+            ObserveHookLifecycle(invocation, "admitted", clock.GetUtcNow());
             var result = await execute(invocation, ct).WaitAsync(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (result.ExitCode != 0) throw new IOException("Async hook handler failed.");
@@ -76,7 +78,9 @@ public sealed partial class CodexHookRuntime
             entries.Add(new("error", message));
         }
 
-        return new(invocation.Context, Summary(invocation, status, message, started, clock.GetUtcNow(), entries),
+        var endedAt = clock.GetUtcNow();
+        ObserveHookLifecycle(invocation, status, endedAt);
+        return new(invocation.Context, Summary(invocation, status, message, started, endedAt, entries),
             contexts.AsReadOnly(), warnings.AsReadOnly());
     }
 
@@ -93,6 +97,7 @@ public sealed partial class CodexHookRuntime
             {
                 // Capacity failure remains visible without giving async work control over the synchronous gate.
                 var now = clock.GetUtcNow();
+                ObserveHookLifecycle(invocation, "capacity_rejected", now);
                 const string message = "Asynchronous hook capacity exhausted.";
                 runs.Add(Summary(invocation, "failed", message, now, now, [new("error", message)]));
             }

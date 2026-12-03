@@ -121,6 +121,37 @@ public sealed class ThreadSpawnGraphTests
     }
 
     [Fact]
+    public async Task RuntimeTopologyReceiptsFollowConfirmedGraphMutationsOnly()
+    {
+        var database = new Storage();
+        var store = new CodexThreadStore(database, "account");
+        using var subscription = store.SubscribeRuntimeObservations(Id(2));
+        await AddAsync(store, 1, 2);
+        await AddAsync(store, 1, 2);
+        var graph = await store.ReadSpawnGraphAsync(Id(1), Ct);
+        await store.SetSpawnEdgeStatusAsync(Id(1), graph.Revision, Id(2), CodexThreadSpawnEdgeStatus.Closed, Ct);
+        database.LoseAcknowledgement = true;
+        graph = await store.ReadSpawnGraphAsync(Id(1), Ct);
+        await Assert.ThrowsAsync<IOException>(() => store.SetSpawnEdgeStatusAsync(Id(1), graph.Revision,
+            Id(2), CodexThreadSpawnEdgeStatus.Open, Ct));
+        Assert.True(subscription.Reader.TryRead(out var opened));
+        Assert.True(subscription.Reader.TryRead(out var closed));
+        Assert.False(subscription.Reader.TryRead(out _));
+        Assert.NotNull(opened);
+        Assert.NotNull(closed);
+        Assert.Equal(CodexRuntimeObservationSource.AgentGraph, opened.Source);
+        Assert.Equal(CodexRuntimeObservationKind.AgentGraphChanged, opened.Kind);
+        Assert.Equal(Id(1), opened.ParentThreadId);
+        Assert.Equal(Id(1), opened.RootThreadId);
+        Assert.Equal(Id(2), opened.ThreadId);
+        Assert.True(opened.IsDurable);
+        Assert.Equal("Open", opened.State);
+        Assert.Equal("Closed", closed.State);
+        Assert.NotEqual(opened.EventId, closed.EventId);
+        Assert.NotEqual(opened.GraphPreimageRevisionDigest, closed.GraphPreimageRevisionDigest);
+    }
+
+    [Fact]
     public async Task InvalidGraphCannotBeUsedForMutation()
     {
         var database = new Storage();

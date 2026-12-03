@@ -27,6 +27,10 @@ public enum CodexRuntimeObservationKind
     RealtimeProviderObserved,
     /// <summary>A committed mailbox operation in its independent revision domain.</summary>
     AgentMailboxChanged,
+    /// <summary>A confirmed mutation of the native agent spawn graph.</summary>
+    AgentGraphChanged,
+    /// <summary>A local hook lifecycle receipt, independent of RPC notifications.</summary>
+    HookLifecycleObserved,
 }
 
 /// <summary>Authority and revision domain of a runtime observation.</summary>
@@ -40,6 +44,10 @@ public enum CodexRuntimeObservationSource
     RealtimeProvider,
     /// <summary>Committed native mailbox mutation with its own revision.</summary>
     AgentMailbox,
+    /// <summary>Committed native agent topology mutation.</summary>
+    AgentGraph,
+    /// <summary>Local hook lifecycle, not a durable execution or billing receipt.</summary>
+    HookRuntime,
 }
 
 /// <summary>Observed provider context counters, never inferred from token billing.</summary>
@@ -95,6 +103,16 @@ public sealed record CodexRuntimeObservation(long Sequence, string EventId, Code
     public Guid? RootThreadId { get; init; }
     /// <summary>Pending mailbox message count after the commit, without contents.</summary>
     public int? PendingMailCount { get; init; }
+    /// <summary>Parent thread identity for committed topology changes.</summary>
+    public Guid? ParentThreadId { get; init; }
+    /// <summary>Digest of the opaque graph revision against which the mutation committed.</summary>
+    public string? GraphPreimageRevisionDigest { get; init; }
+    /// <summary>Validated native hook event name.</summary>
+    public string? HookEventName { get; init; }
+    /// <summary>Local hook execution mode.</summary>
+    public string? HookExecutionMode { get; init; }
+    /// <summary>Opaque correlation digest shared by the lifecycle receipts of one hook invocation.</summary>
+    public string? HookCorrelation { get; init; }
 }
 
 /// <summary>One opt-in account-bound, optionally thread-filtered observation subscription.
@@ -246,6 +264,47 @@ public sealed partial class CodexThreadStore
             SourceRevision = next.Revision,
             RootThreadId = next.RootThreadId,
             PendingMailCount = next.Pending.Count,
+        });
+    }
+
+    private static string RuntimeObservationDigest(string value) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(value)));
+
+    private void NotifyRuntimeGraphCommit(Guid rootThreadId, string preimageRevision, Guid parentThreadId,
+        Guid childThreadId, CodexThreadSpawnEdgeStatus status)
+    {
+        if (!HasRuntimeObservationSubscriber(childThreadId)) return;
+        var revisionDigest = RuntimeObservationDigest(preimageRevision);
+        EmitRuntimeObservation(new(0, RuntimeObservationDigest(FormattableString.Invariant(
+            $"graph:{rootThreadId:D}:{revisionDigest}:{parentThreadId:D}:{childThreadId:D}:{status}")),
+            CodexRuntimeObservationKind.AgentGraphChanged, childThreadId, 0, time.GetUtcNow(), status.ToString(), true)
+        {
+            Source = CodexRuntimeObservationSource.AgentGraph,
+            RootThreadId = rootThreadId,
+            ParentThreadId = parentThreadId,
+            GraphPreimageRevisionDigest = revisionDigest,
+        });
+    }
+
+    internal void ObserveRuntimeHook(CodexHookInvocation invocation, string state, DateTimeOffset observedAt)
+    {
+        var context = invocation.Context;
+        if (!string.Equals(context.AccountId, accountId, StringComparison.Ordinal) ||
+            !Guid.TryParse(context.ThreadId, out var threadId) || threadId == Guid.Empty ||
+            !HasRuntimeObservationSubscriber(threadId)) return;
+        var turnId = Guid.TryParse(context.TurnId, out var turn) && turn != Guid.Empty ? (Guid?)turn : null;
+        // Only the exact invocation's correlation is retained, never hook paths, commands,
+        // environment, arguments, output, or permission advice.
+        var correlation = RuntimeObservationDigest(FormattableString.Invariant(
+            $"{threadId:D}:{context.ConnectionId.Length}:{context.ConnectionId}:{context.EventId.Length}:{context.EventId}:{invocation.Definition.Id}"));
+        EmitRuntimeObservation(new(0, RuntimeObservationDigest($"hook:{correlation}:{state}"),
+            CodexRuntimeObservationKind.HookLifecycleObserved, threadId, 0, observedAt, state, false, TurnId: turnId)
+        {
+            Source = CodexRuntimeObservationSource.HookRuntime,
+            HookEventName = context.EventName,
+            HookExecutionMode = invocation.Definition.ExecutionMode,
+            HookCorrelation = correlation,
         });
     }
 

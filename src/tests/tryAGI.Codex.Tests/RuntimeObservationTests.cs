@@ -64,6 +64,44 @@ public sealed class RuntimeObservationTests
     }
 
     [Fact]
+    public async Task HookObservationsExposeActualAdmissionAndTerminalStateWithoutContent()
+    {
+        var store = new CodexThreadStore(new Storage(), "account");
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        using var subscription = store.SubscribeRuntimeObservations(thread);
+        var runtime = new CodexHookRuntime((invocation, _) => ValueTask.FromResult(invocation.Definition.Id != "deny"),
+            (_, _) => Task.FromResult(new CodexHookExecutionResult(0, Json("{\"systemMessage\":\"secret-output\"}"))),
+            (_, _, _) => Task.CompletedTask) { RuntimeObservationStore = store };
+        var context = new CodexHookContext("account", "private-connection", thread.ToString("D"), turn.ToString("D"),
+            "private-event", "PreToolUse", "/private/workdir", ToolName: "Bash");
+        var hook = new CodexHookDefinition("private-hook", "PreToolUse", "command", "/private/hook",
+            "project", "trusted", 0);
+        var input = Json("{\"tool_input\":{\"command\":\"private-input\"}}");
+        Assert.True((await runtime.RunAsync(context, [hook], input, cancellationToken: Ct)).CanProceed);
+        Assert.False((await runtime.RunAsync(context with { EventId = "denied" }, [hook with { Id = "deny" }],
+            input, cancellationToken: Ct)).CanProceed);
+        await runtime.RunAsync(context with { AccountId = "another-account" }, [hook], input, cancellationToken: Ct);
+        var items = Drain(subscription);
+        Assert.Equal(new[] { "running", "admitted", "completed", "running", "failed" },
+            items.Select(item => item.State).ToArray());
+        Assert.All(items, item =>
+        {
+            Assert.Equal(CodexRuntimeObservationSource.HookRuntime, item.Source);
+            Assert.Equal(CodexRuntimeObservationKind.HookLifecycleObserved, item.Kind);
+            Assert.Equal(thread, item.ThreadId);
+            Assert.Equal(turn, item.TurnId);
+            Assert.Equal("PreToolUse", item.HookEventName);
+            Assert.False(item.IsDurable);
+        });
+        Assert.Equal(items[0].HookCorrelation, items[2].HookCorrelation);
+        Assert.NotEqual(items[0].HookCorrelation, items[3].HookCorrelation);
+        Assert.Equal(items.Count, items.Select(item => item.EventId).Distinct().Count());
+        Assert.DoesNotContain("private-", string.Join(";", items));
+        Assert.DoesNotContain("secret-output", string.Join(";", items));
+    }
+
+    [Fact]
     public async Task CommittedTurnAndDispatchReceiptsAreTypedPrivateAndNotReplayed()
     {
         var store = new CodexThreadStore(new Storage(), "account");

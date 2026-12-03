@@ -55,6 +55,13 @@ public sealed partial class CodexHookRuntime
     private readonly Func<string, JsonElement, CancellationToken, Task> notify;
     private readonly TimeProvider clock;
 
+    /// <summary>Optional account-bound native journal observation stream. Hook receipts are
+    /// emitted only for a matching account and exact native thread identity; they never authorize execution.</summary>
+    public CodexThreadStore? RuntimeObservationStore { get; init; }
+
+    private void ObserveHookLifecycle(CodexHookInvocation invocation, string state, DateTimeOffset at) =>
+        RuntimeObservationStore?.ObserveRuntimeHook(invocation, state, at);
+
     /// <summary>Requires explicit trusted host callbacks for authorization, execution
     /// and event publication. The execution adapter must respect cancellation and must
     /// never dispatch a duplicate RunId after an ambiguous outcome.</summary>
@@ -112,6 +119,7 @@ public sealed partial class CodexHookRuntime
             if (visible)
                 await notify("hook/started", Notification(context, Summary(invocation, "running", null, start, null, [])),
                     cancellationToken).ConfigureAwait(false);
+            ObserveHookLifecycle(invocation, "running", start);
             var entries = new List<CodexHookOutputEntry>();
             var status = "completed";
             string? message = null;
@@ -123,6 +131,7 @@ public sealed partial class CodexHookRuntime
                     !await authorize(invocation, cancellationToken).ConfigureAwait(false))
                     throw new UnauthorizedAccessException("Hook execution was not authorized.");
                 cancellationToken.ThrowIfCancellationRequested();
+                ObserveHookLifecycle(invocation, "admitted", clock.GetUtcNow());
                 var result = await execute(invocation, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (result.ExitCode == 2)
@@ -187,7 +196,9 @@ public sealed partial class CodexHookRuntime
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 // Cancellation is not a successful execution result.
-                var completed = Summary(invocation, "stopped", "Hook was cancelled.", start, clock.GetUtcNow(), []);
+                var ended = clock.GetUtcNow();
+                ObserveHookLifecycle(invocation, "stopped", ended);
+                var completed = Summary(invocation, "stopped", "Hook was cancelled.", start, ended, []);
                 if (visible) await notify("hook/completed", Notification(context, completed), CancellationToken.None).ConfigureAwait(false);
                 throw;
             }
@@ -199,7 +210,14 @@ public sealed partial class CodexHookRuntime
                 entries.Add(new("error", message));
                 if (protectedAction) { blocked = true; reason ??= message; }
             }
-            var summary = Summary(invocation, status, message, start, clock.GetUtcNow(), entries);
+            catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException))
+            {
+                ObserveHookLifecycle(invocation, "unknown", clock.GetUtcNow());
+                throw;
+            }
+            var endedAt = clock.GetUtcNow();
+            ObserveHookLifecycle(invocation, status, endedAt);
+            var summary = Summary(invocation, status, message, start, endedAt, entries);
             runs.Add(summary);
             if (visible)
                 await notify("hook/completed", Notification(context, summary), cancellationToken).ConfigureAwait(false);
