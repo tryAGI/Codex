@@ -78,6 +78,14 @@ while (tokens is null)
 // tokens = await authorization.RefreshAsync(tokens, CodexRefreshReason.ProactiveExpiry);
 ```
 
+A host that must survive process replacement can call `authorization.ExportCheckpoint(code)` and
+persist the result with authenticated encryption, then pass the decrypted value to a fresh client's
+`RestoreCheckpoint(checkpoint)` before resuming `PollAsync`. The checkpoint contains the private
+device handle: never log it or expose it through a UI/API. Keep the original expiry, honor
+`PollInterval`, serialize polls across replicas, and delete the checkpoint after completion.
+Restore validates the schema, client binding, size and expiry without contacting the issuer;
+ordinary JSON serialization and `ToString()` still omit the private handle.
+
 `CodexClient` asks an `ICodexCredentialProvider` for credentials before every request, so your
 provider is where refresh and secure storage live:
 

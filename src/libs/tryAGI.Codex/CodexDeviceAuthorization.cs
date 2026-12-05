@@ -23,6 +23,7 @@ public sealed class CodexDeviceCode
     public required DateTimeOffset ExpiresAt { get; init; }
 
     [JsonIgnore] internal string DeviceAuthId { get; init; } = "";
+    [JsonIgnore] internal string? OAuthClientId { get; init; }
 
     /// <inheritdoc />
     public override string ToString() => "CodexDeviceCode [redacted]";
@@ -96,7 +97,7 @@ public enum CodexRefreshReason
 }
 
 /// <summary>Explicit ChatGPT device authorization and refresh. No reading or copying a CLI's credential store.</summary>
-public sealed class CodexDeviceAuthorization : IDisposable
+public sealed partial class CodexDeviceAuthorization : IDisposable
 {
     /// <summary>The public OAuth client ID the open-source Codex CLI uses. Not a secret.</summary>
     public const string OfficialCodexClientId = "app_EMoamEEZ73f0CkXaXp7hrann";
@@ -130,7 +131,7 @@ public sealed class CodexDeviceAuthorization : IDisposable
             VerificationUri = new Uri("https://auth.openai.com/codex/device"),
             UserCode = CodexRealtimeProtocol.Text(root, "user_code") ?? Required(root, "usercode"),
             DeviceAuthId = Required(root, "device_auth_id"), PollInterval = TimeSpan.FromSeconds(interval),
-            ExpiresAt = time.GetUtcNow().AddMinutes(15),
+            ExpiresAt = time.GetUtcNow().AddMinutes(15), OAuthClientId = clientId,
         };
     }
 
