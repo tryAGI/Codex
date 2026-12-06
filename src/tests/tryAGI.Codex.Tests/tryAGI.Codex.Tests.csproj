@@ -14,12 +14,12 @@
     <EmbeddedResource Include="Fixtures/RustRealtimeParity.v1.json" LogicalName="RustRealtimeParity.V1" />
     <EmbeddedResource Include="../../../specs/codex-app-server/0.172.0/codex_app_server_protocol.schemas.json" LogicalName="NativeThreadRpc.PinnedSchema" />
     <None Include="../../../specs/codex-app-server/**/codex_app_server_protocol.schemas.json" Link="specs/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="tryAGI.WebRTC" Version="0.2.10-dev.68" />
+    <PackageReference Include="tryAGI.WebRTC" Version="0.2.10-dev.70" />
     <PackageReference Include="tryAGI.OpusSharp" Version="1.0.2" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
-    <PackageReference Include="GitHubActionsTestLogger" Version="3.0.5" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageReference Include="GitHubActionsTestLogger" Version="3.0.6" />
     <Using Include="Xunit" />
   </ItemGroup>
 
