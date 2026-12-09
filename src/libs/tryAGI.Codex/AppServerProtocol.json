@@ -1,5 +1,5 @@
 {
-  "version": "0.172.0",
+  "version": "0.175.0",
   "clientRequests": [
     "account/bedrock/checkGovCloudRequirements",
     "account/bedrock/discover",
@@ -17,6 +17,8 @@
     "account/securitySetup/read",
     "account/sendAddCreditsNudgeEmail",
     "account/usage/read",
+    "account/voiceSettings/read",
+    "account/voiceSettings/write",
     "account/workspaceMessages/read",
     "accountSession/list",
     "accountSession/switch",
@@ -279,6 +281,7 @@
     "thread/realtime/transcript/delta",
     "thread/realtime/transcript/done",
     "thread/reverted",
+    "thread/sample/textDelta",
     "thread/search/partial",
     "thread/section/changed",
     "thread/settings/updated",
