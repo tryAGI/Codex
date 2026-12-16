@@ -12,6 +12,10 @@ public sealed class AppServerModelSchemaTests
     public static TheoryData<string, string, bool> Models => new()
     {
         // Model type, schema definition, whether it is sent (all required members must then be declared).
+        { nameof(CodexAppServerThreadMetadataListParams), "ThreadMetadataListParams", true },
+        { nameof(CodexAppServerThreadMetadataEntry), "ThreadMetadataEntry", false },
+        { nameof(CodexAppServerThreadMetadataListResponse), "ThreadMetadataListResponse", false },
+        { nameof(CodexAppServerThreadImageReadParams), "ThreadImageReadParams", true },
         { nameof(CodexAppServerThreadStartParams), "ThreadStartParams", true },
         { nameof(CodexAppServerThreadStartResponse), "ThreadStartResponse", false },
         { nameof(CodexAppServerTurnStartParams), "TurnStartParams", true },
@@ -64,6 +68,25 @@ public sealed class AppServerModelSchemaTests
                 Assert.True(required.Contains(member.Name), $"{model}.{member.Name} is non-nullable but optional in {definition}.");
         }
         Assert.True(info.Properties.Count(x => x.IsExtensionData) == 1, $"{model} must keep undeclared members.");
+    }
+
+    [Fact]
+    public void ThreadImageReadIsAnUntaggedUnionOfTwoKnownMembers()
+    {
+        using var schema = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,
+            "specs", CodexAppServerProtocol.Version, "codex_app_server_protocol.schemas.json")));
+        var choices = schema.RootElement.GetProperty("definitions").GetProperty("v2")
+            .GetProperty("ThreadImageReadResponse").GetProperty("anyOf");
+        var alternatives = choices.EnumerateArray().Select(choice =>
+        {
+            var required = Assert.Single(choice.GetProperty("required").EnumerateArray());
+            var name = required.GetString()!;
+            Assert.Equal("string", choice.GetProperty("properties").GetProperty(name).GetProperty("type").GetString());
+            return name;
+        }).ToHashSet(StringComparer.Ordinal);
+        var fields = CodexAppServerJson.Default.CodexAppServerThreadImageReadResponse.Properties;
+        Assert.True(alternatives.SetEquals(fields.Where(p => !p.IsExtensionData).Select(p => p.Name)));
+        Assert.Single(fields.Where(p => p.IsExtensionData));
     }
 
     private static JsonTypeInfo TypeInfo(string model) =>
