@@ -59,6 +59,77 @@ public sealed class CodexAppServerClientTests
     }
 
     [Fact]
+    public async Task ThreadMetadataListPreservesScopeAndEmptyPagesWithContinuation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = new FakeServer();
+        server.Respond = request => request.GetProperty("method").GetString() switch
+        {
+            "initialize" => """{"userAgent":"codex/0.178.0"}""",
+            "thread/metadata/list" when !request.GetProperty("params").TryGetProperty("cursor", out _) =>
+                """{"data":[],"unavailableTurnIds":["u0"],"nextCursor":"opaque","future":true}""",
+            "thread/metadata/list" =>
+                """{"data":[{"turnId":"u0","firstSeenOrdinal":9007199254740993,"record":{"type":"futureRecord","payload":{"tag":"present"}}}],"unavailableTurnIds":[]}""",
+            _ => null,
+        };
+        await using var client = await CodexAppServerClient.ConnectAsync(new CodexAppServerOptions(), server, ct);
+        var scope = new CodexAppServerThreadMetadataListParams("t0", TurnId: "u0", Limit: 8);
+
+        var first = await client.RequestAsync(CodexAppServerMethods.ThreadMetadataList, scope, ct);
+        Assert.Empty(first.Data);
+        Assert.Equal(new[] { "u0" }, first.UnavailableTurnIds);
+        Assert.Equal("opaque", first.NextCursor);
+        Assert.True(first.AdditionalProperties!["future"].GetBoolean());
+
+        var second = await client.RequestAsync(CodexAppServerMethods.ThreadMetadataList, scope with { Cursor = first.NextCursor }, ct);
+        Assert.Null(second.NextCursor);
+        var entry = Assert.Single(second.Data);
+        Assert.Equal(9007199254740993L, entry.FirstSeenOrdinal);
+        Assert.Null(entry.SourceItemId);
+        Assert.Equal("futureRecord", entry.Record.GetProperty("type").GetString());
+        Assert.Equal("present", entry.Record.GetProperty("payload").GetProperty("tag").GetString());
+        var firstParams = server.Sent[2].GetProperty("params");
+        Assert.False(firstParams.TryGetProperty("cursor", out _));
+        var secondParams = server.Sent[3].GetProperty("params");
+        Assert.Equal("t0", secondParams.GetProperty("threadId").GetString());
+        Assert.Equal("u0", secondParams.GetProperty("turnId").GetString());
+        Assert.Equal("opaque", secondParams.GetProperty("cursor").GetString());
+        Assert.Equal(8u, secondParams.GetProperty("limit").GetUInt32());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThreadImageReadPreservesTheTwoUntaggedResponseShapes(bool generated)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = new FakeServer();
+        server.Respond = request => request.GetProperty("method").GetString() switch
+        {
+            "initialize" => """{"userAgent":"codex/0.178.0"}""",
+            "thread/images/read" => generated
+                ? """{"result":"mock-inline-result","future":true}"""
+                : """{"url":"data:image/png;base64,AA==","future":true}""",
+            _ => null,
+        };
+        await using var client = await CodexAppServerClient.ConnectAsync(new CodexAppServerOptions(), server, ct);
+
+        var response = await client.RequestAsync(CodexAppServerMethods.ThreadImageRead,
+            new CodexAppServerThreadImageReadParams("t0", "u0", "i0", generated ? 0u : 2u, "expected-key"), ct);
+        Assert.Equal(generated ? "mock-inline-result" : null, response.Result);
+        Assert.Equal(generated ? null : "data:image/png;base64,AA==", response.Url);
+        Assert.True(response.AdditionalProperties!["future"].GetBoolean());
+        Assert.DoesNotContain("mock-inline-result", response.ToString());
+        Assert.DoesNotContain("base64", response.ToString());
+        var p = server.Sent[2].GetProperty("params");
+        Assert.Equal("t0", p.GetProperty("threadId").GetString());
+        Assert.Equal("u0", p.GetProperty("turnId").GetString());
+        Assert.Equal("i0", p.GetProperty("itemId").GetString());
+        Assert.Equal(generated ? 0u : 2u, p.GetProperty("index").GetUInt32());
+        Assert.Equal("expected-key", p.GetProperty("sourceKey").GetString());
+    }
+
+    [Fact]
     public async Task TypedMethodsRoundTripAndKeepUndeclaredMembers()
     {
         var ct = TestContext.Current.CancellationToken;
