@@ -14,12 +14,12 @@ public sealed class AppServerProtocolCatalogTests
         Assert.Equal(snapshot.GetProperty("reviewedRelease").GetString(), snapshot.GetProperty("realtimeDefaultsReviewedRelease").GetString());
         Assert.Equal("3d86e43b075adeba2193ec5c22ac92f55afd82e6", snapshot.GetProperty("upstreamCommit").GetString());
         Assert.Equal(snapshot.GetProperty("upstreamCommit").GetString(), snapshot.GetProperty("realtimeDefaultsUpstreamCommit").GetString());
-        Assert.Equal("0.172.0", CodexAppServerProtocol.Version);
     }
 
     [Fact]
     public void CatalogMatchesNewestSchemaSnapshot()
     {
+        // The generated App Server catalog advances independently of the native/realtime source-review pin.
         var newest = Directory.GetDirectories(SpecsDirectory)
             .Select(Path.GetFileName)
             .OfType<string>()
