@@ -156,6 +156,47 @@ public sealed record CodexAppServerThreadNotification(string ThreadId) : CodexAp
 /// <param name="ThreadName">Current name, if assigned.</param>
 public sealed record CodexAppServerThreadNameNotification(string ThreadId, string? ThreadName = null) : CodexAppServerPayload;
 
+/// <summary>Parameters of the App Server 0.178+ read-only <c>thread/metadata/list</c> method.</summary>
+/// <param name="ThreadId">Thread visible to this App Server connection.</param>
+/// <param name="TurnId">Optional single-turn scope. Keep it unchanged across pages.</param>
+/// <param name="Cursor">Opaque continuation for the same scope.</param>
+/// <param name="Limit">Page size. The server defaults to and caps it at 128.</param>
+public sealed record CodexAppServerThreadMetadataListParams(string ThreadId, string? TurnId = null,
+    string? Cursor = null, uint? Limit = null) : CodexAppServerPayload;
+
+/// <summary>One metadata record in a thread's history.</summary>
+/// <param name="TurnId">Turn containing the record.</param>
+/// <param name="FirstSeenOrdinal">Rollout ordinal of the originating item or completion event.</param>
+/// <param name="Record">The discriminated upstream metadata object, preserved as raw JSON for forward compatibility.</param>
+/// <param name="SourceItemId">Original history item, absent for facts captured at turn completion.</param>
+public sealed record CodexAppServerThreadMetadataEntry(string TurnId, long FirstSeenOrdinal,
+    JsonElement Record, string? SourceItemId = null) : CodexAppServerPayload;
+
+/// <summary>A page of metadata records, newest turns first and in source order within each turn.</summary>
+/// <param name="Data">Records on this page.</param>
+/// <param name="UnavailableTurnIds">Visible turns scanned on this page whose metadata was pending or unavailable.</param>
+/// <param name="NextCursor">Continue in the same scope even if <c>data</c> is empty; null means the end.</param>
+public sealed record CodexAppServerThreadMetadataListResponse(IReadOnlyList<CodexAppServerThreadMetadataEntry> Data,
+    IReadOnlyList<string> UnavailableTurnIds, string? NextCursor = null) : CodexAppServerPayload;
+
+/// <summary>Parameters of the App Server 0.178+ read-only <c>thread/images/read</c> method.</summary>
+/// <param name="ThreadId">Thread visible to this App Server connection.</param>
+/// <param name="TurnId">Turn containing the saved item.</param>
+/// <param name="ItemId">Saved item ID.</param>
+/// <param name="Index">Zero-based position within user content; zero for a generated image.</param>
+/// <param name="SourceKey">Optional expected image identity within the saved item.</param>
+public sealed record CodexAppServerThreadImageReadParams(string ThreadId, string TurnId, string ItemId,
+    uint Index, string? SourceKey = null) : CodexAppServerPayload;
+
+/// <summary>The untagged <c>thread/images/read</c> response. The server returns an inline input image or generated result.</summary>
+/// <param name="Url">Inline data URL when reading a user image.</param>
+/// <param name="Result">Inline result when reading a generated image.</param>
+public sealed record CodexAppServerThreadImageReadResponse(string? Url = null, string? Result = null) : CodexAppServerPayload
+{
+    /// <inheritdoc/>
+    public override string ToString() => nameof(CodexAppServerThreadImageReadResponse);
+}
+
 /// <summary>A typed App Server request method.</summary>
 /// <typeparam name="TParams">Parameter type.</typeparam>
 /// <typeparam name="TResult">Result type.</typeparam>
@@ -201,6 +242,16 @@ public static class CodexAppServerMethods
     /// <summary><c>thread/name/set</c>.</summary>
     public static CodexAppServerMethod<CodexAppServerThreadSetNameParams, CodexAppServerEmpty> ThreadSetName { get; } =
         new("thread/name/set", CodexAppServerJson.Default.CodexAppServerThreadSetNameParams, CodexAppServerJson.Default.CodexAppServerEmpty);
+
+    /// <summary><c>thread/metadata/list</c> on an App Server that supports it (0.178+).</summary>
+    public static CodexAppServerMethod<CodexAppServerThreadMetadataListParams, CodexAppServerThreadMetadataListResponse> ThreadMetadataList { get; } =
+        new("thread/metadata/list", CodexAppServerJson.Default.CodexAppServerThreadMetadataListParams,
+            CodexAppServerJson.Default.CodexAppServerThreadMetadataListResponse);
+
+    /// <summary><c>thread/images/read</c> on an App Server that supports it (0.178+). Requests the original inline data explicitly.</summary>
+    public static CodexAppServerMethod<CodexAppServerThreadImageReadParams, CodexAppServerThreadImageReadResponse> ThreadImageRead { get; } =
+        new("thread/images/read", CodexAppServerJson.Default.CodexAppServerThreadImageReadParams,
+            CodexAppServerJson.Default.CodexAppServerThreadImageReadResponse);
 
     /// <summary><c>turn/start</c>.</summary>
     public static CodexAppServerMethod<CodexAppServerTurnStartParams, CodexAppServerTurnStartResponse> TurnStart { get; } =
@@ -264,4 +315,9 @@ public static class CodexAppServerNotifications
 [JsonSerializable(typeof(CodexAppServerThreadSetNameParams))]
 [JsonSerializable(typeof(CodexAppServerThreadNotification))]
 [JsonSerializable(typeof(CodexAppServerThreadNameNotification))]
+[JsonSerializable(typeof(CodexAppServerThreadMetadataListParams))]
+[JsonSerializable(typeof(CodexAppServerThreadMetadataEntry))]
+[JsonSerializable(typeof(CodexAppServerThreadMetadataListResponse))]
+[JsonSerializable(typeof(CodexAppServerThreadImageReadParams))]
+[JsonSerializable(typeof(CodexAppServerThreadImageReadResponse))]
 public partial class CodexAppServerJson : JsonSerializerContext;
