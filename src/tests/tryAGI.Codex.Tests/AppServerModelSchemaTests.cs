@@ -12,6 +12,28 @@ public sealed class AppServerModelSchemaTests
     public static TheoryData<string, string, bool> Models => new()
     {
         // Model type, schema definition, whether it is sent (all required members must then be declared).
+        { nameof(CodexAppServerModelProviderListParams), "ModelProviderListParams", true },
+        { nameof(CodexAppServerModelProviderListResponse), "ModelProviderListResponse", false },
+        { nameof(CodexAppServerModelProviderSummary), "ModelProviderSummary", false },
+        { nameof(CodexAppServerModelProviderConfigWriteParams), "ModelProviderConfigWriteParams", true },
+        { nameof(CodexAppServerModelProviderConfigWriteResponse), "ModelProviderConfigWriteResponse", false },
+        { nameof(CodexAppServerModelProviderDefaultSetParams), "ModelProviderDefaultSetParams", true },
+        { nameof(CodexAppServerConfigWriteResponse), "ConfigWriteResponse", false },
+        { nameof(CodexAppServerAccountSecuritySetupAction), "AccountSecuritySetupAction", false },
+        { nameof(CodexAppServerAccountSecuritySetupNotice), "AccountSecuritySetupNotice", false },
+        { nameof(CodexAppServerGetAccountSecuritySetupResponse), "GetAccountSecuritySetupResponse", false },
+        { nameof(CodexAppServerFeedbackSaveParams), "FeedbackSaveParams", true },
+        { nameof(CodexAppServerFeedbackSaveResponse), "FeedbackSaveResponse", false },
+        { nameof(CodexAppServerThreadAttachmentOwnerListParams), "ThreadAttachmentOwnerListParams", true },
+        { nameof(CodexAppServerThreadAttachmentOwnerListResponse), "ThreadAttachmentOwnerListResponse", false },
+        { nameof(CodexAppServerThreadAttachmentOwner), "ThreadAttachmentOwner", false },
+        { nameof(CodexAppServerThreadReadState), "ThreadReadState", false },
+        { nameof(CodexAppServerThreadReadStateChangedNotification), "ThreadReadStateChangedNotification", false },
+        { nameof(CodexAppServerThreadPredictionUpdatedNotification), "ThreadPredictionUpdatedNotification", false },
+        { nameof(CodexAppServerThreadSectionChangedNotification), "ThreadSectionChangedNotification", false },
+        { nameof(CodexAppServerThreadSampleTextDeltaNotification), "ThreadSampleTextDeltaNotification", false },
+        { nameof(CodexAppServerThreadSearchPartialNotification), "ThreadSearchPartialNotification", false },
+        { nameof(CodexAppServerThreadSearchResult), "ThreadSearchResult", false },
         { nameof(CodexAppServerThreadStartParams), "ThreadStartParams", true },
         { nameof(CodexAppServerThreadStartResponse), "ThreadStartResponse", false },
         { nameof(CodexAppServerTurnStartParams), "TurnStartParams", true },
@@ -64,6 +86,77 @@ public sealed class AppServerModelSchemaTests
                 Assert.True(required.Contains(member.Name), $"{model}.{member.Name} is non-nullable but optional in {definition}.");
         }
         Assert.True(info.Properties.Count(x => x.IsExtensionData) == 1, $"{model} must keep undeclared members.");
+    }
+
+    [Fact]
+    public void DelegatedTurnsKeepRootParentAndClientIdentifiersDistinct()
+    {
+        var method = CodexAppServerMethods.TurnStart;
+        var request = CodexAppServerTurnStartParams.Create("thread", [new CodexTextInput("task")]);
+        Assert.False(JsonSerializer.SerializeToElement(request, method.ParamsType).TryGetProperty("parentTurnId", out _));
+        var delegated = request with { RootTurnId = "root", ParentTurnId = "parent" };
+        var sent = JsonSerializer.SerializeToElement(delegated, method.ParamsType);
+        Assert.Equal("root", sent.GetProperty("rootTurnId").GetString());
+        Assert.Equal("parent", sent.GetProperty("parentTurnId").GetString());
+        const string reply = """{"turn":{"id":"child","status":"completed","items":[],"rootTurnId":"root","clientTurnId":"client"}}""";
+        var result = JsonSerializer.Deserialize(reply, method.ResultType);
+        Assert.NotNull(result);
+        Assert.Equal("child", result.Turn.Id);
+        Assert.Equal("root", result.Turn.RootTurnId);
+        Assert.Equal("client", result.Turn.ClientTurnId);
+    }
+
+    [Fact]
+    public void RequiredValuesCannotDisappearFromNotifications()
+    {
+        var method = CodexAppServerNotifications.ThreadSectionChanged;
+        using var missing = JsonDocument.Parse("""{"threadId":"t"}""");
+        Assert.Throws<JsonException>(() => method.TryRead(new(method.Method, missing.RootElement), out _));
+        Assert.Throws<ArgumentException>(() => new CodexAppServerBedrockPatch("other"));
+    }
+
+    [Fact]
+    public void ProviderSettingsPreserveOmissionAndExplicitClears()
+    {
+        var method = CodexAppServerMethods.ModelProviderConfigWrite;
+        var request = new CodexAppServerModelProviderConfigWriteParams(
+            new CodexAppServerGatewayPatch("custom") { EnvKey = new(null) });
+        var json = JsonSerializer.SerializeToElement(request, method.ParamsType);
+        var settings = json.GetProperty("settings");
+        Assert.Equal("customGateway", settings.GetProperty("type").GetString());
+        Assert.Equal(JsonValueKind.Null, settings.GetProperty("envKey").ValueKind);
+        Assert.False(settings.TryGetProperty("baseUrl", out _));
+        var parsed = Assert.IsType<CodexAppServerGatewayPatch>(json.Deserialize(method.ParamsType)?.Settings);
+        Assert.True(parsed.EnvKey.IsSet);
+        Assert.False(parsed.BaseUrl.IsSet);
+        var gcp = new CodexAppServerModelProviderConfigWriteParams(new CodexAppServerGcpPatch { Location = new("us") });
+        var value = JsonSerializer.SerializeToElement(gcp, method.ParamsType).GetProperty("settings");
+        Assert.Equal("gcp", value.GetProperty("providerId").GetString());
+        Assert.Equal("us", value.GetProperty("location").GetString());
+    }
+
+    [Fact]
+    public void EmptyProviderListAndNullSecuritySetupAreDistinct()
+    {
+        Assert.Equal("{}", JsonSerializer.Serialize(new CodexAppServerModelProviderListParams(),
+            CodexAppServerMethods.ModelProviderList.ParamsType));
+        Assert.Equal("null", JsonSerializer.Serialize(new CodexAppServerNoParams(),
+            CodexAppServerMethods.GetAccountSecuritySetup.ParamsType));
+    }
+
+    [Fact]
+    public void NotificationIdsAndNullableSectionMembershipSurviveRoundTrip()
+    {
+        var delta = CodexAppServerNotifications.ThreadSampleTextDelta;
+        using var frame = JsonDocument.Parse("""{"requestId":9007199254740993,"delta":"a","extra":true}""");
+        Assert.True(delta.TryRead(new("thread/sample/textDelta", frame.RootElement), out var sample));
+        Assert.Equal(9007199254740993L, sample.RequestId.GetInt64());
+        Assert.True(sample.AdditionalProperties?["extra"].GetBoolean());
+        var section = CodexAppServerNotifications.ThreadSectionChanged;
+        var value = JsonSerializer.SerializeToElement(new CodexAppServerThreadSectionChangedNotification("t", null),
+            section.PayloadType);
+        Assert.Equal(JsonValueKind.Null, value.GetProperty("sectionId").ValueKind);
+        Assert.False(delta.TryRead(new(section.Method, value), out _));
     }
 
     private static JsonTypeInfo TypeInfo(string model) =>

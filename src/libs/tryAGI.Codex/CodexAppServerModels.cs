@@ -62,6 +62,12 @@ public sealed record CodexAppServerThread(string Id, string SessionId, string Pr
 public sealed record CodexAppServerTurnStartParams([property: JsonRequired] string ThreadId, [property: JsonRequired] JsonArray Input,
     string? Model = null, string? Cwd = null, string? Effort = null, string? ClientUserMessageId = null) : CodexAppServerPayload
 {
+    /// <summary>Original turn of delegated work. Omit to start a new chain.</summary>
+    public string? RootTurnId { get; init; }
+
+    /// <summary>Turn that initiated this work. Omit for a direct user request.</summary>
+    public string? ParentTurnId { get; init; }
+
     /// <summary>Creates turn parameters from typed input items.</summary>
     /// <param name="threadId">Thread to run the turn in.</param>
     /// <param name="input">User input items.</param>
@@ -89,7 +95,14 @@ public sealed record CodexAppServerEmpty : CodexAppServerPayload;
 /// <param name="CompletedAt">Completion time in Unix seconds.</param>
 /// <param name="DurationMs">Duration in milliseconds.</param>
 public sealed record CodexAppServerTurn(string Id, string Status, JsonArray Items, CodexAppServerTurnError? Error = null,
-    long? StartedAt = null, long? CompletedAt = null, long? DurationMs = null) : CodexAppServerPayload;
+    long? StartedAt = null, long? CompletedAt = null, long? DurationMs = null) : CodexAppServerPayload
+{
+    /// <summary>Original turn of this chain, when present in history.</summary>
+    public string? RootTurnId { get; init; }
+
+    /// <summary>Opaque caller-supplied identifier, independent of the server turn ID.</summary>
+    public string? ClientTurnId { get; init; }
+}
 
 /// <summary>Known <see cref="CodexAppServerTurn.Status"/> values.</summary>
 public static class CodexAppServerTurnStatus
@@ -184,7 +197,7 @@ public sealed record CodexAppServerNotificationType<T>(string Method, JsonTypeIn
 }
 
 /// <summary>Typed core App Server methods. Others are called by name with raw JSON.</summary>
-public static class CodexAppServerMethods
+public static partial class CodexAppServerMethods
 {
     /// <summary><c>thread/start</c>.</summary>
     public static CodexAppServerMethod<CodexAppServerThreadStartParams, CodexAppServerThreadStartResponse> ThreadStart { get; } =
@@ -212,7 +225,7 @@ public static class CodexAppServerMethods
 }
 
 /// <summary>Typed core App Server notifications.</summary>
-public static class CodexAppServerNotifications
+public static partial class CodexAppServerNotifications
 {
     /// <summary><c>thread/archived</c>.</summary>
     public static CodexAppServerNotificationType<CodexAppServerThreadNotification> ThreadArchived { get; } =
@@ -250,6 +263,29 @@ public static class CodexAppServerNotifications
 /// <summary>Source-generated JSON metadata for the typed App Server subset (camelCase, nulls omitted, strict numbers).</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = false,
     NumberHandling = JsonNumberHandling.Strict, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(CodexAppServerModelProviderListParams))]
+[JsonSerializable(typeof(CodexAppServerModelProviderListResponse))]
+[JsonSerializable(typeof(CodexAppServerModelProviderSummary))]
+[JsonSerializable(typeof(CodexAppServerModelProviderConfigWriteParams))]
+[JsonSerializable(typeof(CodexAppServerModelProviderConfigWriteResponse))]
+[JsonSerializable(typeof(CodexAppServerModelProviderDefaultSetParams))]
+[JsonSerializable(typeof(CodexAppServerConfigWriteResponse))]
+[JsonSerializable(typeof(CodexAppServerAccountSecuritySetupAction))]
+[JsonSerializable(typeof(CodexAppServerAccountSecuritySetupNotice))]
+[JsonSerializable(typeof(CodexAppServerGetAccountSecuritySetupResponse))]
+[JsonSerializable(typeof(CodexAppServerFeedbackSaveParams))]
+[JsonSerializable(typeof(CodexAppServerFeedbackSaveResponse))]
+[JsonSerializable(typeof(CodexAppServerThreadAttachmentOwnerListParams))]
+[JsonSerializable(typeof(CodexAppServerThreadAttachmentOwnerListResponse))]
+[JsonSerializable(typeof(CodexAppServerThreadAttachmentOwner))]
+[JsonSerializable(typeof(CodexAppServerThreadReadState))]
+[JsonSerializable(typeof(CodexAppServerThreadReadStateChangedNotification))]
+[JsonSerializable(typeof(CodexAppServerThreadPredictionUpdatedNotification))]
+[JsonSerializable(typeof(CodexAppServerThreadSectionChangedNotification))]
+[JsonSerializable(typeof(CodexAppServerThreadSampleTextDeltaNotification))]
+[JsonSerializable(typeof(CodexAppServerThreadSearchPartialNotification))]
+[JsonSerializable(typeof(CodexAppServerThreadSearchResult))]
+[JsonSerializable(typeof(CodexAppServerNoParams))]
 [JsonSerializable(typeof(CodexAppServerThreadStartParams))]
 [JsonSerializable(typeof(CodexAppServerThreadStartResponse))]
 [JsonSerializable(typeof(CodexAppServerTurnStartParams))]
