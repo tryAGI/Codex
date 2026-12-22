@@ -143,7 +143,10 @@ public sealed partial class CodexMacOsRootedFileSystem : IAsyncDisposable
             if (method == "fs/getMetadata")
             {
                 var result = new CodexFsMetadata(entry.Kind == CodexFileSystemNative.DirectoryKind,
-                    entry.Kind == CodexFileSystemNative.Regular, false, entry.CreatedAtMs, entry.ModifiedAtMs);
+                    entry.Kind == CodexFileSystemNative.Regular, false, entry.CreatedAtMs, entry.ModifiedAtMs)
+                {
+                    SizeBytes = entry.Kind == CodexFileSystemNative.Regular ? checked((ulong)entry.Size) : null,
+                };
                 return JsonSerializer.SerializeToElement(result, CodexFileSystemJson.Default.CodexFsMetadata);
             }
             if (entry.Kind != CodexFileSystemNative.DirectoryKind) throw Invalid("ReadDirectory requires a directory.");

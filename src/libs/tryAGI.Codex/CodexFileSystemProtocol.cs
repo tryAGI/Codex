@@ -26,7 +26,11 @@ public sealed record CodexFsCreateDirectory([property: JsonRequired] string Path
 /// <param name="IsSymlink">The path is a symbolic link.</param>
 /// <param name="CreatedAtMs">Creation time in Unix milliseconds.</param>
 /// <param name="ModifiedAtMs">Last write time in Unix milliseconds.</param>
-public sealed record CodexFsMetadata(bool IsDirectory, bool IsFile, bool IsSymlink, long CreatedAtMs, long ModifiedAtMs);
+public sealed record CodexFsMetadata(bool IsDirectory, bool IsFile, bool IsSymlink, long CreatedAtMs, long ModifiedAtMs)
+{
+    /// <summary>Length of a regular file in bytes, or null for other targets and older servers.</summary>
+    public ulong? SizeBytes { get; init; }
+}
 
 /// <summary>One entry of an <c>fs/readDirectory</c> result.</summary>
 /// <param name="FileName">Entry name, without the directory path.</param>

@@ -767,6 +767,43 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task ThreadIdentityFiltersPrecedePagingAndValidateEveryEntry()
+    {
+        var f = new Fixture(); var host = f.Host(); var ct = TestContext.Current.CancellationToken;
+        var first = (await Create(host)).ToString();
+        var second = (await Create(host)).ToString();
+        await Create(host);
+        var query = new JsonObject
+        {
+            ["includedThreadIds"] = new JsonArray(first, second),
+            ["excludedThreadIds"] = new JsonArray(second),
+            ["currentAccountOnly"] = true,
+            ["limit"] = 1,
+        };
+        Task<JsonElement> List() => host.InvokeAsync("thread/list", Args(query), ct);
+        var page = await List();
+        Assert.Equal(first, Assert.Single(page.GetProperty("data").EnumerateArray()).GetProperty("id").GetString());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("nextCursor").ValueKind);
+        query["includedThreadIds"] = new JsonArray();
+        Assert.Empty((await List()).GetProperty("data").EnumerateArray());
+        query["includedThreadIds"] = null;
+        query["excludedThreadIds"] = new JsonArray();
+        query["currentAccountOnly"] = false;
+        query["limit"] = 100;
+        Assert.Equal(3, (await List()).GetProperty("data").GetArrayLength());
+        query["excludedThreadIds"] = new JsonArray(first, "invalid");
+        await Assert.ThrowsAsync<CodexThreadRpcException>(List);
+        query["excludedThreadIds"] = null;
+        var ids = new JsonArray();
+        for (var index = 0; index < 100; index++) ids.Add(first);
+        query["includedThreadIds"] = ids;
+        Assert.Single((await List()).GetProperty("data").EnumerateArray());
+        ids.Add(first);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(List);
+        Assert.Empty(f.Provider.Requests);
+    }
+
+    [Fact]
     public async Task CatalogPaginationAndReverseAnchorsAreBoundToFilters()
     {
         var f = new Fixture(); var host = f.Host();

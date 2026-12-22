@@ -17,15 +17,38 @@ public sealed partial class CodexThreadRpc
         return Element(result);
     }
 
+    private static HashSet<Guid>? ThreadIdFilter(JsonElement parameters, string name)
+    {
+        if (!parameters.TryGetProperty(name, out var ids) || ids.ValueKind == JsonValueKind.Null) return null;
+        if (ids.ValueKind != JsonValueKind.Array || ids.GetArrayLength() > 100)
+            throw Invalid("Expected up to 100 thread IDs: " + name);
+        var result = new HashSet<Guid>();
+        foreach (var value in ids.EnumerateArray())
+        {
+            if (value.ValueKind != JsonValueKind.String || !Guid.TryParse(value.GetString(), out var id) || id == Guid.Empty)
+                throw Invalid("Invalid thread ID in " + name);
+            result.Add(id);
+        }
+        return result;
+    }
+
     private async Task<JsonElement> ListAsync(JsonElement p, bool onlyLoaded, CancellationToken ct)
     {
-        ValidateFields(p, onlyLoaded ? ["cursor", "limit"] : ["cursor", "limit", "sortKey", "sortDirection", "cwd", "searchTerm", "sectionId", "modelProviders", "archived", "sourceKinds", "originators", "useStateDbOnly"]);
+        ValidateFields(p, onlyLoaded ? ["cursor", "limit"] : ["cursor", "limit", "sortKey", "sortDirection", "cwd", "searchTerm", "sectionId", "modelProviders", "archived", "sourceKinds", "originators", "useStateDbOnly",
+            "includedThreadIds", "excludedThreadIds", "currentAccountOnly"]);
+        var included = ThreadIdFilter(p, "includedThreadIds");
+        var excluded = ThreadIdFilter(p, "excludedThreadIds");
+        // The native store always enforces account ownership, even when the client requests a broader view.
+        if (p.TryGetProperty("currentAccountOnly", out var account) && account.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw Invalid("currentAccountOnly must be a boolean.");
         IReadOnlyList<CodexThreadDocument> documents = await list(ct).ConfigureAwait(false);
         if (onlyLoaded) documents = documents.Concat(store.EphemeralThreads).DistinctBy(d => d.Id).ToArray();
         if (documents.Count > 1000) throw new CodexThreadRpcException(-32010, "Native discovery exceeds its bounded catalog; no incomplete success returned.");
         var archived = !onlyLoaded && Flag(p, "archived");
         IEnumerable<CodexThreadDocument> selected = documents.Where(d => store.OwnsThread(d) && (d.ArchivedAt is not null) == archived);
         if (onlyLoaded) selected = selected.Where(d => loaded.ContainsKey(d.Id));
+        if (included is not null) selected = selected.Where(d => included.Contains(d.Id));
+        if (excluded is not null) selected = selected.Where(d => !excluded.Contains(d.Id));
         if (p.TryGetProperty("sectionId", out _))
         {
             var section = Text(p, "sectionId");

@@ -105,6 +105,9 @@ public sealed class CodexFileSystemTests : IAsyncLifetime
         Directory.CreateSymbolicLink(PathFor("directory-link"), "directory");
         File.CreateSymbolicLink(PathFor("broken"), "absent");
         var metadata = await Call("fs/getMetadata", new CodexFsPath(PathFor("file-link")));
+        Assert.Equal(4UL, metadata.GetProperty("sizeBytes").GetUInt64());
+        var directory = await Call("fs/getMetadata", new CodexFsPath(PathFor("directory-link")));
+        Assert.Equal(JsonValueKind.Null, directory.GetProperty("sizeBytes").ValueKind);
         Assert.True(metadata.GetProperty("isFile").GetBoolean()); Assert.True(metadata.GetProperty("isSymlink").GetBoolean());
         Assert.True(metadata.GetProperty("modifiedAtMs").GetInt64() > 0); Assert.False(metadata.TryGetProperty("size", out _));
         var entries = (await Call("fs/readDirectory", new CodexFsPath(root))).GetProperty("entries").EnumerateArray().ToArray();

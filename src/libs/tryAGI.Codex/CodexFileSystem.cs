@@ -95,7 +95,10 @@ public sealed class CodexFileSystem : IAsyncDisposable
                         throw new IOException("Symlink target is unavailable.") : path;
                     return Json(new CodexFsMetadata(kind == CodexFileSystemNative.DirectoryKind,
                         kind == CodexFileSystemNative.Regular, link, Timestamp(() => File.GetCreationTimeUtc(target)),
-                        Timestamp(() => File.GetLastWriteTimeUtc(target))), CodexFileSystemJson.Default.CodexFsMetadata);
+                        Timestamp(() => File.GetLastWriteTimeUtc(target)))
+                    {
+                        SizeBytes = kind == CodexFileSystemNative.Regular ? checked((ulong)new FileInfo(target).Length) : null,
+                    }, CodexFileSystemJson.Default.CodexFsMetadata);
                 }
                 case "fs/readDirectory":
                 {

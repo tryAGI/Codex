@@ -31,6 +31,7 @@ public sealed class CodexMacOsRootedFileSystemTests
         Assert.Equal(expected, Convert.FromBase64String(read.GetProperty("dataBase64").GetString()!));
 
         var metadata = await Request(host, "fs/getMetadata", file);
+        Assert.Equal((ulong)expected.Length, metadata.GetProperty("sizeBytes").GetUInt64());
         Assert.True(metadata.GetProperty("isFile").GetBoolean());
         Assert.False(metadata.GetProperty("isDirectory").GetBoolean());
         Assert.False(metadata.GetProperty("isSymlink").GetBoolean());
