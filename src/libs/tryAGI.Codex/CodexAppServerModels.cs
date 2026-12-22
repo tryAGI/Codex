@@ -68,11 +68,39 @@ public sealed record CodexAppServerTurnStartParams([property: JsonRequired] stri
     /// <summary>Turn that initiated this work. Omit for a direct user request.</summary>
     public string? ParentTurnId { get; init; }
 
+    /// <summary>Service tier for this new turn only. Omit to inherit the thread tier.</summary>
+    public string? ServiceTierForTurn { get; init; }
+
+    /// <summary>Caller-supplied source classification for a new turn.</summary>
+    public string? TurnTrigger { get; init; }
+
+    /// <summary>Client tool output. The server requires an empty input array when set.</summary>
+    public CodexAppServerTurnToolOutput? ToolOutput { get; init; }
+
+    /// <summary>Starts a turn with standalone tool output instead of user input.</summary>
+    /// <param name="threadId">Thread to run the turn in.</param>
+    /// <param name="toolOutput">Tool result to submit.</param>
+    public static CodexAppServerTurnStartParams CreateWithToolOutput(string threadId, CodexAppServerTurnToolOutput toolOutput)
+    {
+        ArgumentNullException.ThrowIfNull(toolOutput);
+        if (toolOutput.Output.ValueKind is not (JsonValueKind.String or JsonValueKind.Array))
+            throw new ArgumentException("Tool output must be a string or an array of content items.", nameof(toolOutput));
+        return new(threadId, []) { ToolOutput = toolOutput };
+    }
+
     /// <summary>Creates turn parameters from typed input items.</summary>
     /// <param name="threadId">Thread to run the turn in.</param>
     /// <param name="input">User input items.</param>
     public static CodexAppServerTurnStartParams Create(string threadId, IEnumerable<CodexUserInput> input) => new(threadId, CodexUserInput.ToJsonArray(input));
 }
+
+/// <summary>Standalone tool result submitted to the App Server.</summary>
+/// <param name="Name">Tool name.</param>
+/// <param name="Output">JSON string or an array of function output content items.</param>
+/// <param name="Namespace">Optional tool namespace.</param>
+/// <param name="Retain">Request retention in model history. Omit to use the server default.</param>
+public sealed record CodexAppServerTurnToolOutput([property: JsonRequired] string Name, [property: JsonRequired] JsonElement Output,
+    string? Namespace = null, bool? Retain = null) : CodexAppServerPayload;
 
 /// <summary>Result of <c>turn/start</c>.</summary>
 /// <param name="Turn">The started turn.</param>

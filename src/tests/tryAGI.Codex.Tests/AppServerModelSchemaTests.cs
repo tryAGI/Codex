@@ -37,6 +37,7 @@ public sealed class AppServerModelSchemaTests
         { nameof(CodexAppServerThreadStartParams), "ThreadStartParams", true },
         { nameof(CodexAppServerThreadStartResponse), "ThreadStartResponse", false },
         { nameof(CodexAppServerTurnStartParams), "TurnStartParams", true },
+        { nameof(CodexAppServerTurnToolOutput), "TurnToolOutput", true },
         { nameof(CodexAppServerTurnStartResponse), "TurnStartResponse", false },
         { nameof(CodexAppServerTurnInterruptParams), "TurnInterruptParams", true },
         { nameof(CodexAppServerEmpty), "TurnInterruptResponse", false },
@@ -86,6 +87,31 @@ public sealed class AppServerModelSchemaTests
                 Assert.True(required.Contains(member.Name), $"{model}.{member.Name} is non-nullable but optional in {definition}.");
         }
         Assert.True(info.Properties.Count(x => x.IsExtensionData) == 1, $"{model} must keep undeclared members.");
+    }
+
+    [Fact]
+    public void StandaloneOutputPreservesAudioAndExplicitRetention()
+    {
+        using var body = JsonDocument.Parse("""[{"type":"input_audio","audio_url":"data:audio/wav;base64,AQID"}]""");
+        var output = new CodexAppServerTurnToolOutput("play", body.RootElement, "media", false);
+        var request = CodexAppServerTurnStartParams.CreateWithToolOutput("thread", output) with
+        {
+            ServiceTierForTurn = "default", TurnTrigger = "agent"
+        };
+        var type = CodexAppServerMethods.TurnStart.ParamsType;
+        var sent = JsonSerializer.SerializeToElement(request, type);
+        Assert.Equal(0, sent.GetProperty("input").GetArrayLength());
+        Assert.Equal("default", sent.GetProperty("serviceTierForTurn").GetString());
+        Assert.False(sent.TryGetProperty("serviceTier", out _));
+        Assert.Equal("agent", sent.GetProperty("turnTrigger").GetString());
+        var tool = sent.GetProperty("toolOutput");
+        Assert.Equal("media", tool.GetProperty("namespace").GetString());
+        Assert.False(tool.GetProperty("retain").GetBoolean());
+        Assert.True(JsonElement.DeepEquals(body.RootElement, tool.GetProperty("output")));
+        var text = new CodexAppServerTurnToolOutput("read", tool.GetProperty("name"));
+        var simple = JsonSerializer.SerializeToElement(CodexAppServerTurnStartParams.CreateWithToolOutput("t", text), type);
+        Assert.False(simple.GetProperty("toolOutput").TryGetProperty("retain", out _));
+        Assert.Throws<ArgumentException>(() => CodexAppServerTurnStartParams.CreateWithToolOutput("t", text with { Output = tool }));
     }
 
     [Fact]
