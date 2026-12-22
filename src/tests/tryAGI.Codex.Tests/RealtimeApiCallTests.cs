@@ -163,10 +163,10 @@ public sealed class RealtimeApiCallTests
     // sends_frameless_session_call_to_live_without_legacy_query_params.
     [Theory]
     [InlineData("v1", null, "cove", "https://api.openai.com/v1/realtime/calls?intent=quicksilver&architecture=avas", "quicksilver=v1")]
-    [InlineData("v3", null, "marin", "https://api.openai.com/v1/live", "quicksilver=v2")]
+    [InlineData("v3", null, null, "https://api.openai.com/v1/live", "quicksilver=v2")]
     [InlineData("v3", "marin", "marin", "https://api.openai.com/v1/live", "quicksilver=v2")]
     [InlineData("v3", "cove", "cove", "https://api.openai.com/v1/live", "quicksilver=v2")]
-    public async Task ApiSessionCallUsesRustMultipart(string protocol, string? voice, string expectedVoice, string uri, string alpha)
+    public async Task ApiSessionCallUsesRustMultipart(string protocol, string? voice, string? expectedVoice, string uri, string alpha)
     {
         const string boundary = "codex-realtime-call-boundary";
         const string offer = "v=offer\r\n";
@@ -187,7 +187,8 @@ public sealed class RealtimeApiCallTests
             Assert.StartsWith(prefix, raw);
             Assert.EndsWith(suffix, raw);
             using var doc = JsonDocument.Parse(raw[prefix.Length..^suffix.Length]);
-            Assert.Equal(expectedVoice, doc.RootElement.GetProperty("audio").GetProperty("output").GetProperty("voice").GetString());
+            if (expectedVoice is null) Assert.False(doc.RootElement.TryGetProperty("audio", out _));
+            else Assert.Equal(expectedVoice, doc.RootElement.GetProperty("audio").GetProperty("output").GetProperty("voice").GetString());
             Assert.Equal("explicit-model", doc.RootElement.GetProperty("model").GetString());
             Assert.False(doc.RootElement.TryGetProperty("id", out _));
             var response = new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("v=0\r\n") };

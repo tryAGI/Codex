@@ -54,9 +54,12 @@ public sealed record CodexRealtimeSessionOptions(string Instructions)
     [System.Diagnostics.CodeAnalysis.AllowNull]
     public string Voice { get => ResolveVoice(chatGptCall: Protocol != "v2"); init { voice = value; voiceSpecified = true; } }
 
-    /// <summary>Resolves the request override, configured voice, or destination default.</summary>
+    /// <summary>Voice requested by the caller or host. Null lets the V3 provider choose.</summary>
+    public string? RequestedVoice => voiceSpecified ? voice : ConfiguredVoice;
+
+    /// <summary>Compatibility value for display. V3 only sends a built-in voice when RequestedVoice is set.</summary>
     public string ResolveVoice(bool chatGptCall) =>
-        (voiceSpecified ? voice : ConfiguredVoice) ?? CodexProtocolCatalog.GetDefaultVoice(Protocol, chatGptCall);
+        RequestedVoice ?? CodexProtocolCatalog.GetDefaultVoice(Protocol, chatGptCall);
 
     private bool? delegationAckFiller;
 
@@ -308,7 +311,7 @@ public static class CodexRealtimeProtocol
     public static JsonObject Session(CodexRealtimeSessionOptions options, bool chatGptCall = true)
     {
         ValidateSessionOptions(options);
-        // Rust v0.172 keeps separate voice catalogs; select the destination before validating.
+        // Retain explicit SDK overrides while leaving an unconfigured V3 voice to the provider.
         var voice = options.ResolveVoice(chatGptCall);
         var voices = options.Protocol == "v1" ? CodexProtocolCatalog.V1Voices : CodexProtocolCatalog.Voices;
         if (!voices.Contains(voice, StringComparer.Ordinal))
@@ -328,9 +331,10 @@ public static class CodexRealtimeProtocol
         var session = new JsonObject
         {
             ["model"] = options.Model, ["instructions"] = options.Instructions,
-            ["audio"] = new JsonObject { ["output"] = new JsonObject { ["voice"] = voice } },
             ["delegation"] = new JsonObject { ["type"] = "client" },
         };
+        if (options.RequestedVoice is not null || options.LiveCustomVoiceId is not null)
+            session["audio"] = new JsonObject { ["output"] = new JsonObject { ["voice"] = voice } };
         if (options.DelegationAckFillerSetting is { } ackFiller)
             ((JsonObject)session["delegation"]!)["ack_filler"] = ackFiller;
         if (options.LiveDecisionTriggers.Count > 0) session["triggers"] = CodexLiveFeatures.Triggers(options.LiveDecisionTriggers);

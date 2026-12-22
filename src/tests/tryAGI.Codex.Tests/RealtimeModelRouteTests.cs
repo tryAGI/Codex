@@ -89,8 +89,17 @@ public sealed class RealtimeModelRouteTests
         using var client = new CodexClient(new Credentials());
         await Assert.ThrowsAsync<ArgumentException>(() => client.ConnectRealtimeWebSocketAsync(new("silent") { Protocol = "v1" }, TestContext.Current.CancellationToken));
     }
-    // Rust v0.172.0: core/realtime_conversation.rs model selection, RealtimeSessionConfig::voice_or_default,
-    // and realtime_call.rs ChatGPT call override.
+    [Fact]
+    public void V3SessionUpdatesHonorConfiguredVoiceAndExplicitProviderReset()
+    {
+        var configured = new CodexRealtimeSessionOptions("instructions") { ConfiguredVoice = "maple" };
+        Assert.Equal("maple", CodexRealtimeProtocol.SessionUpdate(configured)["session"]?["audio"]?["output"]?["voice"]?.GetValue<string>());
+        var reset = configured with { Voice = null };
+        Assert.Null(reset.RequestedVoice);
+        Assert.Null(CodexRealtimeProtocol.SessionUpdate(reset)["session"]?["audio"]);
+    }
+
+    // Rust v0.179.0 omits V3 audio entirely unless an SDK override is requested.
     [Theory]
     [InlineData("v1", true, "gpt-realtime-1.5", "cove")]
     [InlineData("v1", false, "gpt-realtime-1.5", "cove")]
@@ -102,7 +111,8 @@ public sealed class RealtimeModelRouteTests
         var options = new CodexRealtimeSessionOptions("instructions") { Protocol = protocol };
         var wire = protocol == "v2" ? CodexRealtimeGaProtocol.Session(options) : CodexRealtimeProtocol.Session(options, chatGptCall);
         Assert.Equal(model, wire["model"]?.GetValue<string>());
-        Assert.Equal(voice, wire["audio"]?["output"]?["voice"]?.GetValue<string>());
+        if (protocol == "v3") Assert.False(wire.ContainsKey("audio"));
+        else Assert.Equal(voice, wire["audio"]?["output"]?["voice"]?.GetValue<string>());
         Assert.Equal(model, options.Model);
         Assert.Equal(voice, options.ResolveVoice(chatGptCall));
         var explicitVoice = protocol == "v2" ? "cedar" : "juniper";

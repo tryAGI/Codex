@@ -38,7 +38,7 @@ public sealed class NativeProtocolTests
             Assert.Equal("quicksilver=v2", r.Headers.GetValues("openai-alpha").Single());
             var body = Json(await (r.Content ?? throw new InvalidDataException("Required data was null.")).ReadAsStringAsync(ct));
             Assert.Equal("client", body.GetProperty("session").GetProperty("delegation").GetProperty("type").GetString());
-            Assert.Equal("cove", body.GetProperty("session").GetProperty("audio").GetProperty("output").GetProperty("voice").GetString());
+            Assert.False(body.GetProperty("session").TryGetProperty("audio", out _));
             Assert.DoesNotContain("secret-token", body.GetRawText());
             var response = new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("v=0\r\nanswer") };
             response.Headers.TryAddWithoutValidation("Location", "/v1/live/rtc_verified?ignored=1"); return response;
