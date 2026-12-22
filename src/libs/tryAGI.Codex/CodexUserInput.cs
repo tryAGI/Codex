@@ -89,7 +89,12 @@ public abstract record CodexUserInput
             "text" => new CodexTextInput(RequiredString(element, "text"), TextElements(element)),
             "image" => Image(element),
             "localImage" => new CodexLocalImageInput(RequiredString(element, "path"), Detail(element)),
-            "audio" => new CodexAudioInput(RequiredString(element, "url")),
+            "audio" => (element.TryGetProperty("url", out _), element.TryGetProperty("fileId", out _)) switch
+            {
+                (true, false) => new CodexAudioInput(RequiredString(element, "url")),
+                (false, true) => new CodexFileAudioInput(RequiredString(element, "fileId")),
+                _ => throw new FormatException("Audio input requires exactly one of 'url' or 'fileId'."),
+            },
             "localAudio" => new CodexLocalAudioInput(RequiredString(element, "path")),
             "skill" => new CodexSkillInput(RequiredString(element, "name"), RequiredString(element, "path")),
             "mention" => new CodexMentionInput(RequiredString(element, "name"), RequiredString(element, "path")),
@@ -335,6 +340,22 @@ public sealed record CodexLocalImageInput(string Path, CodexImageDetail? Detail 
             json["detail"] = Wire(detail);
         }
 
+        return json;
+    }
+}
+
+/// <summary>Audio already uploaded for the App Server account. Does not upload or grant file access.</summary>
+/// <param name="FileId">The uploaded audio file identifier.</param>
+public sealed record CodexFileAudioInput(string FileId) : CodexUserInput
+{
+    /// <inheritdoc/>
+    public override string Type => "audio";
+
+    /// <inheritdoc/>
+    public override JsonObject ToJson()
+    {
+        var json = Object(Type);
+        json["fileId"] = Required(FileId, nameof(FileId));
         return json;
     }
 }

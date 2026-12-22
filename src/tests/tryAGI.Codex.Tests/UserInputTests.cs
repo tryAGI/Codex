@@ -26,6 +26,7 @@ public sealed class UserInputTests
     [InlineData("""{"type":"image","fileId":"file_1"}""")]
     [InlineData("""{"type":"localImage","path":"/tmp/a.png","detail":"original"}""")]
     [InlineData("""{"type":"audio","url":"https://example.com/a.wav"}""")]
+    [InlineData("""{"type":"audio","fileId":"file_1"}""")]
     [InlineData("""{"type":"localAudio","path":"/tmp/a.wav"}""")]
     [InlineData("""{"type":"skill","name":"review","path":"/skills/review"}""")]
     [InlineData("""{"type":"mention","name":"a.cs","path":"/src/a.cs"}""")]
@@ -59,6 +60,16 @@ public sealed class UserInputTests
         ]).ToJsonString();
 
         Assert.Equal("""[{"type":"text","text":"hi"},{"type":"image","url":"https://example.com/a.png"},{"type":"localImage","path":"/tmp/a.png"}]""", json);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"audio","fileId":"file_1","url":"data:audio/wav;base64,AQID"}""")]
+    [InlineData("""{"type":"audio","fileId":123}""")]
+    [InlineData("""{"type":"audio"}""")]
+    public void RejectsMalformedAudioReferences(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        Assert.Throws<FormatException>(() => CodexUserInput.Parse(document.RootElement));
     }
 
     [Fact]
