@@ -241,6 +241,7 @@ public sealed partial class CodexClient
             : null;
         if (response is not null)
         {
+            diagnostics.UpstreamRequestId = CodexResponseDiagnostics.PreferredRequestId(response.Headers);
             diagnostics.Mark("response.headers");
             diagnostics.ObserveQuotaHeaders(response.Headers);
             await EnsureCallSuccessAsync(response, deadline.Token).ConfigureAwait(false);

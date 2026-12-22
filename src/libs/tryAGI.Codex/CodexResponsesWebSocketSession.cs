@@ -15,7 +15,16 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
     private readonly Func<HttpRequestMessage, CancellationToken, Task<Connection?>> connect;
     private WebSocket? socket;
     private object? scope;
-    private bool fallback;
+    private readonly TimeProvider clock;
+    private static readonly TimeSpan MinimumFallback = TimeSpan.FromMinutes(5);
+    private (long Start, TimeSpan Duration)? fallback;
+    private bool upgradeRejected;
+
+    internal sealed class HandshakeFallback(bool permanent, TimeSpan? retryAfter = null) : Exception
+    {
+        internal bool Permanent { get; } = permanent;
+        internal TimeSpan? RetryAfter { get; } = retryAfter;
+    }
     private bool disposed;
     private JsonObject? previous;
     private JsonArray? previousOutput;
@@ -27,8 +36,12 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
     /// <summary>Create an optional WebSocket transport, with SSE fallback before dispatch only.</summary>
     public CodexResponsesWebSocketSession() : this(ConnectNativeAsync) { }
 
-    internal CodexResponsesWebSocketSession(Func<HttpRequestMessage, CancellationToken, Task<Connection?>> connect)
-        => this.connect = connect;
+    internal CodexResponsesWebSocketSession(Func<HttpRequestMessage, CancellationToken, Task<Connection?>> connect,
+        TimeProvider? clock = null)
+    {
+        this.connect = connect;
+        this.clock = clock ?? TimeProvider.System;
+    }
 
     internal sealed record Connection(WebSocket Socket, IEnumerable<string>? TurnState = null,
         IReadOnlyList<CodexObservedQuota>? Quotas = null);
@@ -45,9 +58,11 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
             {
                 Reset();
                 scope = generation;
-                fallback = false;
+                fallback = null;
             }
-            if (fallback) return null;
+            if (upgradeRejected || fallback is { } active && clock.GetElapsedTime(active.Start) < active.Duration)
+                return null;
+            fallback = null;
             IReadOnlyList<CodexObservedQuota>? quotas = null;
             if (socket?.State != WebSocketState.Open || completedResponses.Count >= MaximumCompletedResponses)
             {
@@ -63,6 +78,15 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                 }
                 Connection? connection;
                 try { connection = await connect(request, ct).ConfigureAwait(false); }
+                catch (HandshakeFallback failure)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    upgradeRejected = failure.Permanent;
+                    if (!upgradeRejected)
+                        fallback = (clock.GetTimestamp(), failure.RetryAfter is { } delay && delay > MinimumFallback
+                            ? delay : MinimumFallback);
+                    return null;
+                }
                 finally
                 {
                     if (metadata is not null)
@@ -73,7 +97,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                 }
                 if (connection is null)
                 {
-                    fallback = true;
+                    fallback = (clock.GetTimestamp(), MinimumFallback);
                     return null;
                 }
                 socket = connection.Socket;
@@ -111,6 +135,8 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         catch (WebSocketException)
         {
             var status = socket.HttpStatusCode;
+            var advice = socket.HttpResponseHeaders?.FirstOrDefault(h =>
+                h.Key.Equals("Retry-After", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
             socket.Dispose();
             ct.ThrowIfCancellationRequested();
             // No response.create was sent. Never route around authentication or quota errors.
@@ -118,7 +144,10 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                 throw new CodexProtocolException("Responses WebSocket handshake rejected.", (int)status);
             if ((int)status is not (0 or 404 or 405 or 426 or 500 or 501 or 502 or 503 or 504))
                 throw new CodexProtocolException("Responses WebSocket handshake failed.", (int)status);
-            return null;
+            TimeSpan? delay = null;
+            if (System.Net.Http.Headers.RetryConditionHeaderValue.TryParse(advice, out var retry))
+                delay = retry.Delta ?? (retry.Date - DateTimeOffset.UtcNow);
+            throw new HandshakeFallback(status == HttpStatusCode.UpgradeRequired, delay);
         }
         catch
         {

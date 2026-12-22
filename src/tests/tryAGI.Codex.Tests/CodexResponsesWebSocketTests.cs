@@ -308,6 +308,77 @@ public sealed class CodexResponsesWebSocketTests
         Assert.Equal(WebSocketState.Closed, first.State);
     }
 
+    private sealed class TestClock : TimeProvider
+    {
+        internal TimeSpan Elapsed { get; set; }
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Elapsed.Ticks;
+    }
+
+    [Theory]
+    [InlineData(0, 5)]
+    [InlineData(2, 5)]
+    [InlineData(8, 8)]
+    public async Task TransientHandshakeCooldownExpiresWithoutReplayingRequests(int advice, int minutes)
+    {
+        var clock = new TestClock();
+        var socket = new Socket(Completed("recovered"));
+        var calls = 0;
+        await using var session = new CodexResponsesWebSocketSession((_, _) =>
+        {
+            if (++calls == 1) throw new CodexResponsesWebSocketSession.HandshakeFallback(false, TimeSpan.FromMinutes(advice));
+            return Task.FromResult<CodexResponsesWebSocketSession.Connection?>(new(socket));
+        }, clock);
+        var handler = new Handler();
+        using var client = new CodexClient(new Credentials(), handler: handler);
+        var settings = new CodexResponseOptions("model", "instructions") { Identity = Identity, WebSocketSession = session };
+        await Read(client, settings, User);
+        clock.Elapsed = TimeSpan.FromMinutes(minutes) - TimeSpan.FromTicks(1);
+        await Read(client, settings, User);
+        Assert.Equal(1, calls);
+        clock.Elapsed = TimeSpan.FromMinutes(minutes);
+        await Read(client, settings, User);
+        Assert.Equal(2, calls);
+        Assert.Equal(2, handler.Calls);
+        Assert.Single(socket.Frames);
+    }
+
+    [Fact]
+    public async Task UpgradeRejectionLastsForTheSession()
+    {
+        var clock = new TestClock();
+        var calls = 0;
+        await using var session = new CodexResponsesWebSocketSession((_, _) =>
+        {
+            calls++;
+            throw new CodexResponsesWebSocketSession.HandshakeFallback(true);
+        }, clock);
+        var handler = new Handler();
+        using var client = new CodexClient(new Credentials(), handler: handler);
+        var settings = new CodexResponseOptions("model", "instructions") { Identity = Identity, WebSocketSession = session };
+        await Read(client, settings, User);
+        clock.Elapsed = TimeSpan.FromHours(1);
+        await Read(client, settings with { Identity = Identity with { TurnId = "next" } }, User);
+        Assert.Equal(1, calls);
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public void ProviderRequestIdPreferenceIsIndependentOfHeaderOrder()
+    {
+        var headers = new Dictionary<string, IEnumerable<string>>
+        {
+            ["X-MS-Request-Id"] = ["ms"],
+            ["x-openai-request-id"] = ["openai"],
+            ["X-OAI-Request-ID"] = ["oai"],
+            ["x-request-id"] = ["invalid header"],
+        };
+        Assert.Equal("oai", CodexResponseDiagnostics.PreferredRequestId(headers));
+        headers["x-request-id"] = ["first"];
+        Assert.Equal("first", CodexResponseDiagnostics.PreferredRequestId(headers));
+        Assert.Null(CodexResponseDiagnostics.PreferredRequestId(null));
+    }
+
     [Fact]
     public async Task FailedHandshakeFallsBackBeforeGenerationOnly()
     {

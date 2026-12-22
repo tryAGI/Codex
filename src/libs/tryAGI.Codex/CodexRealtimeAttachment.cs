@@ -250,8 +250,7 @@ public sealed partial class CodexClient
         catch (WebSocketException failure)
         {
             var status = (int)socket.HttpStatusCode;
-            var requestId = socket.HttpResponseHeaders?.FirstOrDefault(x =>
-                x.Key.Equals("x-request-id", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
+            var requestId = CodexResponseDiagnostics.PreferredRequestId(socket.HttpResponseHeaders);
             socket.Dispose();
             throw CodexRealtimeConnection.HandshakeFailure(status, requestId, failure);
         }

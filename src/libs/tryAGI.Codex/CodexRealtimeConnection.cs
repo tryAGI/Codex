@@ -129,8 +129,7 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
         catch (WebSocketException failure)
         {
             var status = (int)socket.HttpStatusCode;
-            var requestId = socket.HttpResponseHeaders?.FirstOrDefault(x =>
-                x.Key.Equals("x-request-id", StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault();
+            var requestId = CodexResponseDiagnostics.PreferredRequestId(socket.HttpResponseHeaders);
             socket.Dispose();
             throw HandshakeFailure(status, requestId, failure);
         }

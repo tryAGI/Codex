@@ -10,6 +10,8 @@ namespace tryAGI.Codex;
 public sealed record CodexResponseDiagnostic(string Phase, string RequestId, double ElapsedMilliseconds)
 {
     internal long StartedTimestamp { get; init; }
+    /// <summary>Bounded provider request identifier, separate from the local accounting identity.</summary>
+    public string? UpstreamRequestId { get; init; }
     /// <summary>Duration of the tool call this phase reports.</summary>
     public double? ToolDurationMilliseconds { get; init; }
     /// <summary>The tool ran concurrently with others.</summary>
@@ -63,10 +65,37 @@ internal sealed class CodexResponseDiagnostics(int inputItems, int toolCount, Ac
     private string lastTransportPhase = "request.started";
     private bool terminalFailure;
     internal long? RequestBytes { get; set; }
+    internal string? UpstreamRequestId { get; set; }
+
+    internal static string? PreferredRequestId(IEnumerable<KeyValuePair<string, IEnumerable<string>>>? headers)
+    {
+        if (headers is null) return null;
+        string? result = null;
+        var rank = 4;
+        foreach (var header in headers)
+        {
+            var priority = header.Key.ToLowerInvariant() switch
+            {
+                "x-request-id" => 0,
+                "x-oai-request-id" => 1,
+                "x-openai-request-id" => 2,
+                "x-ms-request-id" => 3,
+                _ => 4,
+            };
+            if (priority >= rank) continue;
+            var id = header.Value.FirstOrDefault();
+            if (id is not { Length: > 0 and <= 128 } ||
+                !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) continue;
+            result = id;
+            rank = priority;
+            if (rank == 0) break;
+        }
+        return result;
+    }
     internal CodexResponsesIdentity? Identity { get; set; }
 
     private CodexResponseDiagnostic Point(string phase) => new(phase, requestId, Stopwatch.GetElapsedTime(started).TotalMilliseconds)
-    { StartedTimestamp = started, InputItems = inputItems, ToolCount = toolCount, RequestBytes = RequestBytes, ResponseId = responseId, Identity = Identity };
+    { StartedTimestamp = started, InputItems = inputItems, ToolCount = toolCount, RequestBytes = RequestBytes, UpstreamRequestId = UpstreamRequestId, ResponseId = responseId, Identity = Identity };
 
     internal void BindResponseId(string? id) => responseId = id ?? responseId;
 
