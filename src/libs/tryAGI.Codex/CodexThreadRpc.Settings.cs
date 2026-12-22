@@ -13,6 +13,19 @@ public sealed partial class CodexThreadRpc
         return value;
     }
 
+    // Only caller-supplied inline bytes. File IDs, local paths and network fetches require host admission.
+    private static string InlineAudio(JsonElement part, string field)
+    {
+        var url = Text(part, field) ?? throw Invalid("Inline audio required.");
+        var comma = url.IndexOf(',');
+        if (comma is < 19 or > 128 || !url.StartsWith("data:audio/", StringComparison.Ordinal) ||
+            !url.AsSpan(0, comma).EndsWith(";base64", StringComparison.Ordinal) ||
+            url.AsSpan(11, comma - 18).ContainsAnyExcept("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+-_".AsSpan()) ||
+            comma == url.Length - 1 || !System.Buffers.Text.Base64.IsValid(url.AsSpan(comma + 1), out var bytes) || bytes == 0)
+            throw Invalid("Expected nonempty base64 audio data.");
+        return url;
+    }
+
     private static JsonElement[] ToolOutputInput(JsonElement input, JsonElement tool)
     {
         if (input.GetArrayLength() != 0 || tool.ValueKind != JsonValueKind.Object)
@@ -24,7 +37,9 @@ public sealed partial class CodexThreadRpc
             throw Invalid("toolOutput.output must be text or a content array.");
         if (body.ValueKind == JsonValueKind.Array)
         {
-            if (body.GetArrayLength() > 128) throw Invalid("Tool output content exceeds its bound.");
+            if (body.GetArrayLength() > 128 || (body.EnumerateArray().Any(part =>
+                part.ValueKind == JsonValueKind.Object && Text(part, "type") == "input_audio") &&
+                System.Text.Encoding.UTF8.GetByteCount(body.GetRawText()) > 1_048_576)) throw Invalid("Tool output content exceeds its bound.");
             foreach (var part in body.EnumerateArray())
             {
                 if (part.ValueKind != JsonValueKind.Object) throw Invalid("Invalid tool output content.");
@@ -39,7 +54,10 @@ public sealed partial class CodexThreadRpc
                             throw Invalid("Explicit https or inline image required.");
                         if (Text(part, "detail") is { } detail && detail is not ("auto" or "low" or "high" or "original")) throw Invalid("Invalid image detail.");
                         break;
-                    case "input_audio": throw Invalid("Tool audio requires an accounted host media resolver.");
+                    case "input_audio":
+                        ValidateFields(part, ["type", "audio_url"]);
+                        _ = InlineAudio(part, "audio_url");
+                        break;
                     case "encrypted_content": ValidateFields(part, ["type", "encrypted_content"]); _ = Text(part, "encrypted_content") ?? throw Invalid("Missing encrypted content."); break;
                     default: throw Invalid("Unknown tool output content type.");
                 }

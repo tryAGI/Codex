@@ -350,6 +350,11 @@ public sealed partial class CodexThreadRpc
                     throw Invalid("Attached text elements require a host attachment resolver.");
                 content.Add((JsonNode)new JsonObject { ["type"] = "input_text", ["text"] = text });
             }
+            else if (type == "audio")
+            {
+                ValidateFields(item, ["type", "url"]);
+                content.Add((JsonNode)new JsonObject { ["type"] = "input_audio", ["audio_url"] = InlineAudio(item, "url") });
+            }
             else if (type == "image")
             {
                 ValidateFields(item, ["type", "url", "detail"]);

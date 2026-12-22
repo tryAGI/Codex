@@ -239,6 +239,8 @@ public sealed partial class CodexThreadRpc
                         var kind = Text(value, "type");
                         if (kind == "input_text") content.Add((JsonNode)new JsonObject { ["type"] = "text", ["text"] = Text(value, "text"), ["text_elements"] = new JsonArray() });
                         else if (kind == "input_image") content.Add((JsonNode)new JsonObject { ["type"] = "image", ["url"] = Text(value, "image_url") });
+                        else if (kind == "input_audio" && Text(value, "audio_url") is { } audio)
+                            content.Add((JsonNode)new JsonObject { ["type"] = "audio", ["url"] = audio });
                         else throw new CodexThreadRpcException(-32601, "Native history contains an unprojected user input variant.");
                     }
                 else if (item.TryGetProperty("content", out c) && c.ValueKind == JsonValueKind.String)
@@ -292,6 +294,8 @@ public sealed partial class CodexThreadRpc
             var type = Text(part, "type");
             if (type == "input_text") contents.Add((JsonNode)new JsonObject { ["type"] = "inputText", ["text"] = Text(part, "text") });
             else if (type == "input_image") contents.Add((JsonNode)new JsonObject { ["type"] = "inputImage", ["imageUrl"] = Text(part, "image_url") });
+            else if (type == "input_audio" && Text(part, "audio_url") is { } audio)
+                contents.Add((JsonNode)new JsonObject { ["type"] = "inputAudio", ["audioUrl"] = audio });
             else throw Invalid("Unprojected tool content variant.");
         }
         return contents;

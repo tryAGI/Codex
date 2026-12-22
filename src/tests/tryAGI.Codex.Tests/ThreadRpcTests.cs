@@ -159,6 +159,57 @@ public sealed class ThreadRpcTests
     { ["threadId"] = id.ToString(), ["input"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }) });
 
     [Fact]
+    public async Task InlineToolAudioReachesProviderWithoutFetchingFiles()
+    {
+        var f = new Fixture(); var host = f.Host(); var id = await Create(host);
+        var ct = TestContext.Current.CancellationToken;
+        var part = new JsonObject { ["type"] = "input_audio", ["file_id"] = "unresolved" };
+        var parameters = new JsonObject { ["threadId"] = id.ToString(), ["input"] = new JsonArray(),
+            ["toolOutput"] = new JsonObject { ["name"] = "clip", ["output"] = new JsonArray(part) } };
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start", Args(parameters), ct));
+        Assert.Empty(f.Provider.Requests);
+        part.Remove("file_id");
+        const string audio = "data:audio/wav;base64,AQID";
+        part["audio_url"] = audio;
+        await host.InvokeAsync("turn/start", Args(parameters), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var sent = Assert.Single(f.Provider.Requests).GetProperty("input")[0].GetProperty("output")[0];
+        Assert.Equal(audio, sent.GetProperty("audio_url").GetString());
+    }
+
+    [Fact]
+    public async Task InlineAudioSurvivesProviderDispatchAndHistory()
+    {
+        var f = new Fixture(); var host = f.Host(); var id = await Create(host);
+        var ct = TestContext.Current.CancellationToken;
+        var audio = CodexAudioInput.FromBytes([1, 2, 3], "audio/wav");
+        var input = CodexUserInput.ToJsonArray([new CodexTextInput("listen"), audio]);
+        await host.InvokeAsync("turn/start", Args(new JsonObject { ["threadId"] = id.ToString(), ["input"] = input }), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var sent = Assert.Single(f.Provider.Requests).GetProperty("input")[0].GetProperty("content")[1];
+        Assert.Equal("input_audio", sent.GetProperty("type").GetString());
+        Assert.Equal(audio.Url, sent.GetProperty("audio_url").GetString());
+        var history = await host.InvokeAsync("thread/items/list", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        var user = history.GetProperty("data").EnumerateArray().Select(x => x.GetProperty("item"))
+            .Single(x => x.GetProperty("type").GetString() == "userMessage");
+        Assert.Equal(audio, CodexUserInput.Parse(user.GetProperty("content")[1]));
+    }
+
+    [Theory]
+    [InlineData("https://example.org/test.wav")]
+    [InlineData("data:audio/wav;base64,?")]
+    [InlineData("data:audio/wav;base64,")]
+    [InlineData("data:image/png;base64,AQID")]
+    public async Task InvalidInlineAudioFailsBeforeDispatch(string url)
+    {
+        var f = new Fixture(); var host = f.Host(); var id = await Create(host);
+        var input = CodexUserInput.ToJsonArray([new CodexAudioInput(url)]);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start",
+            Args(new JsonObject { ["threadId"] = id.ToString(), ["input"] = input }), TestContext.Current.CancellationToken));
+        Assert.Empty(f.Provider.Requests);
+    }
+
+    [Fact]
     public async Task NativeConfigurationFreshSnapshotReplacesPreviousRequirements()
     {
         var f = new Fixture(); var managed = true;
