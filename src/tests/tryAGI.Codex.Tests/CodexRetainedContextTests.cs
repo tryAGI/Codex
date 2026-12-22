@@ -28,6 +28,53 @@ public sealed class CodexRetainedContextTests
         new(Json("""{"type":"message","role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,abc"}]}"""));
 
     [Fact]
+    public void AudioBudgetPreservesOrderAndRetiresOnlyAffectedEvidence()
+    {
+        var reasoning = new CodexRetainedContextEntry(Json("""{"type":"reasoning","id":"before"}"""));
+        var user = new CodexRetainedContextEntry(Json("""
+            {"type":"message","role":"user","encrypted_content":"stale","content":[
+                {"type":"input_text","text":"<audio>"},{"type":"input_audio","audio_url":"clip"},
+                {"type":"input_text","text":"</audio>"},{"type":"input_audio","audio_url":"clip"},
+                {"type":"input_audio","file_id":"gone"},{"type":"input_audio","file_id":"short"}]}
+            """), Json("""
+            {"inline_audio_transcripts":["first","second"],"file_audio_transcripts":{"gone":"old","short":"ok"},
+             "omitted_tool_audio_transcripts":["gone"],"retained_source":{"complete":true},"future":7}
+            """));
+        var durations = new Dictionary<string, TimeSpan> { ["short"] = TimeSpan.FromSeconds(3) };
+        var snapshot = new CodexCompactionAudioAvailability(["gone"], durations);
+        durations.Clear();
+        var result = snapshot.ProjectForCompaction([reasoning, user, reasoning]);
+        Assert.Equal(2, result.Count);
+        Assert.Equal("reasoning", result[0].Item.GetProperty("type").GetString());
+        Assert.Equal(2, result[1].Item.GetProperty("content").GetArrayLength());
+        Assert.False(result[1].Item.TryGetProperty("encrypted_content", out _));
+        var metadata = result[1].Metadata ?? throw new InvalidDataException();
+        Assert.Equal("second", Assert.Single(metadata.GetProperty("inline_audio_transcripts").EnumerateArray()).GetString());
+        Assert.Equal("short", Assert.Single(metadata.GetProperty("file_audio_transcripts").EnumerateObject()).Name);
+        Assert.Empty(metadata.GetProperty("omitted_tool_audio_transcripts").EnumerateArray());
+        Assert.False(metadata.GetProperty("retained_source").GetProperty("complete").GetBoolean());
+        Assert.Equal(7, metadata.GetProperty("future").GetInt32());
+        Assert.Equal(6, user.Item.GetProperty("content").GetArrayLength());
+    }
+
+    [Fact]
+    public void AudioBudgetCountsEveryOccurrenceAndKeepsToolCallIdentity()
+    {
+        var tool = new CodexRetainedContextEntry(Json("""
+            {"type":"function_call_output","call_id":"kept","output":[{"type":"input_audio","file_id":"same"}]}
+            """));
+        var settings = new CodexCompactionAudioAvailability([], new Dictionary<string, TimeSpan>
+            { ["same"] = TimeSpan.FromSeconds(700) });
+        var projected = settings.ProjectForCompaction([tool, tool]);
+        Assert.Equal("kept", projected[0].Item.GetProperty("call_id").GetString());
+        Assert.Equal("input_text", projected[0].Item.GetProperty("output")[0].GetProperty("type").GetString());
+        Assert.True(JsonElement.DeepEquals(tool.Item, projected[1].Item));
+        Assert.Equal(2, new CodexCompactionAudioAvailability([], new Dictionary<string, TimeSpan>
+            { ["same"] = TimeSpan.FromSeconds(699) }).ProjectForCompaction([tool, tool])
+            .Count(e => e.Item.GetProperty("output")[0].GetProperty("type").GetString() == "input_audio"));
+    }
+
+    [Fact]
     public void Rust0172UnavailableAudioProjectionPreservesJournalAndRemapsMetadata()
     {
         var original = new CodexRetainedContextEntry(Json("""

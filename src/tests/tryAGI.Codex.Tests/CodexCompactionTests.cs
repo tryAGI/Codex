@@ -81,6 +81,28 @@ public sealed class CodexCompactionTests
     }
 
     [Fact]
+    public async Task CombinedAudioBudgetProjectsTheExactSubmittedPrefix()
+    {
+        var older = Json("""{"type":"message","role":"user","content":[{"type":"input_audio","file_id":"old"}]}""");
+        var newer = Json("""{"type":"message","role":"user","content":[{"type":"input_audio","file_id":"new"}]}""");
+        var handler = new Handler(body =>
+        {
+            var input = body.GetProperty("input");
+            Assert.Equal(2, input.GetArrayLength());
+            Assert.Equal("new", input[0].GetProperty("content")[0].GetProperty("file_id").GetString());
+            Assert.Equal("compaction_trigger", input[1].GetProperty("type").GetString());
+            return Complete(Checkpoint);
+        });
+        using var client = new CodexClient(new Credentials(), handler: handler, usageObserver: new Accounting());
+        var availability = new CodexCompactionAudioAvailability([], new Dictionary<string, TimeSpan>());
+        var result = await client.CompactAsync(new("test", "test") { CompactionAudioAvailability = availability },
+            [older, newer], TestContext.Current.CancellationToken);
+        Assert.Equal(2, result.OriginalHistory.Count);
+        Assert.True(JsonElement.DeepEquals(newer, Assert.Single(result.SubmittedHistory)));
+        Assert.Single(result.SelectRetainedContext().Entries);
+    }
+
+    [Fact]
     public async Task CheckpointWaitsForDurableFinalUsage()
     {
         var accounting = new DelayedAccounting();

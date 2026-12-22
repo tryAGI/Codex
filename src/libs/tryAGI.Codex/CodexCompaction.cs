@@ -26,9 +26,46 @@ public sealed class CodexCompactionAudioAvailability
     /// <summary>Host-confirmed unavailable file IDs; immutable for the lifetime of this snapshot.</summary>
     public IReadOnlySet<string> UnavailableFileIds { get; }
 
+    private readonly FrozenDictionary<string, long>? fileSamples;
+    private readonly FrozenDictionary<string, long>? inlineSamples;
+
+    /// <summary>Enable Rust 0.179 combined audio budgeting for a captured OpenAI audio compaction request.</summary>
+    /// <param name="unavailableFileIds">File references confirmed unavailable by the host.</param>
+    /// <param name="fileDurations">Trusted durations by uploaded file ID. Unknown durations reserve twenty minutes.</param>
+    /// <param name="inlineDurations">Trusted durations by exact audio URL. These keys stay in the host snapshot.</param>
+    public CodexCompactionAudioAvailability(IEnumerable<string> unavailableFileIds,
+        IReadOnlyDictionary<string, TimeSpan> fileDurations,
+        IReadOnlyDictionary<string, TimeSpan>? inlineDurations = null) : this(unavailableFileIds)
+    {
+        ArgumentNullException.ThrowIfNull(fileDurations);
+        fileSamples = Capture(fileDurations);
+        inlineSamples = inlineDurations is null ? null : Capture(inlineDurations);
+    }
+
+    private static FrozenDictionary<string, long> Capture(IReadOnlyDictionary<string, TimeSpan> durations)
+    {
+        if (durations.Count > 32768) throw new ArgumentException("Too many audio durations.", nameof(durations));
+        return durations.ToFrozenDictionary(pair => pair.Key, pair =>
+            pair.Value <= TimeSpan.Zero ? 0L : (long)decimal.Ceiling(pair.Value.Ticks * 24000m / TimeSpan.TicksPerSecond),
+            StringComparer.Ordinal);
+    }
+
+    internal long Samples(string? file, string? url)
+    {
+        var samples = file is not null ? fileSamples?.GetValueOrDefault(file) :
+            url is not null ? inlineSamples?.GetValueOrDefault(url) : null;
+        return samples is > 0 ? samples.Value : 1200L * 24000;
+    }
+
+    /// <summary>Project a remote compaction request and aligned metadata without modifying its original journal.</summary>
+    public IReadOnlyList<CodexRetainedContextEntry> ProjectForCompaction(IReadOnlyList<CodexRetainedContextEntry> history)
+    {
+        var available = CodexRetainedContext.ProjectUnavailableFileAudio(history, UnavailableFileIds);
+        return fileSamples is null ? available : CodexRetainedContext.TrimCompactionAudio(available, this);
+    }
+
     internal IReadOnlyList<JsonElement> Project(IReadOnlyList<JsonElement> history) =>
-        Array.AsReadOnly(CodexRetainedContext.ProjectUnavailableFileAudio(
-            history.Select(item => new CodexRetainedContextEntry(item)).ToArray(), UnavailableFileIds)
+        Array.AsReadOnly(ProjectForCompaction(history.Select(item => new CodexRetainedContextEntry(item)).ToArray())
             .Select(entry => entry.Item).ToArray());
 }
 
@@ -63,7 +100,7 @@ public sealed record CodexCompactionResult(string Model, string ResponseId, Json
         var entries = OriginalHistory.Select((item, index) =>
             new CodexRetainedContextEntry(item, metadata?[index])).ToArray();
         return CodexRetainedContext.Select(AudioAvailability is { } availability
-            ? CodexRetainedContext.ProjectUnavailableFileAudio(entries, availability.UnavailableFileIds)
+            ? availability.ProjectForCompaction(entries)
             : entries, options);
     }
 }

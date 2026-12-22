@@ -65,7 +65,7 @@ public sealed record CodexRetainedContextSelection(IReadOnlyList<CodexRetainedCo
 }
 
 /// <summary>Pure retained history selection derived from Rust compact_remote_v2 and its media helper.</summary>
-public static class CodexRetainedContext
+public static partial class CodexRetainedContext
 {
     /// <summary>Project a submitted history without file-backed audio that the host has authoritatively
     /// confirmed unavailable. Preserves the original journal and item metadata; performs no availability
@@ -107,20 +107,10 @@ public static class CodexRetainedContext
             node["content"] = new JsonArray(parts.Where((_, index) => keep[index])
                 .Select(part => JsonNode.Parse(part.GetRawText())).ToArray());
 
-            // The Rust projection clears a misaligned vector rather than attributing metadata to the wrong item.
-            if (node["internal_chat_message_metadata_passthrough"] is JsonObject metadata)
-            {
-                foreach (var field in new[] { "content_item_kinds", "content_item_metadata" })
-                {
-                    if (metadata[field] is not JsonArray aligned) continue;
-                    metadata[field] = aligned.Count == keep.Length
-                        ? new JsonArray(aligned.Where((_, index) => keep[index]).Select(value => value?.DeepClone()).ToArray())
-                        : new JsonArray();
-                }
-            }
+            AlignAudioContent(node, keep);
 
             using var document = JsonDocument.Parse(node.ToJsonString());
-            projected.Add(new(document.RootElement.Clone(), source.Metadata?.Clone()));
+            projected.Add(new(document.RootElement.Clone(), AudioMetadata(source.Metadata, parts, keep, trimmed: false)));
         }
         return projected.AsReadOnly();
     }
