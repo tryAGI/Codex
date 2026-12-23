@@ -11,6 +11,50 @@ namespace tryAGI.Codex;
 /// A single connection is reused only within the same authenticated routing scope.</summary>
 public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
 {
+    /// <summary>Opt into independent, full-input requests on one caller-owned transport.
+    /// Use one instance per trust boundary. Each request still authenticates and reserves
+    /// separately. This mode never sends sticky state or previous_response_id.</summary>
+    public bool IndependentRequests { get; init; }
+
+    private long lastCompletion;
+
+    // A turn belongs to response.create.client_metadata, not the next caller's
+    // handshake. Preserve the original HTTP request, including fallback headers.
+    private static HttpRequestMessage IndependentHandshake(HttpRequestMessage request)
+    {
+        var handshake = new HttpRequestMessage(request.Method, request.RequestUri);
+        foreach (var header in request.Headers)
+        {
+            if (header.Key.ToLowerInvariant() is "session-id" or "thread-id" or "x-client-request-id" or
+                "x-codex-turn-metadata" or "x-codex-turn-state" or "x-codex-parent-thread-id") continue;
+            handshake.Headers.Add(header.Key, header.Value);
+        }
+        return handshake;
+    }
+
+    private static string Compatibility(HttpRequestMessage handshake, string model)
+    {
+        if (handshake.RequestUri is not { } uri || string.IsNullOrWhiteSpace(handshake.Headers.Authorization?.Parameter) ||
+            !handshake.Headers.TryGetValues("ChatGPT-Account-Id", out var accounts) || string.IsNullOrWhiteSpace(accounts.SingleOrDefault()))
+            throw new CodexProtocolException("Independent WebSocket requires an authenticated account.");
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        void Add(string input)
+        {
+            var bytes = Encoding.UTF8.GetBytes(input);
+            hash.AppendData(BitConverter.GetBytes(bytes.Length));
+            hash.AppendData(bytes);
+        }
+        Add(uri.AbsoluteUri);
+        Add(model);
+        foreach (var header in handshake.Headers.OrderBy(h => h.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Add(header.Key);
+            foreach (var value in header.Value) Add(value);
+            Add(string.Empty);
+        }
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Func<HttpRequestMessage, CancellationToken, Task<Connection?>> connect;
     private WebSocket? socket;
@@ -48,24 +92,29 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         IReadOnlyList<CodexObservedQuota>? Quotas = null, string? FasterModel = null);
 
     internal async Task<Lease?> OpenAsync(HttpRequestMessage request, CodexResponsesRouting routing, object generation,
-        int maximumBytes, CancellationToken ct, bool prewarm = false)
+        int maximumBytes, CancellationToken ct, bool prewarm = false, string model = "")
     {
         await gate.WaitAsync(ct).ConfigureAwait(false);
         var handedOff = false;
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (!ReferenceEquals(scope, generation))
+            using var handshake = IndependentRequests ? IndependentHandshake(request) : null;
+            object nextScope = handshake is null ? generation : Compatibility(handshake, model);
+            if (!Equals(scope, nextScope))
             {
                 Reset();
-                scope = generation;
+                scope = nextScope;
+                if (IndependentRequests) upgradeRejected = false;
                 fallback = null;
             }
             if (upgradeRejected || fallback is { } active && clock.GetElapsedTime(active.Start) < active.Duration)
                 return null;
             fallback = null;
             IReadOnlyList<CodexObservedQuota>? quotas = null;
-            if (socket?.State != WebSocketState.Open || completedResponses.Count >= MaximumCompletedResponses)
+            var reuse = socket?.State == WebSocketState.Open && completedResponses.Count < MaximumCompletedResponses &&
+                (!IndependentRequests || clock.GetElapsedTime(lastCompletion) < TimeSpan.FromSeconds(45));
+            if (!reuse)
             {
                 Reset();
                 // A prewarm handshake carries the prewarm kind, but an HTTP fallback still carries the turn kind.
@@ -78,7 +127,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                     request.Headers.Add(metadataHeader, CodexResponsesIdentity.WithRequestKind(metadata, "prewarm"));
                 }
                 Connection? connection;
-                try { connection = await connect(request, ct).ConfigureAwait(false); }
+                try { connection = await connect(handshake ?? request, ct).ConfigureAwait(false); }
                 catch (HandshakeFallback failure)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -104,9 +153,9 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                 socket = connection.Socket;
                 quotas = connection.Quotas;
                 fasterModel = connection.FasterModel;
-                if (connection.TurnState is { } state) routing.Capture(state, generation);
+                if (!IndependentRequests && connection.TurnState is { } state) routing.Capture(state, generation);
             }
-            var lease = new Lease(this, routing, generation, maximumBytes) { Quotas = quotas, FasterModel = fasterModel };
+            var lease = new Lease(this, routing, generation, maximumBytes) { Reused = reuse, Quotas = quotas, FasterModel = fasterModel };
             handedOff = true;
             return lease;
         }
@@ -250,6 +299,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         private bool completed;
         private bool released;
 
+        internal bool Reused { get; init; }
         internal string? FasterModel { get; init; }
         internal IReadOnlyList<CodexObservedQuota>? Quotas { get; init; }
         internal bool NeedsPrewarm => owner.previous is null;
@@ -257,7 +307,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
 
         internal async Task SendAsync(JsonObject body, bool prewarm, CancellationToken ct)
         {
-            var frame = owner.CreateFrame(body, routing.GetState(generation), prewarm);
+            var frame = owner.CreateFrame(body, owner.IndependentRequests ? null : routing.GetState(generation), prewarm);
             await SendFrameAsync(frame, ct).ConfigureAwait(false);
         }
 
@@ -272,7 +322,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
 
         internal void CompleteInterrupted(string id, bool keepConnection)
         {
-            if (!keepConnection) return;
+            if (!keepConnection || owner.IndependentRequests) return;
             owner.completedResponses.Add(id);
             owner.previous = null;
             owner.previousOutput = null;
@@ -345,7 +395,8 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         {
             owner.completedResponses.Add(id);
             if (pendingDrainAcknowledgement) owner.pendingDrainAcknowledgements.Add(id);
-            owner.Remember(body, id, output, maximumBytes);
+            if (!owner.IndependentRequests) owner.Remember(body, id, output, maximumBytes);
+            owner.lastCompletion = owner.clock.GetTimestamp();
             completed = true;
         }
 

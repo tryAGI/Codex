@@ -89,6 +89,63 @@ public sealed class CodexResponsesWebSocketTests
     }
 
     [Fact]
+    public async Task IndependentRequestsShareOnlyTheSocketAndKeepEachTurnIdentity()
+    {
+        var first = new Socket(Completed("one"), Completed("two"));
+        var second = new Socket(Completed("three"));
+        var third = new Socket(Completed("four"));
+        var connections = new Queue<Socket>([first, second, third]);
+        await using var session = new CodexResponsesWebSocketSession((request, _) =>
+        {
+            Assert.False(request.Headers.Contains("x-codex-turn-metadata"));
+            Assert.False(request.Headers.Contains("thread-id"));
+            Assert.NotNull(request.Headers.Authorization);
+            return Task.FromResult<CodexResponsesWebSocketSession.Connection?>(new(connections.Dequeue(), ["old-state"]));
+        }) { IndependentRequests = true };
+        var settings = new CodexResponseOptions("model", "instructions") { Identity = Identity, WebSocketSession = session };
+        using (var client = new CodexClient(new Credentials()))
+            await Read(client, settings, User);
+        var points = new List<CodexResponseDiagnostic>();
+        using var next = new CodexClient(new Credentials());
+        var changed = settings with { Identity = new("other", "another", "next") };
+        await foreach (var _ in next.StreamResponseAsync(changed, [User], TestContext.Current.CancellationToken, points.Add)) { }
+        Assert.Equal(2, first.Frames.Count);
+        var frame = first.Frames[1];
+        Assert.False(frame.ContainsKey("previous_response_id"));
+        Assert.Equal("next", frame["client_metadata"]?["turn_id"]?.GetValue<string>());
+        Assert.DoesNotContain("old-state", frame.ToJsonString());
+        Assert.Contains(points, p => p.Phase == "transport.reused");
+        Assert.True(points.FindIndex(p => p.Phase == "transport.sent") > points.FindIndex(p => p.Phase == "transport.websocket"));
+        Assert.True(points.FindIndex(p => p.Phase == "transport.first_frame") > points.FindIndex(p => p.Phase == "transport.sent"));
+        await Read(next, changed with { Model = "new-model" }, User);
+        Assert.Equal(WebSocketState.Closed, first.State);
+        using var rotated = new CodexClient(new RotatedCredentials());
+        await Read(rotated, changed with { Model = "new-model" }, User);
+        Assert.Equal(WebSocketState.Closed, second.State);
+        Assert.Single(third.Frames);
+    }
+
+    private sealed class RotatedCredentials : ICodexCredentialProvider
+    {
+        public ValueTask<CodexCredentials> GetCredentialsAsync(CancellationToken ct = default) =>
+            ValueTask.FromResult(new CodexCredentials("rotated", "account"));
+    }
+
+    [Fact]
+    public void ExplicitTurnHistoryUsesNativeContextDeltasWithoutDeveloperAuthority()
+    {
+        var history = new CodexUntrustedContext();
+        var map = Item("""{"selection":{"kind":"untrusted","value":"abc"}}""");
+        Assert.Equal(2, history.RenderTurn(User, map).Length);
+        Assert.Single(history.RenderTurn(User));
+        Assert.Throws<CodexThreadRpcException>(() => history.RenderTurn(User,
+            Item("""{"selection":{"kind":"application","value":"abc"}}""")));
+        Assert.Single(history.RenderTurn(User, map));
+        Assert.Single(history.RenderTurn(User, Item("{}")));
+        Assert.Equal(2, history.RenderTurn(User, map).Length);
+    }
+
+    [Fact]
     public async Task Rust0179MatchesEngineScopesAndReleasesBufferingWithoutRetry()
     {
         var socket = new Socket(

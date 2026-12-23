@@ -134,6 +134,8 @@ public sealed partial class CodexClient
             requestCountry = requestCountry.ToUpperInvariant();
         }
 
+        if (settings.WebSocketSession?.IndependentRequests == true && settings.PrewarmWebSocket)
+            throw new ArgumentException("Independent requests do not retain prewarm state.", nameof(settings));
         settings.Identity?.Validate();
         if (settings.RequiredFirstFunction is { } requiredFunction &&
             (string.IsNullOrWhiteSpace(requiredFunction) || settings.Tools.Count(tool =>
@@ -204,7 +206,8 @@ public sealed partial class CodexClient
         requestCancellation = deadline.Token;
         using var request = await RequestAsync("responses", body, deadline.Token).ConfigureAwait(false);
         identity?.ApplyHeaders(request, settings.RequestKind);
-        var routingGeneration = responsesRouting.Prepare(request, identity);
+        var routing = settings.WebSocketSession?.IndependentRequests == true ? new CodexResponsesRouting() : responsesRouting;
+        var routingGeneration = routing.Prepare(request, identity);
         request.Headers.Accept.ParseAdd("text/event-stream");
         diagnostics.RequestBytes = request.Content?.Headers.ContentLength;
         diagnostics.Mark("request.prepared");
@@ -215,8 +218,9 @@ public sealed partial class CodexClient
         }
         var started = Stopwatch.GetTimestamp();
         deadline.Token.ThrowIfCancellationRequested();
+        if (settings.WebSocketSession is not null) diagnostics.Mark("transport.opening");
         using var ws = settings.WebSocketSession is { } session
-            ? await session.OpenAsync(request, responsesRouting, routingGeneration, options.MaximumMessageBytes, deadline.Token, settings.PrewarmWebSocket).ConfigureAwait(false)
+            ? await session.OpenAsync(request, routing, routingGeneration, options.MaximumMessageBytes, deadline.Token, settings.PrewarmWebSocket, settings.Model).ConfigureAwait(false)
             : null;
         diagnostics.ObserveQuotas(ws?.Quotas);
         if (settings.WebSocketSession is not null && ws is null) diagnostics.Mark("transport.websocket_fallback_sse");
@@ -249,12 +253,15 @@ public sealed partial class CodexClient
             diagnostics.Mark("response.headers");
             diagnostics.ObserveQuotaHeaders(response.Headers);
             await EnsureCallSuccessAsync(response, deadline.Token).ConfigureAwait(false);
-            responsesRouting.Capture(response, routingGeneration);
+            routing.Capture(response, routingGeneration);
         }
         else
         {
+            if (ws is null) throw new CodexProtocolException("Missing Responses transport.");
+            diagnostics.Mark(ws.Reused ? "transport.reused" : "transport.connected");
             diagnostics.Mark("transport.websocket");
-            await ws!.SendAsync(body, false, deadline.Token).ConfigureAwait(false);
+            await ws.SendAsync(body, false, deadline.Token).ConfigureAwait(false);
+            diagnostics.Mark("transport.sent");
         }
         await using var stream = response is not null
             ? await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false) : null;
@@ -269,8 +276,15 @@ public sealed partial class CodexClient
         var events = interruption is not null
             ? interruption.ReadAsync(ws!.ReadAsync, ws!.SendFrameAsync, ws!.ConsumeLateDrainAcknowledgement, transportDeadline.Token)
             : ReadSseAsync(stream!, options.MaximumMessageBytes, deadline.Token);
+        var firstFrame = true;
+        var firstText = true;
         await foreach (var data in events.ConfigureAwait(false))
         {
+            if (ws is not null && firstFrame)
+            {
+                firstFrame = false;
+                diagnostics.Mark("transport.first_frame");
+            }
             if (data == "[DONE]") break;
             using var document = JsonDocument.Parse(data);
             var payload = document.RootElement.Clone();
@@ -282,7 +296,7 @@ public sealed partial class CodexClient
                 throw new CodexProtocolException("Responses stream identity rejected (" + correlationFailure + "); usage is unknown and output must not execute.");
             }
             diagnostics.BindResponseId(correlation.ResponseId);
-            responsesRouting.CaptureEvent(payload, type, routingGeneration);
+            routing.CaptureEvent(payload, type, routingGeneration);
             var interruptedTerminal = interruption?.InterruptSent == true &&
                 CodexResponsesInterruption.IsInterruptedTerminal(type, payload);
             var terminal = type == "response.completed" || interruptedTerminal;
@@ -358,6 +372,16 @@ public sealed partial class CodexClient
                 diagnostics.Mark("response.protocol_rejected." + outputFailure);
                 throw new CodexProtocolException("Codex completed output rejected (" + outputFailure + "); not a silent success.");
             }
+            var buffering = CodexSafetyBuffering.Read(type, payload, fasterModel);
+            if (ws is not null && firstText)
+            {
+                if (buffering is not null) diagnostics.Mark(buffering.Active ? "response.buffering" : "response.released");
+                if (type == "response.output_text.delta" && CodexRealtimeProtocol.Text(payload, "delta") is { Length: > 0 })
+                {
+                    firstText = false;
+                    diagnostics.Mark("response.first_text");
+                }
+            }
             completed |= terminal;
             if (completed && ws is not null)
             {
@@ -368,7 +392,7 @@ public sealed partial class CodexClient
             {
                 Identity = identity, RequestId = accountingId, ResponseId = correlation.ResponseId,
                 EngineTiming = completed ? timings?.Match(correlation.ResponseId) : null,
-                SafetyBuffering = CodexSafetyBuffering.Read(type, payload, fasterModel),
+                SafetyBuffering = buffering,
                 CompletedOutput = completed ? outputValidation.CompletedOutput : null, Interrupted = interruptedTerminal,
             };
             if (completed) yield break;

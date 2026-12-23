@@ -239,6 +239,21 @@ reads them back, and a variant newer than this package is kept verbatim as `Code
 
 A runnable version of these snippets is in [`samples/tryAGI.Codex.Sample`](samples/tryAGI.Codex.Sample).
 
+## Independent WebSocket calls
+
+For unrelated full-input requests in a single trust boundary, share one
+`CodexResponsesWebSocketSession { IndependentRequests = true }`. Use separate
+instances for concurrent lanes and dispose them with the owning session.
+The SDK checks the endpoint, model, authentication and routing headers on
+every call. Turn-specific identity travels in each frame. This mode does
+not retain inputs, output, sticky turn state or previous response links.
+It reconnects after 45 seconds idle and never automatically replays a send.
+The default turn-bound transport and incremental continuation are unchanged.
+
+Use a fresh `CodexUntrustedContext` to render a supplied history in order.
+Append each `RenderTurn` result to the same history. This API accepts no
+developer authority. Transport reuse alone does not preserve conversation.
+
 ## Native additional context
 
 On native `turn/start` and `turn/steer`, omit `additionalContext` or pass null to

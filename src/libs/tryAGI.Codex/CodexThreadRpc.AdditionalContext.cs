@@ -15,10 +15,18 @@ public sealed partial class CodexThreadRpc
         contextSet = null;
         if (!p.TryGetProperty("additionalContext", out var map) || map.ValueKind == JsonValueKind.Null)
             return input;
+        var thread = Id(p, "threadId");
+        var context = RenderContext(map, (key, value) => AuthorizeApplicationContext?.Invoke(thread, key, value) == true,
+            out var members);
+        contextSet = members;
+        return [.. context, .. input];
+    }
+
+    internal static JsonElement[] RenderContext(JsonElement map, Func<string, string, bool>? authorize, out string[] contextSet)
+    {
         if (map.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(map.GetRawText()) > 1_048_576)
             throw Invalid("Expected a bounded additional context map.");
         var items = new SortedDictionary<string, JsonElement>(StringComparer.Ordinal);
-        var thread = Id(p, "threadId");
         foreach (var property in map.EnumerateObject())
         {
             var key = property.Name;
@@ -34,7 +42,7 @@ public sealed partial class CodexThreadRpc
             {
                 case "application":
                     if (!char.IsAsciiLetter(key[0]) || key.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-')) ||
-                        AuthorizeApplicationContext?.Invoke(thread, key, value) != true)
+                        authorize?.Invoke(key, value) != true)
                         throw Invalid("Application context requires host authorization.");
                     items.Add(key, Element(new JsonObject
                     {
@@ -65,7 +73,7 @@ public sealed partial class CodexThreadRpc
         contextSet = items.Select(entry => "k:" +
             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(entry.Key))) +
             CodexRetainedJournalMetadata.ItemHash(entry.Value)).ToArray();
-        return [.. items.Values, .. input];
+        return items.Values.ToArray();
     }
 
     // Rust codex-utils-string uses four UTF-8 bytes per approximate token. Its
@@ -82,6 +90,29 @@ public sealed partial class CodexThreadRpc
         var omitted = (bytes.LongLength - budget + 3) / 4;
         return Encoding.UTF8.GetString(bytes, 0, left) +
             FormattableString.Invariant($"…{omitted} tokens truncated…") + Encoding.UTF8.GetString(bytes.AsSpan(right));
+    }
+}
+
+/// <summary>Renders ordered user turns for one explicit untrusted submission history.
+/// Instantiate per history. The caller owns the resulting inputs and must keep
+/// the full prefix when sending a subsequent request. No tools are executed.</summary>
+public sealed class CodexUntrustedContext
+{
+    private HashSet<string> active = new(StringComparer.Ordinal);
+
+    /// <summary>Append changed untrusted entries followed by the supplied user message.
+    /// Missing or null retains the previous snapshot. An empty map clears it.
+    /// Application authority is never available through this entry point.</summary>
+    public JsonElement[] RenderTurn(JsonElement user, JsonElement? additionalContext = null)
+    {
+        if (user.ValueKind != JsonValueKind.Object || CodexRealtimeProtocol.Text(user, "role") != "user" ||
+            CodexRealtimeProtocol.Text(user, "type") is not (null or "message") || !user.TryGetProperty("content", out _))
+            throw new ArgumentException("Expected a user message.", nameof(user));
+        if (additionalContext is null or { ValueKind: JsonValueKind.Null }) return [user.Clone()];
+        var items = CodexThreadRpc.RenderContext(additionalContext.Value, null, out var members);
+        var result = CodexContextDelta.Filter([.. items, user.Clone()], active, members, out _);
+        active = members.ToHashSet(StringComparer.Ordinal);
+        return result;
     }
 }
 
