@@ -11,7 +11,7 @@ CLASS = "RustFileSystemDifferentialTests"
 TEST_PATH = f"src/tests/tryAGI.Codex.Tests/{CLASS}.cs"
 HEX40 = re.compile(r"[a-f0-9]{40}")
 HEX64 = re.compile(r"[a-f0-9]{64}")
-EXECUTABLE_SHA256 = "ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d"
+EXECUTABLE_SHA256 = "edfc602904a8b44824d8741ee1c38574ba880734157e17181de72aa56deac316"
 
 BINARY = "BinaryWriteReadAndOverwriteMatchRust"
 DIRECTORY = "DirectoryAndMetadataProjectionMatchRust"
@@ -122,7 +122,7 @@ def validate_runtime_observation(row, entry, evidence, root=ROOT, scenario_scope
             or receipt.get("upstreamCommit") != PIN or receipt.get("upstreamRelease") != TAG
             or receipt.get("releaseAsset") != ASSET or receipt.get("releaseAssetSha256") != ASSET_SHA256
             or receipt.get("rustExecutableSha256") != EXECUTABLE_SHA256
-            or receipt.get("rustVersion") != "codex-cli 0.172.0"
+            or receipt.get("rustVersion") != "codex-cli 0.179.0"
             or receipt.get("csharpCommit") != revision
             or not HEX64.fullmatch(receipt.get("sourceTree", ""))
             or not HEX64.fullmatch(receipt.get("artifactSha256", ""))):

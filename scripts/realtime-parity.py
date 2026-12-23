@@ -18,8 +18,8 @@ from realtime_parity_evidence import source_is_clean, source_revision, validate_
 ROOT = Path(__file__).resolve().parent.parent
 MATRIX = ROOT / "docs/realtime-parity-matrix.json"
 REVIEWS = ROOT / "docs/realtime-parity-reviews.json"
-PIN = "3d86e43b075adeba2193ec5c22ac92f55afd82e6"
-TAG = "rust-v0.172.0"
+PIN = "def35dcf1e9d26e96d542cbe87d9db15d088cb6b"
+TAG = "rust-v0.179.0"
 LIB = "src/libs/tryAGI.Codex/"
 TEST = "src/tests/tryAGI.Codex.Tests/"
 WIRE = re.compile(r'"(thread/realtime(?:/[A-Za-z_]+)+|(?:session|response|conversation|input_audio_buffer|input_audio|output_audio|input_transcript|output_transcript|delegation|turn)(?:[./][a-z_]+)+|error)"')

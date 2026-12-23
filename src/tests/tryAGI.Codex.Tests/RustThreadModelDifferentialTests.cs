@@ -318,7 +318,7 @@ public sealed class RustModelCatalogDifferentialTests
     public async Task ExplicitCatalogDisplayOrderDefaultsAndPaginationMatchRust()
     {
         await using var f = await RustThreadModelDifferentialFixture.CreateAsync();
-        var source = CodexModelCatalogSource.ForStatic("openai", CodexProviderAuthMode.OpenAiApiKey, "0.172.0",
+        var source = CodexModelCatalogSource.ForStatic("openai", CodexProviderAuthMode.OpenAiApiKey, "0.179.0",
             RustThreadModelDifferentialFixture.Catalog(), CodexModelCatalogOrigin.ExplicitConfig);
         var native = new CodexModelCatalogRpc([source], "openai");
         var rustFull = Projection(await f.CallRust("model/list", new JsonObject { ["includeHidden"] = true }));

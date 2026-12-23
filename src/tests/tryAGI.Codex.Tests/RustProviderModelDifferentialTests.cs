@@ -13,7 +13,7 @@ namespace tryAGI.Codex.Tests;
 public sealed class RustProviderModelDifferentialTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private const string Version = "0.172.0";
+    private const string Version = "0.179.0";
     private const string Recommended = RustThreadModelDifferentialFixture.Recommended;
 
     private static string SyntheticCatalog()

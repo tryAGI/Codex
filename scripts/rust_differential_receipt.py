@@ -13,9 +13,9 @@ import tempfile
 
 from realtime_parity_evidence import ROOT, PIN, PROJECT, source_revision, require_clean_source, source_is_clean, parse_trx
 
-TAG = "rust-v0.172.0"
+TAG = "rust-v0.179.0"
 ASSET = "codex-package-x86_64-unknown-linux-musl.tar.gz"
-ASSET_SHA256 = "63e3b00065ed7f62166d0522e17f663cb866a31d80d03e63365482ed34a1d991"
+ASSET_SHA256 = "415bdd1152999b6d54c36986fb8f0b6fcf0ed6dfd1fdeab6f3137273cf1eb3cf"
 SCOPES = {"filesystem": ("RustFileSystemDifferentialTests", 5),
           "thread-lifecycle": ("RustThreadLifecycleDifferentialTests", 2),
           "model-catalog": ("RustModelCatalogDifferentialTests", 1),
@@ -78,7 +78,7 @@ def run(archive, output, parent_namespace, scope="filesystem"):
             if os.environ.get(key):
                 env[key] = os.environ[key]
         version = subprocess.check_output([str(executable), "--version"], env=env, cwd=home, text=True, timeout=20).strip()
-        if not re.fullmatch(r"codex(?:-cli)? 0\.172\.0", version):
+        if not re.fullmatch(r"codex(?:-cli)? 0\.179\.0", version):
             raise ValueError(f"Unexpected Rust binary version: {version}")
         completed = subprocess.run(
             ["dotnet", "test", PROJECT, "--no-restore", "--no-build",

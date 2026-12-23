@@ -2,7 +2,12 @@
 
 Tracking: [meta #25](https://github.com/tryAGI/Codex/issues/25), [inventory #54](https://github.com/tryAGI/Codex/issues/54), [fixtures #49](https://github.com/tryAGI/Codex/issues/49), [upstream drift #24](https://github.com/tryAGI/Codex/issues/24).
 
-Reference: Rust `rust-v0.172.0` / `3d86e43b075adeba2193ec5c22ac92f55afd82e6`, confirmed newest stable tag on 2026-11-27. This is the **acceptance target**, independent of the packaged 0.179.0 source review. Source-review alignment does not certify independent matrix rows or live-provider acceptance.
+Reference: Rust `rust-v0.179.0` / `def35dcf1e9d26e96d542cbe87d9db15d088cb6b`. This is the **acceptance target**, independent of the packaged 0.179.0 source review. Source-review alignment does not certify independent matrix rows or live-provider acceptance.
+
+The [0.172.0 inventory and review overlays](https://github.com/tryAGI/Codex/tree/c133cc002a06486602db5bcf75c2058201867540/docs)
+remain available with their original receipts. The new inventory starts with pending
+decisions. Existing scenario and typed contract references are navigation aids only.
+A pass requires new evidence bound to the 0.179.0 revision.
 
 ## Reproduce
 
