@@ -399,6 +399,43 @@ public sealed class CodexResponsesWebSocketTests
         Assert.Equal(2, observer.Completed);
     }
 
+    [Fact]
+    public async Task PartialGenerationDisconnectRequiresExplicitFreshRequest()
+    {
+        var broken = new Socket(Completed("prior"),
+            """{"type":"response.created","response":{"id":"ongoing"}}""",
+            """{"type":"response.output_text.delta","item_id":"message","delta":"partial"}""", null);
+        var fresh = new Socket(Completed("next"));
+        var connections = 0;
+        await using var session = new CodexResponsesWebSocketSession((_, _) =>
+            Task.FromResult<CodexResponsesWebSocketSession.Connection?>(new(++connections == 1 ? broken : fresh)));
+        var handler = new Handler();
+        var observer = new Observer();
+        using var client = new CodexClient(new Credentials(), usageObserver: observer, handler: handler);
+        var settings = new CodexResponseOptions("model", "instructions") { Identity = Identity, WebSocketSession = session };
+        await Read(client, settings, User);
+        var seen = new List<string>();
+        await Assert.ThrowsAsync<CodexProtocolException>(async () =>
+        {
+            await foreach (var item in client.StreamResponseAsync(settings, [User, User], TestContext.Current.CancellationToken))
+                seen.Add(item.Type);
+        });
+        Assert.Single(seen, type => type == "response.output_text.delta");
+        Assert.Equal(1, connections);
+        Assert.Equal(2, broken.Frames.Count);
+        Assert.Equal(WebSocketState.Closed, broken.State);
+        Assert.Equal(1, observer.Incomplete);
+        Assert.Equal(1, observer.Completed);
+        await Read(client, settings, User, User);
+        Assert.Equal(2, connections);
+        Assert.Equal(0, handler.Calls);
+        Assert.Equal(2, observer.Completed);
+        var frame = Assert.Single(fresh.Frames);
+        Assert.False(frame.ContainsKey("previous_response_id"));
+        Assert.Equal(2, frame["input"]?.AsArray().Count);
+        Assert.DoesNotContain("partial", frame.ToJsonString());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -99,6 +99,19 @@ public sealed class RealtimeModelRouteTests
         Assert.Null(CodexRealtimeProtocol.SessionUpdate(reset)["session"]?["audio"]);
     }
 
+    [Theory]
+    [InlineData("gpt-live-1-codex")]
+    [InlineData("gpt-live-1.1-codex")]
+    [InlineData("gpt-live-2-codex")]
+    public void LiveCallPreservesExplicitModelWithoutAssumingProviderIdentity(string model)
+    {
+        var options = new CodexRealtimeSessionOptions("instructions") { Model = model, Protocol = "v3" };
+        var wire = CodexRealtimeProtocol.Session(options, true);
+        Assert.Equal(model, wire["model"]?.GetValue<string>());
+        Assert.False(wire.ContainsKey("audio"));
+        Assert.Null(new CodexRealtimeModelIdentity().Read(model).ConfirmedModel);
+    }
+
     // Rust v0.179.0 omits V3 audio entirely unless an SDK override is requested.
     [Theory]
     [InlineData("v1", true, "gpt-realtime-1.5", "cove")]

@@ -49,6 +49,8 @@ public sealed partial class CodexThreadRpc
         ValidateFields(p, ["threadId", "input", "rootTurnId", "parentTurnId", "model", "effort", "summary", "outputSchema", "serviceTier", "serviceTierForTurn", "personality",
             "cwd", "approvalPolicy", "approvalsReviewer", "sandboxPolicy", "clientUserMessageId", "disabledPluginIds", "toolOutput", "turnTrigger"]);
         var input = goalContinuation is null ? Input(p) : GoalContinuationInput(goalContinuation);
+        var retain = goalContinuation is null && p.TryGetProperty("toolOutput", out var tool) &&
+            tool.ValueKind == JsonValueKind.Object && tool.TryGetProperty("retain", out var flag) && flag.GetBoolean();
         var clientId = InputIdentity(p, "clientUserMessageId");
         var trigger = goalContinuation is not null ? CodexThreadStore.GoalTurnTrigger
             : queuedId is not null ? CodexThreadStore.QueuedTurnTrigger : InputIdentity(p, "turnTrigger");
@@ -71,7 +73,7 @@ public sealed partial class CodexThreadRpc
                 // No incompatible overrides may be silently ignored by start-or-steer.
                 if (p.EnumerateObject().Any(x => x.Name is not ("threadId" or "input" or "clientUserMessageId" or "turnTrigger" or "toolOutput")))
                     throw Invalid("Active start-or-steer does not accept settings overrides; use turn/settings/update.");
-                running.Control.Steer(input, clientId);
+                running.Control.Steer(input, clientId, retain);
                 return Element(new JsonObject { ["turn"] = Turn((await store.ReadAsync(id, ct).ConfigureAwait(false)).Turns.Single(t => t.Id == running.Id), "notLoaded") });
             }
             var thread = CodexThreadStore.RequireUnarchived(await store.ReadAsync(id, ct).ConfigureAwait(false));
@@ -120,7 +122,7 @@ public sealed partial class CodexThreadRpc
                 thread = await store.UpdateSettingsAsync(thread.Id, thread.Revision, Element(defaultsForFutureTurns), ct).ConfigureAwait(false);
             current = new(turnId, options)
             { ConfigurationRequirements = thread.Settings.TryGetProperty("nativeConfigurationRequirements", out var captured) ? captured.Clone() : null };
-            current.Control.InitializeInput(input, clientId, trigger, goalContinuation?.Id);
+            current.Control.InitializeInput(input, clientId, trigger, goalContinuation?.Id, retain);
             if (!active.TryAdd(id, current)) throw new CodexThreadConflictException();
             current.Completion = RunAsync(thread, current, input);
         }

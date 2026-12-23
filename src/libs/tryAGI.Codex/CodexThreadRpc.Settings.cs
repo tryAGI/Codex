@@ -30,7 +30,9 @@ public sealed partial class CodexThreadRpc
     {
         if (input.GetArrayLength() != 0 || tool.ValueKind != JsonValueKind.Object)
             throw Invalid("toolOutput requires an object and empty input.");
-        ValidateFields(tool, ["name", "namespace", "output"]);
+        ValidateFields(tool, ["name", "namespace", "output", "retain"]);
+        if (tool.TryGetProperty("retain", out var retain) && retain.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw Invalid("toolOutput.retain must be a boolean.");
         var name = InputIdentity(tool, "name") ?? throw Invalid("toolOutput.name is required.");
         var ns = InputIdentity(tool, "namespace");
         if (!tool.TryGetProperty("output", out var body) || body.ValueKind is not (JsonValueKind.String or JsonValueKind.Array))

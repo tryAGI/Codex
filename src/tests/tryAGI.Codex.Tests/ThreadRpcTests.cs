@@ -626,6 +626,50 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public void RetentionBindsOnlyCapturedSteeringToItsExactJournalPosition()
+    {
+        using var control = new CodexAgentControl();
+        using var result = JsonDocument.Parse("""{"type":"function_call_output","name":"sample","output":"a"}""");
+        var item = result.RootElement;
+        var history = new List<JsonElement> { item, item };
+        control.Steer([item], null, false);
+        control.Steer([item], null, true);
+        Assert.Null(control.RetentionForCompletion(2));
+        control.Capture(new("model", "instructions"), history);
+        var annotation = Assert.Single(control.RetentionForCompletion(2) ?? []);
+        Assert.True(annotation.Output);
+        Assert.Equal(1, annotation.Index);
+        Assert.Equal(CodexRetainedJournalMetadata.ItemHash(item), annotation.ItemSha256);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StandaloneRetentionIsAtomicAndNeverSentToTheProvider(bool retain)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture(); var host = f.Host(); var id = await Create(host);
+        var tool = new JsonObject { ["name"] = "external", ["output"] = "fact", ["retain"] = "true" };
+        var args = new JsonObject { ["threadId"] = id.ToString(), ["input"] = new JsonArray(), ["toolOutput"] = tool };
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start", Args(args), ct));
+        tool["retain"] = null;
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start", Args(args), ct));
+        tool["retain"] = retain;
+        await host.InvokeAsync("turn/start", Args(args), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var turn = Assert.Single((await f.Store.ReadAsync(id, ct)).Turns);
+        Assert.Equal("completed", turn.Status);
+        Assert.DoesNotContain(turn.Dispatches, d => d.Kind == "tool");
+        Assert.DoesNotContain("retain", Assert.Single(f.Provider.Requests).GetProperty("input").GetRawText());
+        if (!retain) { Assert.Null(turn.RetainedContextMetadata); return; }
+        var entry = Assert.Single(turn.RetainedContextMetadata ?? []);
+        Assert.False(entry.Output);
+        Assert.Equal(0, entry.Index);
+        Assert.Equal(CodexRetainedJournalMetadata.ItemHash(Assert.Single(turn.Input)), entry.ItemSha256);
+        Assert.True(entry.Metadata.GetProperty("retain_across_windows").GetBoolean());
+    }
+
+    [Fact]
     public async Task UserSuppliedToolOutputIsInputNotAnExecutedToolReceipt()
     {
         var f = new Fixture(); var host = f.Host(); var id = await Create(host);

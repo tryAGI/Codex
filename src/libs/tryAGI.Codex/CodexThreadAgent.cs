@@ -1177,7 +1177,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                     snapshot = ContextWindow.Observation;
                 }
                 await JournalAsync(doc => store.CompleteWithContextAsync(doc.Id, doc.Revision, turnId, owner,
-                    "completed", Turn.Output, snapshot, ct), ct).ConfigureAwait(false);
+                    "completed", Turn.Output, snapshot, ct, retention: control?.RetentionForCompletion(Seed.Count)), ct).ConfigureAwait(false);
             }
             finally { gate.Release(); }
         }

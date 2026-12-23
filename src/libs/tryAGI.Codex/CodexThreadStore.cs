@@ -261,7 +261,8 @@ public sealed partial class CodexThreadStore
     // The optional provider observation and the ordinary terminal transition share one CAS.
     internal Task<CodexThreadDocument> CompleteWithContextAsync(Guid threadId, long expectedRevision, Guid turnId,
         string ownerId, string status, IReadOnlyList<JsonElement> output, CodexStoredContextWindowObservation? context,
-        CancellationToken cancellationToken, bool usageLimited = false)
+        CancellationToken cancellationToken, bool usageLimited = false,
+        CodexStoredRetainedContextMetadata[]? retention = null)
         => ChangeAsync(threadId, expectedRevision, document =>
         {
             var turn = Active(document, turnId, ownerId);
@@ -274,6 +275,7 @@ public sealed partial class CodexThreadStore
             {
                 Status = status, Output = Items(output), CompletedAt = time.GetUtcNow(),
                 ContextWindowObservation = context,
+                RetainedContextMetadata = retention,
             };
             if (context is not null) CodexContextWindow.Validate(updated, context);
             document = ObserveGoalExecutionTime(document, turnId, true) with { GoalExecutionClock = null };
