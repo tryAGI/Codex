@@ -1,6 +1,6 @@
 # Protocol provenance
 
-Reviewed upstream: OpenAI Codex `3d86e43b075adeba2193ec5c22ac92f55afd82e6` (`rust-v0.172.0`).
+Reviewed upstream: OpenAI Codex `def35dcf1e9d26e96d542cbe87d9db15d088cb6b` (`rust-v0.179.0`).
 This fingerprint is the source-review target for the supported SDK contracts; it is not a
 full functional or live-provider parity certificate.
 Every file listed below is fingerprinted in `ProtocolBaseline.json`, and a daily workflow opens a
@@ -14,6 +14,23 @@ python3 scripts/check-upstream-protocol.py --self-test
 
 This checks stable-tag selection and report generation without network access or changes to the
 reviewed protocol baseline. The regular check and update commands still require upstream access.
+
+## Rust 0.179.0 scoped source review (#189)
+
+[Upstream changes](https://github.com/openai/codex/compare/rust-v0.172.0...rust-v0.179.0)
+affected 22 of 31 tracked sources. Five additional files now cover the two legacy
+voice adapters, retention policy, engine timing and WebSocket correlation.
+
+| Rust area | Native behavior reviewed |
+| --- | --- |
+| Protocol, conversation, realtime call and WebSocket adapters | V1 and V2 use cove and marin. V3 omits unset voice on both transports. Explicit voice overrides and the GPT-Live-1.2 SDK default are deliberate SDK choices. Existing-call attachment never resubmits the session. See RealtimeModelRouteTests and RealtimeApiCallTests. |
+| Client, common, SSE and Responses socket | The transport keeps bounded pre-dispatch fallback, request IDs and no replay after dispatch. CodexResponseEvent exposes buffering, release and optional engine measurements. Independent timing scopes reject ambiguous or mismatched observations. See CodexResponsesWebSocketTests. |
+| History, compaction, audio rejection and models | Preserve ordered audio and metadata when projecting unavailable files and budgeting decoded audio. Explicit pins bypass the soft carryover budget. Legacy feature pricing still applies to named outputs and developer logs. SelectChildPins projects authorized child evidence without automatically sharing history. See CodexRetainedContextTests and RetainedJournalMetadataTests. |
+| Turn input and turn loop | Native turn RPC checks required fields against 0.179.0. It handles user message identity, root and parent lineage, steering, inline audio and retained tool input. Rust host services such as Guardian and world-state extensions remain outside this native subset. |
+| Tool declarations and patch parser | The SDK uses host-provided declarations, with no oversized encrypted plugin schema rewrite or Responses Lite namespace hashing. Patch operations retain separate source and move destination checks. Rust byte buffer and path access refactors require no wire change. |
+
+The independent 0.172.0 differential fixtures retain their original provenance.
+They provide historical evidence only. This review does not certify the entire Rust CLI.
 
 ## Rust 0.172.0 scoped source review (#24)
 

@@ -243,9 +243,9 @@ A runnable version of these snippets is in [`samples/tryAGI.Codex.Sample`](sampl
 
 | Surface | Checked against |
 |---------|-----------------|
-| Realtime catalog (models, voices) | `openai/codex` `rust-v0.172.0` (`ProtocolBaseline.json`) |
-| Realtime V3, Responses, compaction, tools, device sign-in, `apply_patch` | `openai/codex` `rust-v0.172.0` scoped source review ([provenance](docs/UPSTREAM.md)) |
-| Native thread/turn RPC (`CodexThreadRpc`) | App Server protocol `0.172.0` (required root fields checked in tests; native subset) |
+| Realtime catalog (models, voices) | `openai/codex` `rust-v0.179.0` (`ProtocolBaseline.json`) |
+| Realtime V3, Responses, compaction, tools, device sign-in, `apply_patch` | `openai/codex` `rust-v0.179.0` scoped source review ([provenance](docs/UPSTREAM.md)) |
+| Native thread/turn RPC (`CodexThreadRpc`) | App Server protocol `0.179.0` (required root fields checked in tests; native subset) |
 | `CodexAppServerClient`, `CodexAppServerProtocol` | App Server protocol <!-- app-server-version -->0.179.0<!-- /app-server-version --> (method catalog packaged in the library) |
 
 `CodexAppServerProtocol` lists every request and notification method of that App Server version, so

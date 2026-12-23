@@ -74,6 +74,10 @@ public sealed record CodexResponseOptions(string Model, string Instructions)
 /// <param name="ReceivedAfterRequestMs">Milliseconds between sending the request and receiving this event.</param>
 public sealed record CodexResponseEvent(string Type, JsonElement Payload, double ReceivedAfterRequestMs)
 {
+    /// <summary>Unambiguous WebSocket engine measurements on completion.</summary>
+    public CodexEngineTiming? EngineTiming { get; init; }
+    /// <summary>Buffering or release reported by the provider, when present.</summary>
+    public CodexSafetyBuffering? SafetyBuffering { get; init; }
     /// <summary>Caller-owned request correlation.</summary>
     public CodexResponsesIdentity? Identity { get; init; }
     /// <summary>Local reservation identifier.</summary>
@@ -256,6 +260,9 @@ public sealed partial class CodexClient
             ? await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false) : null;
         var completed = false;
         var outputValidation = new CodexResponseOutputValidation(options.MaximumMessageBytes);
+        var timings = ws is null ? null : new CodexEngineTimingTracker();
+        var fasterModel = response is not null && response.Headers.TryGetValues(CodexSafetyBuffering.Header, out var values)
+            ? values.FirstOrDefault() : ws?.FasterModel;
         var correlation = ws?.NewCorrelation() ?? new CodexResponsesCorrelation();
         if (ws is not null)
             interruption = new(correlation, cancellationToken, settings.WebSocketDrain, diagnostics.Mark);
@@ -268,6 +275,7 @@ public sealed partial class CodexClient
             using var document = JsonDocument.Parse(data);
             var payload = document.RootElement.Clone();
             var type = CodexRealtimeProtocol.Text(payload, "type") ?? throw new CodexProtocolException("Responses event omitted its type.");
+            timings?.Observe(type, payload);
             if (correlation.Observe(type, payload) is { } correlationFailure)
             {
                 diagnostics.Mark("response.protocol_rejected." + correlationFailure);
@@ -359,6 +367,8 @@ public sealed partial class CodexClient
             yield return new(type, payload, Stopwatch.GetElapsedTime(started).TotalMilliseconds)
             {
                 Identity = identity, RequestId = accountingId, ResponseId = correlation.ResponseId,
+                EngineTiming = completed ? timings?.Match(correlation.ResponseId) : null,
+                SafetyBuffering = CodexSafetyBuffering.Read(type, payload, fasterModel),
                 CompletedOutput = completed ? outputValidation.CompletedOutput : null, Interrupted = interruptedTerminal,
             };
             if (completed) yield break;

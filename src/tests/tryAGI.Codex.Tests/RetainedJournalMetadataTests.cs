@@ -118,7 +118,12 @@ public sealed class RetainedJournalMetadataTests
         var tiny = await store.CaptureCompactionAsync(installed.Id, installed.Revision, settings, Ct);
         var trimmed = await store.InstallCompactionAsync(tiny, Result(tiny, "response-small"),
             new() { MaximumTokens = 1 }, Ct);
-        Assert.Single(trimmed.CompactionCheckpoint!.Projection);
+        var after = trimmed.CompactionCheckpoint!.Projection;
+        var position = Array.FindIndex(after, value => JsonElement.DeepEquals(Call, value));
+        Assert.InRange(position, 0, after.Length - 2);
+        Assert.True(JsonElement.DeepEquals(Output, after[position + 1]));
+        Assert.Single(after, value => JsonElement.DeepEquals(Call, value));
+        Assert.Single(after, value => JsonElement.DeepEquals(Output, value));
         Assert.Contains("executed", CodexThreadStore.DispatchedToolCallIds(trimmed));
     }
 

@@ -42,7 +42,7 @@ internal static class CodexRetainedJournalMetadata
     {
         if (metadata.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(metadata.GetRawText()) > MaximumMetadataBytes)
             return false;
-        foreach (var name in new[] { "retain_across_windows", "client_authored", CodexCompactionProvenance.ClearFileSources, CodexNativeMailSampling.SampledKey })
+        foreach (var name in new[] { "retain_across_windows", "retain_in_children", "client_authored", CodexCompactionProvenance.ClearFileSources, CodexNativeMailSampling.SampledKey })
             if (metadata.TryGetProperty(name, out var flag) &&
                 flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null))
                 return false;
@@ -100,9 +100,14 @@ internal static class CodexRetainedJournalMetadata
                 throw new InvalidDataException("Retention annotation does not match its original history item.");
         }
 
-        var annotatedOutputs = entries.Where(entry => entry.Output && Flag(entry.Metadata, "retain_across_windows"))
-            .Select(entry => entry.Index).ToHashSet();
-        foreach (var entry in entries.Where(entry => Flag(entry.Metadata, "retain_across_windows")))
+        static (bool Window, bool Child) Scope(JsonElement metadata)
+        {
+            var window = Flag(metadata, "retain_across_windows");
+            return (window, metadata.TryGetProperty("retain_in_children", out var child) && child.ValueKind != JsonValueKind.Null
+                ? child.ValueKind == JsonValueKind.True : window);
+        }
+        var annotatedOutputs = entries.Where(entry => entry.Output).ToDictionary(entry => entry.Index, entry => Scope(entry.Metadata));
+        foreach (var entry in entries.Where(entry => Scope(entry.Metadata) != (false, false)))
         {
             var item = (entry.Output ? turn.Output : turn.Input)[entry.Index];
             if (IsMessage(item) || IsStandalone(item) || CodexRealtimeProtocol.Text(item, "type") == "agent_message") continue;
@@ -112,7 +117,8 @@ internal static class CodexRetainedJournalMetadata
             {
                 var callIndex = IsCall(item) ? entry.Index : entry.Index - 1;
                 if (callIndex >= 0 && callIndex + 1 < turn.Output.Length &&
-                    annotatedOutputs.Contains(callIndex) && annotatedOutputs.Contains(callIndex + 1) &&
+                    annotatedOutputs.TryGetValue(callIndex, out var callScope) &&
+                    annotatedOutputs.TryGetValue(callIndex + 1, out var outputScope) && callScope == outputScope &&
                     SettledPair(turn, turn.Output[callIndex], turn.Output[callIndex + 1])) continue;
             }
             throw new InvalidDataException("Explicit retention requires a supported message or a settled adjacent tool exchange.");

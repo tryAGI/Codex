@@ -247,7 +247,30 @@ public sealed class CodexRetainedContextTests
         Assert.True(JsonElement.DeepEquals(call.Item, enough.Entries[1].Item));
         Assert.True(JsonElement.DeepEquals(output.Item, enough.Entries[2].Item));
         Assert.Equal("durable", enough.Entries[2].Metadata!.Value.GetProperty("receipt").GetString());
-        Assert.Empty(CodexRetainedContext.Select(history, new() { MaximumTokens = 1 }).Entries);
+        var pinned = CodexRetainedContext.Select(history, new() { MaximumTokens = 0 });
+        Assert.Equal(2, pinned.Entries.Count);
+        Assert.True(JsonElement.DeepEquals(call.Item, pinned.Entries[0].Item));
+        Assert.True(JsonElement.DeepEquals(output.Item, pinned.Entries[1].Item));
+        Assert.Equal(0, pinned.BudgetedTokens);
+    }
+
+    [Fact]
+    public void PinDestinationAndLegacyPricingMatchRust0179()
+    {
+        var shared = Message("developer", "shared", """{"retain_across_windows":true,"retain_in_children":true}""");
+        var thread = Message("developer", "thread", """{"retain_across_windows":true,"retain_in_children":false}""");
+        var child = Message("developer", "child", """{"retain_across_windows":false,"retain_in_children":true}""");
+        var legacy = Message("developer", "legacy", """{"retain_across_windows":true}""");
+        var history = new[] { shared, thread, child, legacy };
+        var window = CodexRetainedContext.Select(history, new() { MaximumTokens = 0 });
+        var children = CodexRetainedContext.SelectChildPins(history);
+        Assert.Equal(2, window.Entries.Count);
+        Assert.Equal(2, children.Count);
+        Assert.True(JsonElement.DeepEquals(shared.Item, window.Entries[0].Item));
+        Assert.True(JsonElement.DeepEquals(shared.Item, children[0].Item));
+        Assert.True(JsonElement.DeepEquals(thread.Item, window.Entries[1].Item));
+        Assert.True(JsonElement.DeepEquals(child.Item, children[1].Item));
+        Assert.Equal(3, CodexRetainedContext.Select(history).Entries.Count);
     }
 
     [Fact]

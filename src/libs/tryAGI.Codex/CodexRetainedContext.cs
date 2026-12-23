@@ -146,6 +146,10 @@ public static partial class CodexRetainedContext
                 break;
             }
 
+        // Explicit pins bypass the soft budget, even behind an oversized newer group.
+        foreach (var index in ExplicitPositions(history, child: false))
+            selected[index] = Clone(history[index]);
+
         for (var end = history.Count - 1; end >= 0 && remaining > 0;)
         {
             var sourceIndex = end;
@@ -160,7 +164,7 @@ public static partial class CodexRetainedContext
             var call = callIndex >= 0 && Always(source) && Always(history[callIndex]) &&
                 MatchingTool(history[callIndex].Item, source.Item) ? history[callIndex] : null;
             end = call is null ? sourceIndex - 1 : callIndex - 1;
-            if (!Eligible(source, options, sampled)) continue;
+            if (selected.ContainsKey(sourceIndex) || !Eligible(source, options, sampled)) continue;
 
             var full = Always(source) || ClientDeveloper(source);
             var chargeImages = options.ChargeImages && !full;
@@ -224,6 +228,39 @@ public static partial class CodexRetainedContext
             PendingInsertIndex = insert,
             CheckpointInputWithoutFileErrorSources = CodexCompactionProvenance.InputWithoutFileErrorSources(history),
         };
+    }
+
+    /// <summary>Project explicit pins for an authorized child context. This does not authorize
+    /// a spawn, inherit a session, execute tools or change the parent journal.</summary>
+    public static IReadOnlyList<CodexRetainedContextEntry> SelectChildPins(IReadOnlyList<CodexRetainedContextEntry> history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        return ExplicitPositions(history, child: true).Order().Select(index => Clone(history[index])).ToArray();
+    }
+
+    private static IEnumerable<int> ExplicitPositions(IReadOnlyList<CodexRetainedContextEntry> history, bool child)
+    {
+        bool Pinned(CodexRetainedContextEntry entry) => child
+            ? OptionalFlag(entry.Metadata, "retain_in_children") ?? Always(entry)
+            : Always(entry);
+
+        for (var end = history.Count - 1; end >= 0; end--)
+        {
+            var last = end;
+            if (end > 0 && IsAttachedNotice(history[end - 1], history[end])) end--;
+            var source = history[end];
+            if (!Pinned(source)) continue;
+            // Feature-retained legacy developer logs and named outputs stay budgeted.
+            if (OptionalFlag(source.Metadata, "retain_in_children") is null &&
+                (IsMessage(source.Item) && Text(source.Item, "role") == "developer" ||
+                 Type(source.Item) == "function_call_output" && Text(source.Item, "name") is not null &&
+                 Text(source.Item, "call_id") is null)) continue;
+            if (end > 0 && Pinned(history[end - 1]) && MatchingTool(history[end - 1].Item, source.Item))
+                end--;
+            else if (!IsMessage(source.Item) && Type(source.Item) != "agent_message" &&
+                     !CodexRetainedJournalMetadata.IsStandalone(source.Item)) continue;
+            for (var index = end; index <= last; index++) yield return index;
+        }
     }
 
     internal static CodexRetainedContextEntry Clone(CodexRetainedContextEntry e) =>

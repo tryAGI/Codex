@@ -2,7 +2,7 @@
 
 Tracking: [meta #25](https://github.com/tryAGI/Codex/issues/25), [inventory #54](https://github.com/tryAGI/Codex/issues/54), [fixtures #49](https://github.com/tryAGI/Codex/issues/49), [upstream drift #24](https://github.com/tryAGI/Codex/issues/24).
 
-Reference: Rust `rust-v0.172.0` / `3d86e43b075adeba2193ec5c22ac92f55afd82e6`, confirmed newest stable tag on 2026-11-27. This is the **acceptance target**, now also the packaged scoped source-review pin. Source-review alignment does not certify independent matrix rows or live-provider acceptance.
+Reference: Rust `rust-v0.172.0` / `3d86e43b075adeba2193ec5c22ac92f55afd82e6`, confirmed newest stable tag on 2026-11-27. This is the **acceptance target**, independent of the packaged 0.179.0 source review. Source-review alignment does not certify independent matrix rows or live-provider acceptance.
 
 ## Reproduce
 

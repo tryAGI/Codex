@@ -243,7 +243,7 @@ public sealed class CodexFileConfigurationStorageTests
         candidate["features"]!["memories"] = true;
         var changed = CodexTomlEdit.Rewrite(valid, candidate);
         Assert.Contains("enabled = true # keep", changed);
-        Assert.Contains("[[hooks.pre_tool_use]]\ncommand = \"test\"", changed);
+        Assert.Contains(valid[valid.IndexOf("[[hooks.pre_tool_use]]", StringComparison.Ordinal)..], changed);
         Assert.True(JsonNode.DeepEquals(candidate, CodexToml.Parse(changed)));
         var dotted = CodexToml.Parse("features.memories = false # note\n");
         dotted["features"]!.AsObject().Remove("memories");

@@ -16,6 +16,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
     private WebSocket? socket;
     private object? scope;
     private readonly TimeProvider clock;
+    private string? fasterModel;
     private static readonly TimeSpan MinimumFallback = TimeSpan.FromMinutes(5);
     private (long Start, TimeSpan Duration)? fallback;
     private bool upgradeRejected;
@@ -44,7 +45,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
     }
 
     internal sealed record Connection(WebSocket Socket, IEnumerable<string>? TurnState = null,
-        IReadOnlyList<CodexObservedQuota>? Quotas = null);
+        IReadOnlyList<CodexObservedQuota>? Quotas = null, string? FasterModel = null);
 
     internal async Task<Lease?> OpenAsync(HttpRequestMessage request, CodexResponsesRouting routing, object generation,
         int maximumBytes, CancellationToken ct, bool prewarm = false)
@@ -102,9 +103,10 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                 }
                 socket = connection.Socket;
                 quotas = connection.Quotas;
+                fasterModel = connection.FasterModel;
                 if (connection.TurnState is { } state) routing.Capture(state, generation);
             }
-            var lease = new Lease(this, routing, generation, maximumBytes) { Quotas = quotas };
+            var lease = new Lease(this, routing, generation, maximumBytes) { Quotas = quotas, FasterModel = fasterModel };
             handedOff = true;
             return lease;
         }
@@ -130,7 +132,9 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
             await socket.ConnectAsync(uri.Uri, ct).ConfigureAwait(false);
             var turnState = socket.HttpResponseHeaders?.FirstOrDefault(header =>
                 header.Key.Equals("x-codex-turn-state", StringComparison.OrdinalIgnoreCase)).Value;
-            return new(socket, turnState, socket.HttpResponseHeaders is { } headers ? CodexObservedUsage.ReadHeaders(headers) : null);
+            return new(socket, turnState, socket.HttpResponseHeaders is { } headers ? CodexObservedUsage.ReadHeaders(headers) : null,
+                socket.HttpResponseHeaders?.FirstOrDefault(header =>
+                    header.Key.Equals(CodexSafetyBuffering.Header, StringComparison.OrdinalIgnoreCase)).Value?.FirstOrDefault());
         }
         catch (WebSocketException)
         {
@@ -246,6 +250,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         private bool completed;
         private bool released;
 
+        internal string? FasterModel { get; init; }
         internal IReadOnlyList<CodexObservedQuota>? Quotas { get; init; }
         internal bool NeedsPrewarm => owner.previous is null;
         internal CodexResponsesCorrelation NewCorrelation() => new(owner.completedResponses.Contains, requireTerminalId: true);

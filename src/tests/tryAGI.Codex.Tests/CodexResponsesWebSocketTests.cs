@@ -89,6 +89,50 @@ public sealed class CodexResponsesWebSocketTests
     }
 
     [Fact]
+    public async Task Rust0179MatchesEngineScopesAndReleasesBufferingWithoutRetry()
+    {
+        var socket = new Socket(
+            """{"type":"response.created","response":{"id":"one"}}""",
+            """{"type":"response.metadata","metadata":{"type":"safety_buffering","use_cases":["review"],"reasons":[]}}""",
+            """{"type":"response.metadata","metadata":{"type":"safety_buffering_released"}}""",
+            """{"type":"responsesapi.websocket_timing","timing_metrics":{"response_id":"one","critical_path":{"scope":"response","num_engine_calls":1,"engine_iapi_total_ms":18.5,"sampling_and_stream_total_ms":7},"pre_visible_inference":{"version":1,"complete":true,"boundary":"response_end","num_engine_calls":1,"engine_service_ttft_ms":9,"engine_service_sampling_ms":5}}}""",
+            Completed("one"), Completed("two"));
+        await using var session = new CodexResponsesWebSocketSession((_, _) =>
+            Task.FromResult<CodexResponsesWebSocketSession.Connection?>(new(socket, FasterModel: "fast")));
+        using var client = new CodexClient(new Credentials(), handler: new Handler());
+        var settings = new CodexResponseOptions("model", "instructions") { Identity = Identity, WebSocketSession = session };
+        var events = new List<CodexResponseEvent>();
+        await foreach (var item in client.StreamResponseAsync(settings, [User], TestContext.Current.CancellationToken))
+            events.Add(item);
+        Assert.Equal("fast", events[1].SafetyBuffering?.RetryModel);
+        Assert.False(events[2].SafetyBuffering?.Active);
+        Assert.Equal(11.5, events[^1].EngineTiming?.FirstTokenMs);
+        Assert.Equal(7d, events[^1].EngineTiming?.GenerationMs);
+        Assert.Equal(9d, events[^1].EngineTiming?.PreVisible?.FirstTokenMs);
+        Assert.Single(socket.Frames);
+        await foreach (var item in client.StreamResponseAsync(settings, [User, User], TestContext.Current.CancellationToken))
+            Assert.Null(item.EngineTiming);
+    }
+
+    [Fact]
+    public void Rust0179RejectsAmbiguousMeasurementsAndHonorsExplicitRetryNull()
+    {
+        var timing = Item("""{"timing_metrics":{"response_id":"one","critical_path":{"scope":"response","num_engine_calls":1,"engine_iapi_total_ms":12,"sampling_and_stream_total_ms":3}}}""");
+        var tracker = new CodexEngineTimingTracker();
+        tracker.Observe("responsesapi.websocket_timing", timing);
+        Assert.Null(tracker.Match("one"));
+        tracker.Observe("response.created", Item("{}"));
+        Assert.Null(tracker.Match("other"));
+        Assert.Equal(9d, tracker.Match("one")?.FirstTokenMs);
+        tracker.Observe("responsesapi.websocket_timing", timing);
+        Assert.Null(tracker.Match("one"));
+        var buffering = CodexSafetyBuffering.Read("response.metadata",
+            Item("""{"safety_buffering":{"use_cases":[],"reasons":[],"retry_model":null}}"""), "fast");
+        Assert.NotNull(buffering);
+        Assert.Null(buffering.RetryModel);
+    }
+
+    [Fact]
     public async Task Rust0172CountryTravelsOnContinuationButCacheTtlChangeRequiresFullInput()
     {
         var socket = new Socket(Completed("first"), Completed("second"), Completed("third"));
