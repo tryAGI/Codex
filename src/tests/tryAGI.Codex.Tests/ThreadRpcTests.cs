@@ -208,9 +208,35 @@ public sealed class ThreadRpcTests
         Assert.False(first[1].TryGetProperty("call_id", out _));
         Assert.DoesNotContain("additional_context_set", Assert.Single(f.Provider.Requests).GetRawText());
         Assert.Equal(2, (await Submit(null)).Length);
+        var same = await Submit("""{"my file":{"kind":"untrusted","value":"data"},"app":{"kind":"application","value":"allowed"}}""");
+        Assert.Equal(2, same.Length);
+        Assert.Single((await f.Store.ReadAsync(id, ct)).Turns[^1].Input);
+        var changed = await Submit("""{"app":{"kind":"application","value":"allowed"},"my file":{"kind":"untrusted","value":"updated"}}""");
+        Assert.Equal("updated", changed[1].GetProperty("output").GetString());
+        Assert.Equal(2, (await f.Store.ReadAsync(id, ct)).Turns[^1].Input.Length);
+        var removed = Assert.Single(await Submit("""{"my file":{"kind":"untrusted","value":"updated"}}"""));
+        Assert.Equal("updated", removed.GetProperty("output").GetString());
+        Assert.Single((await f.Store.ReadAsync(id, ct)).Turns[^1].Input);
         var next = Assert.Single(await Submit("""{"file":{"kind":"untrusted","value":"new"}}"""));
         Assert.Equal("new", next.GetProperty("output").GetString());
         Assert.Empty(await Submit("{}"));
+        Assert.Single(await Submit("""{"file":{"kind":"untrusted","value":"new"}}"""));
+        Assert.Equal(2, (await f.Store.ReadAsync(id, ct)).Turns[^1].Input.Length);
+    }
+
+    [Theory]
+    [InlineData("a😀b😀c", "a…2 tokens truncated…c")]
+    [InlineData("é中😀é", "é…2 tokens truncated…é")]
+    [InlineData("😀😀😀", "…2 tokens truncated…")]
+    [InlineData("😀", "😀")]
+    public void ContextTruncationMatchesRustUtf8Vectors(string input, string expected) =>
+        Assert.Equal(expected, CodexThreadRpc.TruncateContext(input, 1));
+
+    [Fact]
+    public void ContextMarkerUsesTheExcessBeforeRounding()
+    {
+        var end = new string('x', 19_999);
+        Assert.Equal(end + "…1 tokens truncated…" + end, CodexThreadRpc.TruncateContext(end + "😀" + end));
     }
 
     [Fact]
@@ -2511,7 +2537,9 @@ public sealed class ThreadRpcTests
         Assert.Contains(f.Events, e => e.Method == "item/started"); Assert.Contains(f.Events, e => e.Method == "item/completed");
         var items = await host.InvokeAsync("thread/items/list", Args(new JsonObject { ["threadId"] = id.ToString(), ["turnId"] = turn, ["sortDirection"] = "asc" }), ct: TestContext.Current.CancellationToken);
         Assert.Contains("selected words", request.GetProperty("input").GetRawText());
-        Assert.True(Assert.Single(saved.Turns[0].RetainedContextMetadata ?? []).Output);
+        var steeringMetadata = saved.Turns[0].RetainedContextMetadata ?? [];
+        Assert.Equal(2, steeringMetadata.Length);
+        Assert.All(steeringMetadata, entry => Assert.True(entry.Output));
         Assert.Equal(5, items.GetProperty("data").GetArrayLength());
     }
 

@@ -248,9 +248,13 @@ For example, `{"additionalContext":{"selection":{"kind":"untrusted","value":"tex
 adds a standalone agent output without executing a tool. Developer context
 (`kind: application`) requires a trusted host to authorize the exact thread,
 tag and value via `CodexThreadRpc.AuthorizeApplicationContext`. Never delegate
-that decision to the RPC caller. Native bounds are 64 entries, 40,000 UTF-8
-bytes per value and 1 MiB per map. Oversized values fail instead of being
-token-truncated. Explicit maps are emitted in full, including unchanged keys.
+that decision to the RPC caller. Native bounds are 64 entries and 1 MiB per map.
+Like Rust 0.179, each value retains up to 10,000 approximate tokens (four
+UTF-8 bytes each), split between the start and end on character boundaries.
+The omission marker is outside this budget. Only changed rendered keys are
+added to the history. An unchanged key keeps its existing history occurrence,
+even when another key is removed. The host still authorizes every supplied
+application entry before any deduplication.
 
 ## Protocol versions
 

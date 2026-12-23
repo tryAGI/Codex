@@ -10,7 +10,7 @@ public sealed partial class CodexThreadRpc
     /// Absent by default. A caller-supplied kind alone never grants developer authority.</summary>
     public Func<Guid, string, string, bool>? AuthorizeApplicationContext { get; init; }
 
-    private JsonElement[] WithAdditionalContext(JsonElement p, JsonElement[] input, out string? contextSet)
+    private JsonElement[] WithAdditionalContext(JsonElement p, JsonElement[] input, out string[]? contextSet)
     {
         contextSet = null;
         if (!p.TryGetProperty("additionalContext", out var map) || map.ValueKind == JsonValueKind.Null)
@@ -28,7 +28,7 @@ public sealed partial class CodexThreadRpc
                 throw Invalid("Invalid or duplicate context entry.");
             ValidateFields(entry, ["kind", "name", "value"]);
             var value = Text(entry, "value") ?? throw Invalid("Missing context value.");
-            if (Encoding.UTF8.GetByteCount(value) > 40_000) throw Invalid("Context value exceeds the native byte limit.");
+            var rendered = TruncateContext(value);
             var name = Text(entry, "name");
             switch (Text(entry, "kind"))
             {
@@ -41,7 +41,7 @@ public sealed partial class CodexThreadRpc
                         ["type"] = "message", ["role"] = "developer",
                         ["content"] = new JsonArray(new JsonObject
                         {
-                            ["type"] = "input_text", ["text"] = $"<{key}>{value}</{key}>",
+                            ["type"] = "input_text", ["text"] = $"<{key}>{rendered}</{key}>",
                         }),
                     }));
                     break;
@@ -55,15 +55,110 @@ public sealed partial class CodexThreadRpc
                         throw Invalid("Invalid context tool name.");
                     items.Add(key, Element(new JsonObject
                     {
-                        ["type"] = "function_call_output", ["namespace"] = "agent", ["name"] = name, ["output"] = value,
+                        ["type"] = "function_call_output", ["namespace"] = "agent", ["name"] = name, ["output"] = rendered,
                     }));
                     break;
                 default:
                     throw Invalid("Unsupported context kind.");
             }
         }
-        // The empty marker belongs to the delivered input. It survives until the next selection.
-        contextSet = items.Count == 0 ? string.Empty : Guid.NewGuid().ToString("N");
+        contextSet = items.Select(entry => "k:" +
+            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(entry.Key))) +
+            CodexRetainedJournalMetadata.ItemHash(entry.Value)).ToArray();
         return [.. items.Values, .. input];
+    }
+
+    // Rust codex-utils-string uses four UTF-8 bytes per approximate token. Its
+    // marker is outside the budget and counts the excess before boundary rounding.
+    internal static string TruncateContext(string value, int maxTokens = 10_000)
+    {
+        var budget = checked(maxTokens * 4);
+        if (Encoding.UTF8.GetByteCount(value) <= budget) return value;
+        var bytes = Encoding.UTF8.GetBytes(value);
+        var left = budget / 2;
+        var right = bytes.Length - budget / 2;
+        while (left > 0 && (bytes[left] & 0xc0) == 0x80) left--;
+        while (right < bytes.Length && (bytes[right] & 0xc0) == 0x80) right++;
+        var omitted = (bytes.LongLength - budget + 3) / 4;
+        return Encoding.UTF8.GetString(bytes, 0, left) +
+            FormattableString.Invariant($"…{omitted} tokens truncated…") + Encoding.UTF8.GetString(bytes.AsSpan(right));
+    }
+}
+
+// A member references both the source key and the rendered item. A manifest
+// records replacements even when a submission only removes keys. Neither travels
+// on the Responses wire. A checkpoint can carry members without the manifest.
+internal static class CodexContextDelta
+{
+    internal static string? Marker(JsonElement? metadata) =>
+        metadata is { ValueKind: JsonValueKind.Object } data &&
+        data.TryGetProperty("additional_context_set", out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() : null;
+
+    internal static IEnumerable<(int Index, string Member)> Active(IEnumerable<(int Index, string? Marker)> newestFirst)
+    {
+        HashSet<string>? wanted = null;
+        string? legacy = null;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (index, marker) in newestFirst)
+        {
+            if (marker is null) continue;
+            if (marker.StartsWith("m:", StringComparison.Ordinal))
+            {
+                if (legacy is not null) yield break;
+                if (wanted is null && seen.Count == 0)
+                    wanted = marker[2..].Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+                if (wanted?.Count == 0) yield break;
+                continue;
+            }
+            if (marker.StartsWith("k:", StringComparison.Ordinal))
+            {
+                if (legacy is not null) yield break;
+                if ((wanted is null || wanted.Remove(marker)) && seen.Add(marker))
+                    yield return (index, marker);
+                if (wanted?.Count == 0) yield break;
+                continue;
+            }
+            // dev.322 snapshots grouped all entries under a single opaque id.
+            if (marker.Length == 0 || wanted is not null || seen.Count != 0) yield break;
+            legacy ??= marker;
+            if (marker != legacy) yield break;
+            yield return (index, marker);
+        }
+    }
+
+    internal static HashSet<string> Restore(CodexThreadDocument thread)
+    {
+        IEnumerable<(int, string?)> History()
+        {
+            var checkpoint = thread.CompactionCheckpoint;
+            for (var i = thread.Turns.Length - 1; i >= (checkpoint?.ThroughTurnCount ?? 0); i--)
+            {
+                var turn = thread.Turns[i];
+                if (turn.Status != "completed" || turn.RetainedContextMetadata is not { } annotations) continue;
+                foreach (var entry in annotations.OrderByDescending(e => e.Output).ThenByDescending(e => e.Index))
+                    yield return (entry.Index, Marker(entry.Metadata));
+            }
+            if (checkpoint?.ProjectionMetadata is { } metadata)
+                for (var i = metadata.Length - 1; i >= 0; i--) yield return (i, Marker(metadata[i]));
+        }
+        return Active(History()).Select(entry => entry.Member).ToHashSet(StringComparer.Ordinal);
+    }
+
+    internal static JsonElement[] Filter(IReadOnlyList<JsonElement> items, HashSet<string> active, string[] members,
+        out string[] annotations)
+    {
+        var changed = new List<JsonElement>();
+        var tags = new List<string>();
+        for (var i = 0; i < members.Length; i++)
+        {
+            if (active.Contains(members[i])) continue;
+            changed.Add(items[i]);
+            tags.Add(members[i]);
+        }
+        changed.Add(items[^1]);
+        tags.Add("m:" + string.Join(',', members));
+        annotations = tags.ToArray();
+        return changed.ToArray();
     }
 }

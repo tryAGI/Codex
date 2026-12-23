@@ -48,7 +48,7 @@ public sealed partial class CodexThreadRpc
     {
         ValidateFields(p, ["threadId", "input", "rootTurnId", "parentTurnId", "model", "effort", "summary", "outputSchema", "serviceTier", "serviceTierForTurn", "personality",
             "cwd", "approvalPolicy", "approvalsReviewer", "sandboxPolicy", "clientUserMessageId", "disabledPluginIds", "toolOutput", "turnTrigger", "additionalContext"]);
-        string? contextSet = null;
+        string[]? contextSet = null;
         var input = goalContinuation is null ? WithAdditionalContext(p, Input(p), out contextSet) : GoalContinuationInput(goalContinuation);
         var retain = goalContinuation is null && p.TryGetProperty("toolOutput", out var tool) &&
             tool.ValueKind == JsonValueKind.Object && tool.TryGetProperty("retain", out var flag) && flag.GetBoolean();
@@ -123,6 +123,7 @@ public sealed partial class CodexThreadRpc
                 thread = await store.UpdateSettingsAsync(thread.Id, thread.Revision, Element(defaultsForFutureTurns), ct).ConfigureAwait(false);
             current = new(turnId, options)
             { ConfigurationRequirements = thread.Settings.TryGetProperty("nativeConfigurationRequirements", out var captured) ? captured.Clone() : null };
+            input = current.Control.PrepareContext(thread, input, ref contextSet);
             current.Control.InitializeInput(input, clientId, trigger, goalContinuation?.Id, retain, contextSet);
             if (!active.TryAdd(id, current)) throw new CodexThreadConflictException();
             current.Completion = RunAsync(thread, current, input);

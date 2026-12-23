@@ -146,18 +146,13 @@ public static partial class CodexRetainedContext
                 break;
             }
 
-        // Omitted maps leave the previous snapshot active. An empty map clears it.
-        static string? Snapshot(CodexRetainedContextEntry entry) =>
-            Property(entry.Metadata, "additional_context_set") is { ValueKind: JsonValueKind.String } marker
-                ? marker.GetString() : null;
-        string? latest = null;
-        for (var i = history.Count - 1; i >= 0; i--)
+        IEnumerable<(int, string?)> ContextMarkers()
         {
-            if (Snapshot(history[i]) is not { } snapshot) continue;
-            latest ??= snapshot;
-            if (snapshot.Length == 0 || snapshot != latest) break;
-            selected[i] = Clone(history[i]);
+            for (var i = history.Count - 1; i >= 0; i--)
+                yield return (i, CodexContextDelta.Marker(history[i].Metadata));
         }
+        foreach (var (index, _) in CodexContextDelta.Active(ContextMarkers()))
+            selected[index] = Clone(history[index]);
 
         // Explicit pins bypass the soft budget, even behind an oversized newer group.
         foreach (var index in ExplicitPositions(history, child: false))
@@ -177,8 +172,10 @@ public static partial class CodexRetainedContext
             var call = callIndex >= 0 && Always(source) && Always(history[callIndex]) &&
                 MatchingTool(history[callIndex].Item, source.Item) ? history[callIndex] : null;
             end = call is null ? sourceIndex - 1 : callIndex - 1;
-            if (selected.ContainsKey(sourceIndex) || Snapshot(source) is { Length: > 0 } || !Eligible(source, options, sampled)) continue;
+            if (selected.ContainsKey(sourceIndex) || !Eligible(source, options, sampled)) continue;
 
+            if (CodexContextDelta.Marker(source.Metadata) is { Length: > 0 } tag &&
+                !tag.StartsWith("m:", StringComparison.Ordinal)) continue;
             var full = Always(source) || ClientDeveloper(source);
             var chargeImages = options.ChargeImages && !full;
             var parts = Parts(source.Item);

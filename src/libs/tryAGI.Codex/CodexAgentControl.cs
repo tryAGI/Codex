@@ -18,7 +18,7 @@ public sealed class CodexAgentControl : IDisposable
         var data = new System.Text.Json.Nodes.JsonObject();
         if (retain) data["retain_across_windows"] = true;
         if (contextSet is not null) data["additional_context_set"] = contextSet;
-        if (contextSet is { Length: > 0 }) data["client_authored"] = true;
+        if (contextSet?.StartsWith("k:", StringComparison.Ordinal) == true) data["client_authored"] = true;
         using var metadata = JsonDocument.Parse(data.ToJsonString());
         (retained ??= []).Add(CodexStoredRetainedContextMetadata.Create(output, index, item, metadata.RootElement));
     }
@@ -71,8 +71,21 @@ public sealed class CodexAgentControl : IDisposable
     }
     internal string?[] ClientIds { get { lock (gate) return clientIds.ToArray(); } }
 
+    private HashSet<string> activeContext = new(StringComparer.Ordinal);
+
+    // Called once before the running turn becomes visible to steering.
+    internal JsonElement[] PrepareContext(CodexThreadDocument thread, JsonElement[] items, ref string[]? members)
+    {
+        activeContext = CodexContextDelta.Restore(thread);
+        if (members is null) return items;
+        var filtered = CodexContextDelta.Filter(items, activeContext, members, out var tags);
+        activeContext = members.ToHashSet(StringComparer.Ordinal);
+        members = tags;
+        return filtered;
+    }
+
     internal void InitializeInput(IReadOnlyList<JsonElement> items, string? clientId = null, string? turnTrigger = null,
-        Guid? goalContinuationId = null, bool retain = false, string? contextSet = null)
+        Guid? goalContinuationId = null, bool retain = false, string[]? contextSet = null)
     {
         lock (gate)
         {
@@ -80,7 +93,7 @@ public sealed class CodexAgentControl : IDisposable
             for (var i = 0; i < items.Count; i++)
             {
                 var last = i == items.Count - 1;
-                Annotate(false, i, items[i], retain && last, last && contextSet != "" ? null : contextSet);
+                Annotate(false, i, items[i], retain && last, contextSet?[i]);
                 if (IsUser(items[i])) clientIds.Add(clientId);
             }
             TurnTrigger = turnTrigger; GoalContinuationId = goalContinuationId; inputInitialized = true;
@@ -101,7 +114,7 @@ public sealed class CodexAgentControl : IDisposable
     public void Steer(IReadOnlyList<JsonElement> items, string? clientUserMessageId = null)
         => Steer(items, clientUserMessageId, false);
 
-    internal void Steer(IReadOnlyList<JsonElement> items, string? clientUserMessageId, bool retain, string? contextSet = null)
+    internal void Steer(IReadOnlyList<JsonElement> items, string? clientUserMessageId, bool retain, string[]? contextSet = null)
     {
         if (items.Count == 0 || items.Count > 128) throw new ArgumentException("Steering requires bounded nonempty input.");
         var bytes = items.Sum(x => System.Text.Encoding.UTF8.GetByteCount(x.GetRawText()));
@@ -109,14 +122,23 @@ public sealed class CodexAgentControl : IDisposable
         {
             if (closed || interrupted) throw new InvalidOperationException("Turn no longer accepts input.");
             if (reservingRealtime) throw new InvalidOperationException("A durable realtime steering admission is in progress.");
+            var members = contextSet;
+            if (members is not null)
+            {
+                items = CodexContextDelta.Filter(items, activeContext, members, out var tags);
+                contextSet = tags;
+                bytes = items.Sum(x => System.Text.Encoding.UTF8.GetByteCount(x.GetRawText()));
+            }
             if (input.Count + items.Count > 128 || queuedBytes + bytes > 1_048_576)
                 throw new ArgumentException("Pending steering exceeds its bound.");
             for (var i = 0; i < items.Count; i++)
             {
                 var last = i == items.Count - 1;
                 input.Enqueue(new(items[i].Clone(), clientUserMessageId, Retain: retain && last,
-                    ContextSet: last && contextSet != "" ? null : contextSet));
+                    ContextSet: contextSet?[i]));
             }
+            // Only admitted batches advance the FIFO comparison baseline.
+            if (members is not null) activeContext = members.ToHashSet(StringComparer.Ordinal);
             queuedBytes += bytes;
         }
     }
