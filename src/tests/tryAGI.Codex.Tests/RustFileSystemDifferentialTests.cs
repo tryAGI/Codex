@@ -149,12 +149,15 @@ public sealed class RustFileSystemDifferentialTests
         foreach (var name in new[] { "child", "child/note" })
         {
             var (native, rust) = await f.CallAsync("fs/getMetadata", root => PathParams(root, name));
-            var expectedKeys = new[] { "createdAtMs", "isDirectory", "isFile", "isSymlink", "modifiedAtMs" };
+            var expectedKeys = new[] { "createdAtMs", "isDirectory", "isFile", "isSymlink", "modifiedAtMs", "sizeBytes" };
             foreach (var result in new[] { native, rust })
             {
                 Assert.Equal(expectedKeys, result.EnumerateObject().Select(x => x.Name).Order(StringComparer.Ordinal));
                 Assert.True(result.GetProperty("createdAtMs").TryGetInt64(out _));
                 Assert.True(result.GetProperty("modifiedAtMs").TryGetInt64(out _));
+                var size = result.GetProperty("sizeBytes");
+                if (name == "child") Assert.Equal(JsonValueKind.Null, size.ValueKind);
+                else Assert.Equal(1UL, size.GetUInt64());
             }
             foreach (var key in new[] { "isDirectory", "isFile", "isSymlink" })
                 Assert.Equal(rust.GetProperty(key).GetBoolean(), native.GetProperty(key).GetBoolean());
