@@ -146,6 +146,19 @@ public static partial class CodexRetainedContext
                 break;
             }
 
+        // Omitted maps leave the previous snapshot active. An empty map clears it.
+        static string? Snapshot(CodexRetainedContextEntry entry) =>
+            Property(entry.Metadata, "additional_context_set") is { ValueKind: JsonValueKind.String } marker
+                ? marker.GetString() : null;
+        string? latest = null;
+        for (var i = history.Count - 1; i >= 0; i--)
+        {
+            if (Snapshot(history[i]) is not { } snapshot) continue;
+            latest ??= snapshot;
+            if (snapshot.Length == 0 || snapshot != latest) break;
+            selected[i] = Clone(history[i]);
+        }
+
         // Explicit pins bypass the soft budget, even behind an oversized newer group.
         foreach (var index in ExplicitPositions(history, child: false))
             selected[index] = Clone(history[index]);
@@ -164,7 +177,7 @@ public static partial class CodexRetainedContext
             var call = callIndex >= 0 && Always(source) && Always(history[callIndex]) &&
                 MatchingTool(history[callIndex].Item, source.Item) ? history[callIndex] : null;
             end = call is null ? sourceIndex - 1 : callIndex - 1;
-            if (selected.ContainsKey(sourceIndex) || !Eligible(source, options, sampled)) continue;
+            if (selected.ContainsKey(sourceIndex) || Snapshot(source) is { Length: > 0 } || !Eligible(source, options, sampled)) continue;
 
             var full = Always(source) || ClientDeveloper(source);
             var chargeImages = options.ChargeImages && !full;

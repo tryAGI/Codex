@@ -239,6 +239,19 @@ reads them back, and a variant newer than this package is kept verbatim as `Code
 
 A runnable version of these snippets is in [`samples/tryAGI.Codex.Sample`](samples/tryAGI.Codex.Sample).
 
+## Native additional context
+
+On native `turn/start` and `turn/steer`, omit `additionalContext` or pass null to
+keep the active set. A map replaces it and `{}` clears it. Historical inputs
+remain in the journal. Retained selection carries the latest delivered set.
+For example, `{"additionalContext":{"selection":{"kind":"untrusted","value":"text"}}}`
+adds a standalone agent output without executing a tool. Developer context
+(`kind: application`) requires a trusted host to authorize the exact thread,
+tag and value via `CodexThreadRpc.AuthorizeApplicationContext`. Never delegate
+that decision to the RPC caller. Native bounds are 64 entries, 40,000 UTF-8
+bytes per value and 1 MiB per map. Oversized values fail instead of being
+token-truncated. Explicit maps are emitted in full, including unchanged keys.
+
 ## Protocol versions
 
 | Surface | Checked against |

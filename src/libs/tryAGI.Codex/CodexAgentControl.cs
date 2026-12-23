@@ -7,14 +7,19 @@ namespace tryAGI.Codex;
 public sealed class CodexAgentControl : IDisposable
 {
     private readonly object gate = new();
-    private sealed record PendingInput(JsonElement Item, string? ClientId, bool Durable = false, bool Retain = false);
+    private sealed record PendingInput(JsonElement Item, string? ClientId, bool Durable = false, bool Retain = false, string? ContextSet = null);
     private List<CodexStoredRetainedContextMetadata>? retained;
 
-    private void Retain(bool output, int index, JsonElement item)
+    private void Annotate(bool output, int index, JsonElement item, bool retain, string? contextSet)
     {
-        if (!CodexRetainedJournalMetadata.IsStandalone(item))
+        if (!retain && contextSet is null) return;
+        if (retain && !CodexRetainedJournalMetadata.IsStandalone(item))
             throw new InvalidOperationException("Only standalone tool results may request retention.");
-        using var metadata = JsonDocument.Parse("""{"retain_across_windows":true}""");
+        var data = new System.Text.Json.Nodes.JsonObject();
+        if (retain) data["retain_across_windows"] = true;
+        if (contextSet is not null) data["additional_context_set"] = contextSet;
+        if (contextSet is { Length: > 0 }) data["client_authored"] = true;
+        using var metadata = JsonDocument.Parse(data.ToJsonString());
         (retained ??= []).Add(CodexStoredRetainedContextMetadata.Create(output, index, item, metadata.RootElement));
     }
 
@@ -67,14 +72,17 @@ public sealed class CodexAgentControl : IDisposable
     internal string?[] ClientIds { get { lock (gate) return clientIds.ToArray(); } }
 
     internal void InitializeInput(IReadOnlyList<JsonElement> items, string? clientId = null, string? turnTrigger = null,
-        Guid? goalContinuationId = null, bool retain = false)
+        Guid? goalContinuationId = null, bool retain = false, string? contextSet = null)
     {
         lock (gate)
         {
             if (inputInitialized) return;
-            if (retain) Retain(false, 0, items.Single());
-            foreach (var item in items)
-                if (IsUser(item)) clientIds.Add(clientId);
+            for (var i = 0; i < items.Count; i++)
+            {
+                var last = i == items.Count - 1;
+                Annotate(false, i, items[i], retain && last, last && contextSet != "" ? null : contextSet);
+                if (IsUser(items[i])) clientIds.Add(clientId);
+            }
             TurnTrigger = turnTrigger; GoalContinuationId = goalContinuationId; inputInitialized = true;
         }
     }
@@ -93,7 +101,7 @@ public sealed class CodexAgentControl : IDisposable
     public void Steer(IReadOnlyList<JsonElement> items, string? clientUserMessageId = null)
         => Steer(items, clientUserMessageId, false);
 
-    internal void Steer(IReadOnlyList<JsonElement> items, string? clientUserMessageId, bool retain)
+    internal void Steer(IReadOnlyList<JsonElement> items, string? clientUserMessageId, bool retain, string? contextSet = null)
     {
         if (items.Count == 0 || items.Count > 128) throw new ArgumentException("Steering requires bounded nonempty input.");
         var bytes = items.Sum(x => System.Text.Encoding.UTF8.GetByteCount(x.GetRawText()));
@@ -103,7 +111,12 @@ public sealed class CodexAgentControl : IDisposable
             if (reservingRealtime) throw new InvalidOperationException("A durable realtime steering admission is in progress.");
             if (input.Count + items.Count > 128 || queuedBytes + bytes > 1_048_576)
                 throw new ArgumentException("Pending steering exceeds its bound.");
-            foreach (var item in items) input.Enqueue(new(item.Clone(), clientUserMessageId, Retain: retain));
+            for (var i = 0; i < items.Count; i++)
+            {
+                var last = i == items.Count - 1;
+                input.Enqueue(new(items[i].Clone(), clientUserMessageId, Retain: retain && last,
+                    ContextSet: last && contextSet != "" ? null : contextSet));
+            }
             queuedBytes += bytes;
         }
     }
@@ -195,7 +208,7 @@ public sealed class CodexAgentControl : IDisposable
             Token.ThrowIfCancellationRequested();
             while (input.TryDequeue(out var item))
             {
-                if (item.Retain) Retain(true, history.Count, item.Item);
+                Annotate(true, history.Count, item.Item, item.Retain, item.ContextSet);
                 history.Add(item.Item);
                 if (IsUser(item.Item)) clientIds.Add(item.ClientId);
             }

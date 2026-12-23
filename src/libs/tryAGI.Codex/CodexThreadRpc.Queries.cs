@@ -253,6 +253,10 @@ public sealed partial class CodexThreadRpc
             // Native realtime mode context is not a visible backing-agent artifact.
             if (CodexRealtimeModeContext.IsModeFragment(item) || index > initialInputCount &&
                 CodexGoalSteeringContext.IsRecorded(turn, index - initialInputCount - 1, item)) continue;
+            // Host context has no user-facing message or tool invocation.
+            if (role == "developer" && (index <= initialInputCount ||
+                turn.RetainedContextMetadata?.Any(m => m.Output && m.Index == index - initialInputCount - 1 &&
+                    m.Metadata.TryGetProperty("additional_context_set", out _)) == true)) continue;
             if (role == "user")
             {
                 var content = new JsonArray();

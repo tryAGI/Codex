@@ -111,7 +111,7 @@ public sealed class ThreadRpcTests
         internal Func<string, JsonElement, Task>? NotificationHook;
         internal Func<CodexThreadConfigurationContext, CancellationToken, Task<CodexThreadConfigurationSnapshot>>? ConfigurationSource;
         internal Fixture() => Store = new(Storage, "account");
-        internal CodexThreadRpc Host(bool brokenNotifications = false) => new(Store, _ => Storage.List(Store), Defaults,
+        internal CodexThreadRpc Host(bool brokenNotifications = false, bool allowApplication = false) => new(Store, _ => Storage.List(Store), Defaults,
             async (run, started, ct) =>
             {
                 LastControl = run.Control;
@@ -141,7 +141,10 @@ public sealed class ThreadRpcTests
                     Terminals.GetOrAdd(value.GetProperty("threadId").GetString() ?? throw new InvalidDataException(), _ => Signal()).TrySetResult();
                 }
                 return brokenNotifications ? Task.FromException(new IOException("subscriber disconnected")) : NotificationHook?.Invoke(method, value) ?? Task.CompletedTask;
-            }, validateOptions: OptionValidator, configurationSource: ConfigurationSource);
+            }, validateOptions: OptionValidator, configurationSource: ConfigurationSource)
+            {
+                AuthorizeApplicationContext = allowApplication ? (_, key, value) => key == "app" && value == "allowed" : null,
+            };
     }
     private sealed class Borrowed(Provider provider) : HttpMessageHandler
     {
@@ -157,6 +160,58 @@ public sealed class ThreadRpcTests
     }
     private static JsonElement Input(Guid id, string text = "hello") => Args(new JsonObject
     { ["threadId"] = id.ToString(), ["input"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }) });
+
+    [Fact]
+    public async Task AdditionalContextRequiresExplicitDeveloperAuthority()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture(); var host = f.Host(); var id = await Create(host);
+        var args = JsonNode.Parse(Input(id).GetRawText())?.AsObject() ?? throw new InvalidDataException();
+        foreach (var context in new[]
+        {
+            """{"app":{"kind":"application","value":"allowed"}}""",
+            """{"file":{"kind":"untrusted","name":"bad name","value":"data"}}""",
+            """{"key":{"kind":"unknown","value":"data"}}""",
+        })
+        {
+            args["additionalContext"] = JsonNode.Parse(context);
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start", Args(args), ct));
+        }
+        Assert.Empty(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task AdditionalContextSurvivesOmissionUntilReplacementOrClear()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture(); var host = f.Host(allowApplication: true); var id = await Create(host);
+        var history = new List<CodexRetainedContextEntry>();
+        async Task<JsonElement[]> Submit(string? context)
+        {
+            var args = JsonNode.Parse(Input(id).GetRawText())?.AsObject() ?? throw new InvalidDataException();
+            if (context is not null) args["additionalContext"] = JsonNode.Parse(context);
+            f.Completed = Signal();
+            await host.InvokeAsync("turn/start", Args(args), ct);
+            await f.Completed.Task.WaitAsync(Timeout, ct);
+            var turn = (await f.Store.ReadAsync(id, ct)).Turns[^1];
+            Assert.Equal("completed", turn.Status);
+            Assert.DoesNotContain(turn.Dispatches, d => d.Kind == "tool");
+            history.AddRange(turn.Input.Select((item, index) => new CodexRetainedContextEntry(item,
+                turn.RetainedContextMetadata?.SingleOrDefault(m => !m.Output && m.Index == index)?.Metadata)));
+            return CodexRetainedContext.Select(history, new() { MaximumTokens = 0 }).Entries.Select(e => e.Item).ToArray();
+        }
+
+        var first = await Submit("""{"app":{"kind":"application","value":"allowed"},"my file":{"kind":"untrusted","value":"data"}}""");
+        Assert.Equal("developer", first[0].GetProperty("role").GetString());
+        Assert.Equal("<app>allowed</app>", first[0].GetProperty("content")[0].GetProperty("text").GetString());
+        Assert.Equal("my_file", first[1].GetProperty("name").GetString());
+        Assert.False(first[1].TryGetProperty("call_id", out _));
+        Assert.DoesNotContain("additional_context_set", Assert.Single(f.Provider.Requests).GetRawText());
+        Assert.Equal(2, (await Submit(null)).Length);
+        var next = Assert.Single(await Submit("""{"file":{"kind":"untrusted","value":"new"}}"""));
+        Assert.Equal("new", next.GetProperty("output").GetString());
+        Assert.Empty(await Submit("{}"));
+    }
 
     [Fact]
     public async Task InlineToolAudioReachesProviderWithoutFetchingFiles()
@@ -2435,6 +2490,7 @@ public sealed class ThreadRpcTests
         var turn = start.GetProperty("turn").GetProperty("id").GetString();
         await requested.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         var steering = (JsonObject)(JsonNode.Parse(Input(id, "second").GetRawText()) ?? throw new InvalidDataException()); steering["expectedTurnId"] = turn; steering["clientUserMessageId"] = "client-second";
+        steering["additionalContext"] = JsonNode.Parse("""{"selection":{"kind":"untrusted","value":"selected words"}}""");
         var receipt = await host.InvokeAsync("turn/steer", Args(steering), ct: TestContext.Current.CancellationToken); Assert.Equal(turn, receipt.GetProperty("turnId").GetString());
         var update = await host.InvokeAsync("turn/settings/update", Args(new JsonObject { ["threadId"] = id.ToString(), ["turnId"] = turn,
             ["model"] = "test-new", ["effort"] = "high", ["summary"] = "concise", ["serviceTier"] = "priority" }), ct: TestContext.Current.CancellationToken);
@@ -2454,7 +2510,9 @@ public sealed class ThreadRpcTests
         Assert.Equal(1, f.Events.Count(e => e.Method == "turn/started")); Assert.Equal(1, f.Events.Count(e => e.Method == "turn/completed"));
         Assert.Contains(f.Events, e => e.Method == "item/started"); Assert.Contains(f.Events, e => e.Method == "item/completed");
         var items = await host.InvokeAsync("thread/items/list", Args(new JsonObject { ["threadId"] = id.ToString(), ["turnId"] = turn, ["sortDirection"] = "asc" }), ct: TestContext.Current.CancellationToken);
-        Assert.Equal(4, items.GetProperty("data").GetArrayLength());
+        Assert.Contains("selected words", request.GetProperty("input").GetRawText());
+        Assert.True(Assert.Single(saved.Turns[0].RetainedContextMetadata ?? []).Output);
+        Assert.Equal(5, items.GetProperty("data").GetArrayLength());
     }
 
     [Fact]
