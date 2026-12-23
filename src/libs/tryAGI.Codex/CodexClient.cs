@@ -281,9 +281,10 @@ public sealed partial class CodexClient : IDisposable
         return CodexRealtimeProtocol.RealtimeSocketUri(backend, protocol, model, queryParameters: queryParameters);
     }
 
-    private async Task<HttpRequestMessage> RequestAsync(string path, JsonObject body, CancellationToken ct)
+    private async Task<HttpRequestMessage> RequestAsync(string path, JsonObject body, CancellationToken ct, Action<string>? mark = null)
     {
         var auth = await credentials.GetCredentialsAsync(ct).ConfigureAwait(false);
+        mark?.Invoke("request.credentials_ready");
         var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BackendBaseUri.AbsoluteUri.TrimEnd('/') + "/" + path))
         {
             Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),

@@ -110,6 +110,27 @@ public sealed partial class CodexClient
 {
     private readonly CodexResponsesRouting responsesRouting = new();
 
+    /// <summary>Open an authenticated independent transport without sending any input or response.create.
+    /// Returns false if the upgrade is unavailable. The next request still validates credentials and admission.</summary>
+    public async Task<bool> ConnectResponsesAsync(CodexResponsesWebSocketSession session, string model,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        if (!session.IndependentRequests) throw new ArgumentException("Independent session required.", nameof(session));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(options.RequestTimeout);
+        using var request = await RequestAsync("responses", new JsonObject(), deadline.Token).ConfigureAwait(false);
+        var routing = new CodexResponsesRouting();
+        var generation = routing.Prepare(request, null);
+        request.Headers.Accept.ParseAdd("text/event-stream");
+        using var lease = await session.OpenAsync(request, routing, generation, options.MaximumMessageBytes,
+            deadline.Token, model: model).ConfigureAwait(false);
+        if (lease is null) return false;
+        lease.KeepConnected();
+        return true;
+    }
+
     /// <summary>Native Codex Responses SSE or optional WebSocket stream, using ChatGPT OAuth.</summary>
     public async IAsyncEnumerable<CodexResponseEvent> StreamResponseAsync(CodexResponseOptions settings,
         IReadOnlyList<JsonElement> input, [EnumeratorCancellation] CancellationToken cancellationToken = default,
@@ -204,7 +225,12 @@ public sealed partial class CodexClient
         using var transportDeadline = new CancellationTokenSource(options.RequestTimeout);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, transportDeadline.Token);
         requestCancellation = deadline.Token;
-        using var request = await RequestAsync("responses", body, deadline.Token).ConfigureAwait(false);
+        // Preserve the established SSE event sequence. Independent socket
+        // consumers need the finer split to measure preparation before reuse.
+        Action<string>? markPreparation = settings.WebSocketSession?.IndependentRequests == true
+            ? phase => diagnostics.Mark(phase) : null;
+        markPreparation?.Invoke("request.body_ready");
+        using var request = await RequestAsync("responses", body, deadline.Token, markPreparation).ConfigureAwait(false);
         identity?.ApplyHeaders(request, settings.RequestKind);
         var routing = settings.WebSocketSession?.IndependentRequests == true ? new CodexResponsesRouting() : responsesRouting;
         var routingGeneration = routing.Prepare(request, identity);

@@ -89,6 +89,31 @@ public sealed class CodexResponsesWebSocketTests
     }
 
     [Fact]
+    public async Task ConnectOnlySendsNothingAndFirstIndependentRequestReusesTheHandshake()
+    {
+        var socket = new Socket(Completed("first"));
+        var count = 0;
+        await using var session = new CodexResponsesWebSocketSession((_, _) =>
+        {
+            count++;
+            return Task.FromResult<CodexResponsesWebSocketSession.Connection?>(new(socket));
+        }) { IndependentRequests = true };
+        using var client = new CodexClient(new Credentials());
+        var ct = TestContext.Current.CancellationToken;
+        Assert.True(await client.ConnectResponsesAsync(session, "model", ct));
+        Assert.True(await client.ConnectResponsesAsync(session, "model", ct));
+        Assert.Empty(socket.Frames);
+        var settings = new CodexResponseOptions("model", "instructions") { Identity = Identity, WebSocketSession = session };
+        var points = new List<CodexResponseDiagnostic>();
+        await foreach (var _ in client.StreamResponseAsync(settings, [User], ct, points.Add)) { }
+        Assert.Single(socket.Frames);
+        Assert.Equal(1, count);
+        Assert.Contains(points, p => p.Phase == "transport.reused");
+        Assert.Contains(points, p => p.Phase == "request.body_ready");
+        Assert.Contains(points, p => p.Phase == "request.credentials_ready");
+    }
+
+    [Fact]
     public async Task IndependentRequestsShareOnlyTheSocketAndKeepEachTurnIdentity()
     {
         var first = new Socket(Completed("one"), Completed("two"));

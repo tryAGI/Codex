@@ -390,6 +390,13 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
 
         internal bool ConsumeLateDrainAcknowledgement(string id) => owner.pendingDrainAcknowledgements.Remove(id);
 
+        internal void KeepConnected()
+        {
+            if (!owner.IndependentRequests) throw new InvalidOperationException();
+            if (!Reused) owner.lastCompletion = owner.clock.GetTimestamp();
+            completed = true;
+        }
+
         internal void Complete(JsonObject body, string id, IReadOnlyList<JsonElement> output,
             bool pendingDrainAcknowledgement = false)
         {
