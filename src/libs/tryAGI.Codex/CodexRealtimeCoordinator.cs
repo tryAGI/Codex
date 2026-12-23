@@ -23,6 +23,10 @@ public sealed record CodexRealtimeCoordinatorOptions
     public bool ClientManagedHandoffs { get; init; }
     /// <summary>Allow PCM on the control connection only when the host owns direct audio transport.</summary>
     public bool DirectAudio { get; init; }
+
+    /// <summary>Optional direct PCM playback. Send local speech onset to the same buffer and
+    /// call BeginResponse only after identifying a new response. Observers remain telemetry.</summary>
+    public CodexRealtimePlayback? Playback { get; init; }
     /// <summary>Maximum inference requests in one native reasoning turn.</summary>
     public int MaximumReasoningRequests { get; init; } = 8;
     /// <summary>V3 reasoning feedback channel selection.</summary>
@@ -304,9 +308,14 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
             pump = controller.PumpAsync((item, _) =>
         {
             var delegation = item.Delegation;
-            var audio = audioObserver is null ? null : item.Audio;
+            var playback = options.Playback;
+            if (playback is not null && !item.StaleForFeedback && item.SpeechStarted is not null)
+                playback.SpeechStarted();
+            var writer = playback?.Current;
+            var audio = audioObserver is null && writer is null ? null : item.Audio;
+            if (audio is not null && !item.StaleForFeedback) writer?.Write(audio);
             var observe = observer is not null && (!exclusiveAudio || audio is null);
-            var observeAudio = audio is not null && (!exclusiveAudio || !item.StaleForFeedback);
+            var observeAudio = audioObserver is not null && audio is not null && (!exclusiveAudio || !item.StaleForFeedback);
             if (delegation is null && !observe && !observeAudio) return Task.CompletedTask;
             var bytes = Encoding.UTF8.GetByteCount(item.Payload.GetRawText());
             if (delegation is not null)

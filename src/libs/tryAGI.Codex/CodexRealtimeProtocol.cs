@@ -38,7 +38,7 @@ public sealed record CodexRealtimeSessionOptions(string Instructions)
     private string? voice;
     private bool voiceSpecified;
 
-    /// <summary>Realtime model. Unset or null selects the Rust default for <see cref="Protocol"/>.</summary>
+    /// <summary>Realtime model. Unset or null selects the SDK default for <see cref="Protocol"/>.</summary>
     [System.Diagnostics.CodeAnalysis.AllowNull]
     public string Model { get => model ?? CodexProtocolCatalog.GetDefaultRealtimeModel(Protocol); init => model = value; }
 

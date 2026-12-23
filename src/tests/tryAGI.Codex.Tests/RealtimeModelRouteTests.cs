@@ -102,6 +102,7 @@ public sealed class RealtimeModelRouteTests
     [Theory]
     [InlineData("gpt-live-1-codex")]
     [InlineData("gpt-live-1.1-codex")]
+    [InlineData("gpt-live-1.2")]
     [InlineData("gpt-live-2-codex")]
     public void LiveCallPreservesExplicitModelWithoutAssumingProviderIdentity(string model)
     {
@@ -117,9 +118,9 @@ public sealed class RealtimeModelRouteTests
     [InlineData("v1", true, "gpt-realtime-1.5", "cove")]
     [InlineData("v1", false, "gpt-realtime-1.5", "cove")]
     [InlineData("v2", false, "gpt-realtime-1.5", "marin")]
-    [InlineData("v3", true, "gpt-live-1.1-codex", "cove")]
-    [InlineData("v3", false, "gpt-live-1.1-codex", "marin")]
-    public void RustDefaultsFollowVersionAndDestination(string protocol, bool chatGptCall, string model, string voice)
+    [InlineData("v3", true, "gpt-live-1.2", "cove")]
+    [InlineData("v3", false, "gpt-live-1.2", "marin")]
+    public void SdkDefaultsFollowVersionAndDestination(string protocol, bool chatGptCall, string model, string voice)
     {
         var options = new CodexRealtimeSessionOptions("instructions") { Protocol = protocol };
         var wire = protocol == "v2" ? CodexRealtimeGaProtocol.Session(options) : CodexRealtimeProtocol.Session(options, chatGptCall);

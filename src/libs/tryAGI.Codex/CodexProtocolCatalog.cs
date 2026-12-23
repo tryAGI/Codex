@@ -8,8 +8,8 @@ public static class CodexProtocolCatalog
     private static readonly JsonElement Baseline = Read();
     /// <summary>Default voice of a ChatGPT Codex realtime V3 WebRTC call.</summary>
     public static string DefaultVoice => (Baseline.GetProperty("defaultVoice").GetString() ?? throw new InvalidDataException("Required data was null."));
-    /// <summary>Default V3 realtime model.</summary>
-    public static string DefaultRealtimeModel => (Baseline.GetProperty("defaultRealtimeModel").GetString() ?? throw new InvalidDataException("Required data was null."));
+    /// <summary>SDK V3 default. Snapshot retains the reviewed upstream Rust selection.</summary>
+    public static string DefaultRealtimeModel => "gpt-live-1.2";
     /// <summary>Built-in voices of Codex realtime V3.</summary>
     public static IReadOnlyList<string> Voices { get; } = Array.AsReadOnly(Baseline.GetProperty("voices")
         .EnumerateArray().Select(x => (x.GetString() ?? throw new InvalidDataException("Required data was null."))).ToArray());
