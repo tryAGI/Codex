@@ -113,6 +113,27 @@ public sealed class RealtimeModelRouteTests
         Assert.Null(new CodexRealtimeModelIdentity().Read(model).ConfirmedModel);
     }
 
+    // Rust's pinned model is still available as an explicit override. The SDK's
+    // unconfigured V3 route is tested independently below.
+    [Theory]
+    [InlineData("v1", true, "gpt-realtime-1.5", "cove")]
+    [InlineData("v1", false, "gpt-realtime-1.5", "cove")]
+    [InlineData("v2", false, "gpt-realtime-1.5", "marin")]
+    [InlineData("v3", true, "gpt-live-1.1-codex", "cove")]
+    [InlineData("v3", false, "gpt-live-1.1-codex", "marin")]
+    public void RustDefaultsFollowVersionAndDestination(string protocol, bool chatGptCall, string model, string voice)
+    {
+        var key = protocol == "v3" ? "defaultRealtimeModel" : "defaultLegacyRealtimeModel";
+        var reviewed = CodexProtocolCatalog.Snapshot.GetProperty(key).GetString();
+        Assert.Equal(model, reviewed);
+        var options = new CodexRealtimeSessionOptions("instructions") { Protocol = protocol, Model = reviewed };
+        var wire = protocol == "v2" ? CodexRealtimeGaProtocol.Session(options) : CodexRealtimeProtocol.Session(options, chatGptCall);
+        Assert.Equal(model, wire["model"]?.GetValue<string>());
+        Assert.Equal(voice, options.ResolveVoice(chatGptCall));
+        if (protocol == "v3") Assert.False(wire.ContainsKey("audio"));
+        else Assert.Equal(voice, wire["audio"]?["output"]?["voice"]?.GetValue<string>());
+    }
+
     // Rust v0.179.0 omits V3 audio entirely unless an SDK override is requested.
     [Theory]
     [InlineData("v1", true, "gpt-realtime-1.5", "cove")]
