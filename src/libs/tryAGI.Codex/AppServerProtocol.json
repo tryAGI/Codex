@@ -1,5 +1,5 @@
 {
-  "version": "0.179.0",
+  "version": "0.180.0",
   "clientRequests": [
     "account/bedrock/checkGovCloudRequirements",
     "account/bedrock/discover",
@@ -11,6 +11,7 @@
     "account/login/cancel",
     "account/login/start",
     "account/logout",
+    "account/organizationMessages/dismiss",
     "account/rateLimitResetCredit/consume",
     "account/rateLimits/read",
     "account/read",
