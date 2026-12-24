@@ -10,9 +10,9 @@ public sealed class AppServerProtocolCatalogTests
     public void NativeAndRealtimeDefaultsShareTheReviewedUpstreamPin()
     {
         var snapshot = CodexProtocolCatalog.Snapshot;
-        Assert.Equal("rust-v0.179.0", snapshot.GetProperty("reviewedRelease").GetString());
+        Assert.Equal("rust-v0.180.0", snapshot.GetProperty("reviewedRelease").GetString());
         Assert.Equal(snapshot.GetProperty("reviewedRelease").GetString(), snapshot.GetProperty("realtimeDefaultsReviewedRelease").GetString());
-        Assert.Equal("def35dcf1e9d26e96d542cbe87d9db15d088cb6b", snapshot.GetProperty("upstreamCommit").GetString());
+        Assert.Equal("cc8ab2ea5654c15673ca3095fee461c88429a0c3", snapshot.GetProperty("upstreamCommit").GetString());
         Assert.Equal(snapshot.GetProperty("upstreamCommit").GetString(), snapshot.GetProperty("realtimeDefaultsUpstreamCommit").GetString());
     }
 

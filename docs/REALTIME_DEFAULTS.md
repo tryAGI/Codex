@@ -19,4 +19,4 @@ To keep the previous V3 wire behavior, set Voice explicitly for each route.
 Existing-call attachments do not apply session configuration. A requested model
 or voice does not establish what the provider actually used.
 
-Rust 0.179.0 selects gpt-live-1.1-codex for V3. Set Model explicitly to use that upstream default.
+Rust 0.180.0 still selects gpt-live-1.1-codex for V3. Set Model explicitly to use that upstream default.

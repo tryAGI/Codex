@@ -1,6 +1,6 @@
 # Protocol provenance
 
-Reviewed upstream: OpenAI Codex `def35dcf1e9d26e96d542cbe87d9db15d088cb6b` (`rust-v0.179.0`).
+Reviewed upstream: OpenAI Codex `cc8ab2ea5654c15673ca3095fee461c88429a0c3` (`rust-v0.180.0`).
 This fingerprint is the source-review target for the supported SDK contracts; it is not a
 full functional or live-provider parity certificate.
 Every file listed below is fingerprinted in `ProtocolBaseline.json`, and a daily workflow opens a
@@ -14,6 +14,19 @@ python3 scripts/check-upstream-protocol.py --self-test
 
 This checks stable-tag selection and report generation without network access or changes to the
 reviewed protocol baseline. The regular check and update commands still require upstream access.
+
+## Rust 0.180.0 scoped source review (#191)
+
+[Upstream changes](https://github.com/openai/codex/compare/rust-v0.179.0...rust-v0.180.0)
+affected 10 of 36 tracked sources. None of them adds or removes a wire symbol, and no
+realtime source changed.
+
+| Rust area | Native behavior reviewed |
+| --- | --- |
+| Responses completion | Rust now carries "interrupted" on its completed event. CodexResponseEvent.Interrupted already reports the same terminal, and an unexpected response.incomplete still fails closed. |
+| Turn loop and compaction | Rust now reserves room for the incoming text before a turn. CodexThreadCompaction.ShouldCompact already counts the upcoming input. The new foreground fallback is a Rust scheduling choice. |
+| Client | Access programs pinned to a saved owner are a Rust host service and stay outside the native subset. Sampling lineage metadata is sent to internal providers only and is not emitted. |
+| Models, protocol, turn input and history | Shared string storage needs no wire change. MCP progress, message file environment and the output kind are additive optional fields of the App Server catalog. Keeping both structured and plain MCP content is an opt-in Rust mode; the host supplies tool output to this SDK. |
 
 ## Rust 0.179.0 scoped source review (#189)
 

@@ -1,6 +1,6 @@
 # Independent global Rust parity (#62 / #67)
 
-Acceptance baseline: rust-v0.179.0, commit def35dcf1e9d26e96d542cbe87d9db15d088cb6b. This independent acceptance inventory remains separate from the packaged 0.179.0 source pin; the source-review fingerprint does not certify the global parity matrix.
+Acceptance baseline: rust-v0.179.0, commit def35dcf1e9d26e96d542cbe87d9db15d088cb6b. This independent acceptance inventory remains separate from the packaged 0.180.0 source pin; the source-review fingerprint does not certify the global parity matrix.
 
 The [0.172.0 inventory and review overlays](https://github.com/tryAGI/Codex/tree/c133cc002a06486602db5bcf75c2058201867540/docs)
 remain available with their original receipts. The new inventory starts with pending
