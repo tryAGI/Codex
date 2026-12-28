@@ -230,6 +230,57 @@ public sealed class RealtimeSessionControllerTests
         Assert.Null(controller.Connection);
     }
 
+    // Rust 0.180 core/tests/suite/realtime_attachment.rs:
+    // attachment_deadline_releases_a_pending_handshake and
+    // cancelled_attachments_release_the_queue_and_preserve_the_next_call.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(bool deadline)
+    {
+        var (_, store, thread) = await Detached();
+        using var factory = new Factory();
+        using var late = new DirectRealtimeTestSocket();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        using var watchdog = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        watchdog.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = watchdog.Token;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var held = new TaskCompletionSource<CodexRealtimeAttachedCall>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempts = 0;
+        Task<CodexRealtimeAttachedCall> Join(CodexRealtimeAttachRequest request, CancellationToken ct)
+        {
+            if (++attempts > 1) return factory.Join(request, ct);
+            entered.SetResult();
+            return held.Task;
+        }
+        var policy = deadline ? Policy with { Timeout = TimeSpan.FromSeconds(1) } : Policy;
+        await using var controller = new CodexRealtimeSessionController(store, thread.Id, "session", "owner", Join, policy);
+        var pending = controller.AttachAsync(stop.Token);
+        try
+        {
+            await entered.Task.WaitAsync(token);
+            if (!deadline) await stop.CancelAsync();
+            Assert.Equal(CodexRealtimeLifecycleStatus.Cancelled, await pending.WaitAsync(token));
+            Assert.Null(controller.Connection);
+            Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await controller.RecoverAsync(
+                (_, _) => Task.FromResult(CodexRealtimeRecoveryDecision.Open), cancellationToken: token));
+        }
+        finally
+        {
+            held.TrySetResult(new CodexRealtimeAttachedCall("rtc_test", new CodexRealtimeConnection(late, 8192, "v3")));
+        }
+        while (Volatile.Read(ref late.Disposals) == 0) await Task.Delay(10, token);
+        Assert.Equal(1, late.Disposals);
+        Assert.Equal(0, late.CloseCommands);
+        var current = controller.Connection;
+        Assert.NotNull(current);
+        await current.AppendUserTextAsync("current only", token);
+        Assert.Contains("current only", await factory.Outgoing.Reader.ReadAsync(token));
+        Assert.False(late.Outgoing.Reader.TryRead(out _));
+        Assert.Equal(2, attempts);
+    }
+
     [Fact]
     public async Task AccountMismatchIsNotRetried()
     {

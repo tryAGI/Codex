@@ -488,6 +488,33 @@ public sealed class CodexRealtimeSessionController : IAsyncDisposable
         return CodexRealtimeLifecycleStatus.HistoryRecoveryRequired;
     }
 
+    // A caller-supplied transport may ignore cancellation during the handshake.
+    // Release the transition gate after fencing the journal. Only the abandoned
+    // factory owns a late result, never the next attachment or its media call.
+    private static async Task<T> AwaitHandshakeAsync<T>(Task<T> pending, CancellationToken ct)
+        where T : IAsyncDisposable
+    {
+        try { return await pending.WaitAsync(ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            _ = DisposeLateAsync(pending);
+            throw;
+        }
+
+        static async Task DisposeLateAsync(Task<T> task)
+        {
+            try
+            {
+                var abandoned = await task.ConfigureAwait(false);
+                await abandoned.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                // The abandoned transport can no longer publish into a session.
+            }
+        }
+    }
+
     private async Task<CodexRealtimeLifecycleStatus> AttachCoreAsync(CancellationToken ct)
     {
         var thread = await store.ReadAsync(threadId, ct).ConfigureAwait(false);
@@ -522,10 +549,10 @@ public sealed class CodexRealtimeSessionController : IAsyncDisposable
                 if (Session(thread).AttachmentId != attachmentId)
                     return CodexRealtimeLifecycleStatus.HistoryRecoveryRequired;
                 if (directConnect is not null)
-                    connection = await directConnect(new(threadId, sessionId, session.Protocol, thread.AccountId, attachmentId, deadline), ct).ConfigureAwait(false);
+                    connection = await AwaitHandshakeAsync(directConnect(new(threadId, sessionId, session.Protocol, thread.AccountId, attachmentId, deadline), ct), ct).ConfigureAwait(false);
                 else
                 {
-                    call = await connect!(new(session.CallId!, session.Protocol, thread.AccountId, attachmentId, deadline), ct).ConfigureAwait(false);
+                    call = await AwaitHandshakeAsync(connect!(new(session.CallId!, session.Protocol, thread.AccountId, attachmentId, deadline), ct), ct).ConfigureAwait(false);
                     connection = call.Connection;
                     if (call.CallId != session.CallId) throw new InvalidOperationException("Existing-call factory returned another call.");
                 }
