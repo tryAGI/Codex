@@ -40,13 +40,25 @@ public sealed partial class CodexThreadStore
     }
 
     /// <summary>The caller retains the proposed ID before awaiting creation, including uncertain writes.</summary>
-    public async Task<CodexThreadDocument> CreateAsync(Guid threadId, JsonElement effectiveSettings,
+    public Task<CodexThreadDocument> CreateAsync(Guid threadId, JsonElement effectiveSettings,
         CancellationToken cancellationToken = default)
+        => CreateInProjectAsync(threadId, effectiveSettings, null, cancellationToken);
+
+    internal async Task<CodexThreadDocument> CreateInProjectAsync(Guid threadId, JsonElement effectiveSettings,
+        string? projectId, CancellationToken cancellationToken)
     {
         Id(threadId);
         if (effectiveSettings.ValueKind != JsonValueKind.Object) throw new ArgumentException("Resolved thread settings must be an object.", nameof(effectiveSettings));
         var now = time.GetUtcNow();
-        var next = new CodexThreadDocument(1, threadId, accountId, 1, effectiveSettings.Clone(), now, now, []);
+        if (projectId is not null)
+        {
+            if (projectId.Length == 0) throw new ArgumentException("Project ID must not be empty.");
+            await RequireProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
+        }
+        var next = new CodexThreadDocument(1, threadId, accountId, 1, effectiveSettings.Clone(), now, now, [])
+        {
+            ProjectId = projectId
+        };
         return await PublishAsync(null, next, cancellationToken).ConfigureAwait(false);
     }
 

@@ -92,7 +92,7 @@ public sealed class ThreadRpcTests
             Assert.True(value.TryGetProperty(name.GetString() ?? throw new InvalidDataException(), out _), type + " missing " + name.GetString());
     }
 
-    private sealed class Storage : ICodexThreadProjectStorage
+    private sealed class Storage : ICodexProjectCatalogStorage
     {
         private readonly object gate = new();
         internal readonly Dictionary<Guid, JsonElement> Rows = [];
@@ -101,6 +101,40 @@ public sealed class ThreadRpcTests
         internal Action? AfterGoalAdmission;
         internal Action? AfterGoalToolSettlement;
         internal Func<Guid, JsonElement, Task<bool>>? AcknowledgeCommit;
+        private readonly Dictionary<string, CodexStoredProject> imports = [];
+        public Task<(CodexStoredProject Project, bool Created)> ImportProjectAsync(string accountId, string key,
+            CodexStoredProject proposed, IReadOnlyList<Guid> threads, Func<Guid, JsonElement, JsonElement> assign,
+            CancellationToken cancellationToken)
+        {
+            lock (gate)
+            {
+                if (accountId != "account") throw new ArgumentException();
+                if (imports.TryGetValue(key, out var prior)) return Task.FromResult((prior, false));
+                var writes = threads.ToDictionary(id => id, id => Rows.TryGetValue(id, out var row)
+                    ? assign(id, row) : throw new ArgumentException("Unknown project member."));
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var pair in writes) Rows[pair.Key] = pair.Value;
+                Project = proposed.Id;
+                imports.Add(key, proposed);
+                return Task.FromResult((proposed, true));
+            }
+        }
+        public Task<IReadOnlyList<Guid>> DeleteProjectAsync(string accountId, string projectId,
+            Func<Guid, JsonElement, JsonElement> clear, CancellationToken cancellationToken)
+        {
+            lock (gate)
+            {
+                if (accountId != "account" || Project != projectId) throw new ArgumentException();
+                var writes = Rows.Where(p => p.Value.TryGetProperty("projectId", out var project) &&
+                    project.GetString() == projectId).ToDictionary(p => p.Key, p => clear(p.Key, p.Value));
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var pair in writes) Rows[pair.Key] = pair.Value;
+                Project = null;
+                foreach (var key in imports.Where(p => p.Value.Id == projectId).Select(p => p.Key).ToArray())
+                    imports.Remove(key);
+                return Task.FromResult<IReadOnlyList<Guid>>(writes.Keys.ToArray());
+            }
+        }
         internal int Reads;
         internal string? Project;
         internal bool DeleteAfterPreflight;
@@ -212,6 +246,7 @@ public sealed class ThreadRpcTests
                 {
                     "thread/queue/changed" => "ThreadQueueChangedNotification",
                     "thread/goal/updated" => "ThreadGoalUpdatedNotification", "thread/goal/cleared" => "ThreadGoalClearedNotification",
+                    "project/changed" => "ProjectChangedNotification",
                     "thread/project/updated" => "ThreadProjectUpdatedNotification",
                     "thread/name/updated" => "ThreadNameUpdatedNotification", "thread/reverted" => "ThreadRevertedNotification",
                     "thread/archived" => "ThreadArchivedNotification", "thread/unarchived" => "ThreadUnarchivedNotification",
@@ -2485,6 +2520,80 @@ public sealed class ThreadRpcTests
         Assert.NotNull(saved.ArchivedAt);
         Assert.Equal("interrupted", Assert.Single(saved.Turns).Status);
         Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        var ephemeral = await f.Store.CreateAsync(Guid.NewGuid(), Json("""{"ephemeral":true}"""), ct);
+        JsonElement Import(string name, params Guid[] threads) => Args(new JsonObject
+        {
+            ["idempotencyKey"] = "desktop:fixture", ["name"] = name, ["roots"] = new JsonArray(),
+            ["metadata"] = new JsonObject { ["owner"] = "test" },
+            ["threads"] = new JsonArray(threads.Select(t => (JsonNode?)JsonValue.Create(t.ToString())).ToArray())
+        });
+        foreach (var invalid in new[] { id, ephemeral.Id, Guid.NewGuid() })
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("project/import", Import("Bad", id, invalid), ct));
+        Assert.Null(f.Storage.Project);
+        Assert.Null((await f.Store.ReadAsync(id, ct)).ProjectId);
+        Assert.Empty(f.Events);
+        var observed = new List<string?>();
+        f.NotificationHook = async (_, _) => observed.Add((await f.Store.ReadAsync(id, ct)).ProjectId);
+        var response = await host.InvokeAsync("project/import", Import(" Imported ", id), ct);
+        RequiredRoot(response, "ProjectImportResponse");
+        var project = response.GetProperty("project");
+        RequiredRoot(project, "Project");
+        Assert.Equal("Imported", project.GetProperty("name").GetString());
+        var assigned = project.GetProperty("id").GetString();
+        Assert.NotNull(assigned);
+        Assert.Equal(new[] { "project/changed", "thread/project/updated" }, f.Events.Select(e => e.Method));
+        Assert.Equal(new[] { assigned, assigned }, observed);
+        var cold = new Fixture(f.Storage);
+        var restarted = cold.Host();
+        var replay = await restarted.InvokeAsync("project/import", Import("Different", id), ct);
+        Assert.True(JsonElement.DeepEquals(response, replay));
+        Assert.Empty(cold.Events);
+        var fork = await restarted.InvokeAsync("thread/fork", Args(new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["ephemeral"] = true
+        }), ct);
+        Assert.Equal(assigned, fork.GetProperty("thread").GetProperty("projectId").GetString());
+        Assert.True(fork.GetProperty("thread").GetProperty("ephemeral").GetBoolean());
+        Assert.Single(f.Storage.Rows);
+        Assert.Equal(0, host.NotificationFailures);
+    }
+
+    [Fact]
+    public async Task DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var created = await host.InvokeAsync("project/create",
+            Json("""{"idempotencyKey":"pending","name":"Pending","roots":[]}"""), ct);
+        var project = created.GetProperty("project").GetProperty("id").GetString();
+        var filter = Args(new JsonObject { ["projectId"] = project });
+        var start = await host.InvokeAsync("thread/start", filter, ct);
+        var id = start.GetProperty("thread").GetProperty("id").GetGuid();
+        var unassigned = Json("""{"projectId":null}""");
+        Assert.Empty((await host.InvokeAsync("thread/list", unassigned, ct)).GetProperty("data").EnumerateArray());
+        Assert.Single((await host.InvokeAsync("thread/list", filter, ct)).GetProperty("data").EnumerateArray());
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/list", Json("""{"projectId":""}"""), ct));
+        await host.InvokeAsync("project/delete", filter, ct);
+        Assert.Null((await f.Store.ReadAsync(id, ct)).ProjectId);
+        await host.InvokeAsync("turn/start", Input(id), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var persisted = await new CodexThreadStore(f.Storage, "account").ReadAsync(id, ct);
+        Assert.Equal("completed", Assert.Single(persisted.Turns).Status);
+        Assert.Null(persisted.ProjectId);
+        Assert.Single((await host.InvokeAsync("thread/list", unassigned, ct)).GetProperty("data").EnumerateArray());
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/list", filter, ct));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/start", filter, ct));
+        Assert.Equal(0, host.NotificationFailures);
     }
 
     [Fact]

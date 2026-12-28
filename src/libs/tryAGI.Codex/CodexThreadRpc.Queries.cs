@@ -34,7 +34,7 @@ public sealed partial class CodexThreadRpc
 
     private async Task<JsonElement> ListAsync(JsonElement p, bool onlyLoaded, CancellationToken ct)
     {
-        ValidateFields(p, onlyLoaded ? ["cursor", "limit"] : ["cursor", "limit", "sortKey", "sortDirection", "cwd", "searchTerm", "sectionId", "modelProviders", "archived", "sourceKinds", "originators", "useStateDbOnly",
+        ValidateFields(p, onlyLoaded ? ["cursor", "limit"] : ["cursor", "limit", "sortKey", "sortDirection", "cwd", "searchTerm", "sectionId", "projectId", "modelProviders", "archived", "sourceKinds", "originators", "useStateDbOnly",
             "includedThreadIds", "excludedThreadIds", "currentAccountOnly"]);
         var included = ThreadIdFilter(p, "includedThreadIds");
         var excluded = ThreadIdFilter(p, "excludedThreadIds");
@@ -49,6 +49,13 @@ public sealed partial class CodexThreadRpc
         if (onlyLoaded) selected = selected.Where(d => loaded.ContainsKey(d.Id));
         if (included is not null) selected = selected.Where(d => included.Contains(d.Id));
         if (excluded is not null) selected = selected.Where(d => !excluded.Contains(d.Id));
+        if (p.TryGetProperty("projectId", out _))
+        {
+            var project = Text(p, "projectId");
+            if (project is "") throw Invalid("Project filter must not be empty.");
+            await store.RequireProjectAsync(project ?? "", ct).ConfigureAwait(false);
+            selected = selected.Where(d => d.ProjectId == project);
+        }
         if (p.TryGetProperty("sectionId", out _))
         {
             var section = Text(p, "sectionId");

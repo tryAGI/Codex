@@ -13,6 +13,46 @@ public sealed partial class CodexThreadStore
         return ChangeAsync(threadId, expectedRevision, thread => RequireUnarchived(thread) with { Name = normalized }, cancellationToken);
     }
 
+    private ICodexProjectCatalogStorage ProjectCatalog => storage as ICodexProjectCatalogStorage
+        ?? throw new CodexThreadRpcException(-32601, "Atomic project storage is not configured.");
+
+    private JsonElement AssignProject(Guid id, JsonElement body, string? expected, string? project)
+    {
+        var thread = Decode(body);
+        RequireDurableThread(thread);
+        if (thread.Id != id || expected is not null && expected != thread.ProjectId)
+            throw new CodexThreadConflictException();
+        var next = Encode(thread with { ProjectId = project, Revision = checked(thread.Revision + 1) },
+            reserveRealtimeClosure: true);
+        _ = Decode(next);
+        return next;
+    }
+
+    internal Task<(CodexStoredProject Project, bool Created)> ImportProjectAsync(string key, string name,
+        string[] roots, Dictionary<string, string> metadata, Guid[] threads, CancellationToken ct)
+    {
+        var now = time.GetUtcNow().ToUnixTimeSeconds();
+        var proposed = new CodexStoredProject(Guid.CreateVersion7().ToString(), name, roots, metadata, now, now);
+        return ProjectCatalog.ImportProjectAsync(accountId, key, proposed, threads,
+            (id, body) => AssignProject(id, body, null, proposed.Id), ct);
+    }
+
+    internal async Task<IReadOnlyList<Guid>> DeleteProjectAsync(string project, CancellationToken ct)
+    {
+        var changed = await ProjectCatalog.DeleteProjectAsync(accountId, project,
+            (id, body) => AssignProject(id, body, project, null), ct).ConfigureAwait(false);
+        lock (ephemeralGate)
+        {
+            foreach (var pair in ephemeral.ToArray())
+            {
+                var thread = Decode(pair.Value);
+                if (thread.ProjectId == project)
+                    ephemeral[pair.Key] = Encode(thread with { ProjectId = null, Revision = checked(thread.Revision + 1) });
+            }
+        }
+        return changed;
+    }
+
     internal async Task RequireProjectAsync(string projectId, CancellationToken ct)
     {
         if (storage is not ICodexThreadProjectStorage projects)

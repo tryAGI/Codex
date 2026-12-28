@@ -65,7 +65,8 @@ public sealed partial class CodexThreadRpc(
     private readonly SemaphoreSlim admission = new(1, 1);
     private bool stopping;
     /// <summary>Returns <see langword="true"/> for the thread and turn methods this host serves.</summary>
-    public static bool Handles(string method) => method is "thread/start" or "thread/resume" or "thread/fork"
+    public static bool Handles(string method) => method is "project/create" or "project/import" or "project/delete"
+        or "thread/start" or "thread/resume" or "thread/fork"
         or "thread/list" or "thread/loaded/list" or "thread/read" or "thread/turns/list" or "thread/items/list" or "thread/items/read" or "thread/name/set" or "thread/metadata/update" or "thread/revert" or "thread/archive" or "thread/unarchive" or "thread/delete" or "thread/readState/update"
         or "thread/queue/add" or "thread/queue/list" or "thread/queue/update" or "thread/queue/delete" or "thread/queue/reorder" or "thread/queue/start"
         or "thread/goal/set" or "thread/goal/get" or "thread/goal/clear"
@@ -90,6 +91,7 @@ public sealed partial class CodexThreadRpc(
         {
             return method switch
             {
+                "project/create" or "project/import" or "project/delete" => await ChangeProjectAsync(method, p, ct).ConfigureAwait(false),
                 "thread/start" => await CreateAsync(p, ct).ConfigureAwait(false),
                 "thread/resume" => await ResumeAsync(p, ct).ConfigureAwait(false),
                 "thread/fork" => await ForkAsync(p, ct).ConfigureAwait(false),
@@ -151,14 +153,14 @@ public sealed partial class CodexThreadRpc(
 
     private async Task<JsonElement> CreateAsync(JsonElement p, CancellationToken ct)
     {
-        var settings = Object(await ResolveLifecycleAsync("thread/start", p, defaults, ["model", "modelProvider", "cwd", "baseInstructions", "developerInstructions", "approvalPolicy", "sandbox", "approvalsReviewer", "serviceTier", "personality", "config", "ephemeral", "serviceName", "sessionStartSource", "threadSource"], null, ct).ConfigureAwait(false));
+        var settings = Object(await ResolveLifecycleAsync("thread/start", p, defaults, ["model", "modelProvider", "cwd", "baseInstructions", "developerInstructions", "approvalPolicy", "sandbox", "approvalsReviewer", "serviceTier", "personality", "config", "ephemeral", "serviceName", "sessionStartSource", "threadSource", "projectId"], null, ct).ConfigureAwait(false));
         var id = Guid.CreateVersion7();
         settings["nativeSessionId"] = id.ToString();
         await admission.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             if (Volatile.Read(ref stopping)) throw new CodexThreadRpcException(-32010, "Native thread host is draining.");
-            var thread = await store.CreateAsync(id, Element(settings), ct).ConfigureAwait(false);
+            var thread = await store.CreateInProjectAsync(id, Element(settings), Text(p, "projectId"), ct).ConfigureAwait(false);
             loaded.TryAdd(thread.Id, 0);
             return Lifecycle(thread, false);
         }
@@ -210,7 +212,6 @@ public sealed partial class CodexThreadRpc(
         if (Flag(source.Settings, "ephemeral")) throw Invalid("Ephemeral threads have no stored fork source.");
         var deferGoal = Flag(p, "deferGoalContinuation");
         if (deferGoal && Flag(p, "ephemeral")) throw Invalid("deferGoalContinuation cannot be combined with ephemeral.");
-        if (Flag(p, "ephemeral") && !Flag(p, "excludeTurns")) throw Invalid("Ephemeral paginated forks require excludeTurns.");
         var settingsNode = Object(await ResolveLifecycleAsync("thread/fork", p, source.Settings, fields, source.Id, ct).ConfigureAwait(false));
         settingsNode["ephemeral"] = Flag(p, "ephemeral");
         var settings = Element(settingsNode);
