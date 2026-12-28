@@ -928,6 +928,78 @@ public sealed class ThreadAgentTests
     }
 
     [Fact]
+    public async Task NativeCoordinatorRejectsForeignBindingsBeforeTransportOrInference()
+    {
+        var (_, store, thread, auth, budget, server) = await Setup();
+        var agent = Agent(store, auth, budget, server);
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "rtc_call", "v3", "voice-owner", Ct);
+        var connections = 0;
+        var controller = new CodexRealtimeSessionController(store, thread.Id, "voice", "voice-owner",
+            (_, _) => { connections++; throw new InvalidOperationException("Unexpected transport."); });
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected executor."), (_, _) => Task.CompletedTask);
+        CodexRealtimeCoordinator Bind(Guid id, string session, string owner, string account)
+            => new(store, agent, rpc, controller, id, session, owner, account,
+                _ => throw new InvalidOperationException("Unexpected reasoning."), NoTools);
+        Assert.Throws<ArgumentException>(() => Bind(Guid.NewGuid(), "voice", "voice-owner", "account"));
+        Assert.Throws<ArgumentException>(() => Bind(thread.Id, "other", "voice-owner", "account"));
+        Assert.Throws<ArgumentException>(() => Bind(thread.Id, "voice", "other", "account"));
+        await using var coordinator = Bind(thread.Id, "voice", "voice-owner", "other");
+        await Assert.ThrowsAsync<CodexRealtimeAccountMismatchException>(() => coordinator.AttachAsync(Ct));
+        Assert.Equal(0, connections);
+        Assert.Empty(server.Requests);
+        Assert.Equal(thread.Revision, (await store.ReadAsync(thread.Id, Ct)).Revision);
+    }
+
+    [Fact]
+    public async Task FreshClientManagedSessionRecordsDelegationWithoutNativeInference()
+    {
+        var (_, store, thread, auth, budget, server) = await Setup();
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "rtc_call", "v3", "voice-owner", Ct);
+        using var client = new CodexClient(auth);
+        var incoming = Channel.CreateUnbounded<string>();
+        var outgoing = Channel.CreateUnbounded<string>();
+        var controller = new CodexRealtimeSessionController(store, thread.Id, "voice", "voice-owner",
+            (request, ct) => client.AttachExistingRealtimeCallAsync(request.CallId,
+                new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), request.Protocol, request.StartBefore, ct));
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected executor."), (_, _) => Task.CompletedTask);
+        await using var coordinator = new CodexRealtimeCoordinator(store, Agent(store, auth, budget, server), rpc, controller,
+            thread.Id, "voice", "voice-owner", "account", _ => throw new InvalidOperationException("Unexpected reasoning."),
+            NoTools, new() { ClientManagedHandoffs = true });
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(token));
+        var pump = coordinator.RunAsync(ct: token);
+        try
+        {
+            await coordinator.PumpReady.WaitAsync(token);
+            using var changes = store.SubscribeRuntimeObservations(thread.Id, capacity: 1);
+            await incoming.Writer.WriteAsync("""{"type":"delegation.created","item":{"type":"delegation","target":"client","id":"host-only","content":[{"type":"input_text","text":"client task"}]}}""", token);
+            while (true)
+            {
+                var snapshot = await store.ReadAsync(thread.Id, token);
+                var session = Assert.Single(snapshot.RealtimeSessions ?? []);
+                if (session.HandoffAdmissions is { Length: > 0 } admissions)
+                {
+                    var receipt = Assert.Single(admissions);
+                    Assert.Equal("host-only", receipt.HandoffId);
+                    Assert.Equal("rejected", receipt.State);
+                    Assert.Empty(snapshot.Turns);
+                    break;
+                }
+                await changes.Reader.ReadAsync(token);
+            }
+            Assert.Equal(CodexRealtimeLifecycleStatus.Detached, await coordinator.DetachAsync(token));
+            await pump.WaitAsync(token);
+            Assert.Null(coordinator.ReasoningFailure);
+            Assert.Empty(server.Requests);
+        }
+        finally { await deadline.CancelAsync(); }
+    }
+
+    [Fact]
     public async Task NativeCoordinatorKeepsAudioAndControlLiveDuringToolAndContinuesSameThread()
     {
         var (_, store, thread, auth, budget, server) = await Setup();
