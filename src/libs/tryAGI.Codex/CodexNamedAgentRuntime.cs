@@ -32,6 +32,13 @@ public sealed class CodexNamedAgentRuntime
         this.maximumConcurrentExecutions = maximumConcurrentExecutions;
     }
 
+    internal CodexThreadStore Store => store;
+    internal Guid Root => root;
+    internal IReadOnlyDictionary<Guid, CodexNamedAgentExecutionSnapshot> LocalInvocations()
+    {
+        lock (gate) return running.ToDictionary(entry => entry.Key, entry => entry.Value.Current);
+    }
+
     /// <summary>Number of locally reserved or running invocations. A reservation is held until
     /// its existing native runner and terminal observation have both settled.</summary>
     public int ActiveExecutions { get { lock (gate) return running.Count; } }

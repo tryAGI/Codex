@@ -206,6 +206,94 @@ public sealed class NamedAgentRuntimeTests
         Assert.Equal(tool == "followup_task" ? Turn : (Guid?)null, mail.FollowupOrigin?.TurnId);
     }
 
+    [Theory]
+    [InlineData("list_agents", "{}", true, true, 2)]
+    [InlineData("list_agents", "{}", false, true, 1)]
+    [InlineData("list_agents", "{\"path_prefix\":\"/root/oth\"}", true, true, 0)]
+    [InlineData("list_agents", "{\"path_prefix\":\"/root/other\"}", true, true, 1)]
+    [InlineData("list_agents", "{\"foreign\":true}", true, false, 0)]
+    [InlineData("interrupt_agent", "{\"target\":\"/root/other\"}", true, true, 0)]
+    [InlineData("interrupt_agent", "{\"target\":\"/root/other\"}", false, true, 0)]
+    [InlineData("interrupt_agent", "{\"target\":\"/root/worker\"}", true, false, 0)]
+    [InlineData("interrupt_agent", "{\"target\":\"/root\"}", true, false, 0)]
+    [InlineData("interrupt_agent", "{\"target\":\"/root/unknown\"}", true, false, 0)]
+    public async Task LiveAgentToolsResolveOnlyRegisteredTargets(string name, string input, bool active,
+        bool accepted, int expectedCount)
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        await using var db = await fixture.OpenAsync(create: true);
+        var store = Store(db);
+        await PrepareAsync(store, sibling: true);
+        var runtime = new CodexNamedAgentRuntime(store, Root, 2);
+        var tools = new CodexAgentToolsV2(runtime, Child, directMessages: false);
+        Assert.Equal(2, tools.Tools.Count);
+        var scoped = new CodexAgentToolsV2(runtime, Child, directMessages: true, toolNamespace: "team");
+        var definition = Assert.Single(scoped.Tools);
+        Assert.Equal("team", definition.GetProperty("name").GetString());
+        Assert.Equal(4, definition.GetProperty("tools").GetArrayLength());
+        using var other = new Provider();
+        var sibling = active ? runtime.RunWakeAsync(Request(Sibling, Id(40), Id(41)), Agent(store, other), NoTools, Ct) : null;
+        try
+        {
+            if (sibling is not null) await other.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            var wire = System.Text.Json.Nodes.JsonNode.Parse("""{"type":"response.completed","response":{"id":"tools","model":"child","output":[{"type":"function_call","id":"item","call_id":"control"}]}}""");
+            var item = wire?["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+            item["name"] = name;
+            item["arguments"] = input;
+            using var provider = new Provider(wire?.ToJsonString() ?? throw new InvalidDataException(), Success);
+            provider.Release.TrySetResult();
+            var request = Request(Child, Turn, Claim);
+            request = request with { Options = request.Options with { Tools = tools.Tools } };
+            CodexToolOutput? output = null;
+            var result = await runtime.RunWakeAsync(request, Agent(store, provider), async (call, ct) =>
+            {
+                Assert.True(tools.Handles(call));
+                Assert.False(scoped.Handles(call));
+                Assert.True(scoped.Handles(call with { Namespace = "team" }));
+                Assert.False(tools.Handles(call with { Name = "send_message" }));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tools.ExecuteAsync(call with { Input = " " }, ct));
+                output = await tools.ExecuteAsync(call, ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tools.ExecuteAsync(call, ct));
+                return output;
+            }, Ct);
+            Assert.NotNull(result);
+            Assert.NotNull(output);
+            Assert.Equal(accepted ? CodexToolOutcome.CompletedSuccess : CodexToolOutcome.CompletedUnsuccessful, output.Outcome);
+            var artifacts = Assert.Single(result.Thread.Turns).NativeBackingArtifacts ?? [];
+            if (accepted && name == "interrupt_agent")
+            {
+                Assert.Equal(active ? "running" : "not_found", Json(output.Text).GetProperty("previous_status").GetString());
+                var activity = Assert.Single(artifacts);
+                Assert.Equal("control", activity.SourceDispatchId);
+                Assert.Equal("interrupted", activity.Item.GetProperty("kind").GetString());
+                Assert.Equal(Sibling.ToString(), activity.Item.GetProperty("agentThreadId").GetString());
+                if (sibling is not null)
+                {
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sibling.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+                    Assert.Equal("interrupted", Assert.Single((await store.ReadAsync(Sibling, Ct)).Turns).Status);
+                }
+                else Assert.Empty((await store.ReadAsync(Sibling, Ct)).Turns);
+            }
+            else
+            {
+                Assert.Empty(artifacts);
+                if (sibling is not null) Assert.False(sibling.IsCompleted);
+                if (!accepted) return;
+                var agents = Json(output.Text).GetProperty("agents").EnumerateArray().ToArray();
+                Assert.Equal(expectedCount, agents.Length);
+                Assert.All(agents, entry => Assert.Equal("running", entry.GetProperty("agent_status").GetString()));
+                if (agents.Length > 0)
+                    Assert.Equal(active ? "/root/other" : "/root/worker", agents[0].GetProperty("agent_name").GetString());
+            }
+        }
+        finally
+        {
+            other.Release.TrySetResult();
+            if (sibling is not null && !sibling.IsCanceled) await sibling.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        }
+    }
+
     [Fact]
     public async Task UnloadedParentReceivesResultsInAcceptanceOrderAcrossRestart()
     {

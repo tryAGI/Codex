@@ -32,20 +32,23 @@ public sealed class CodexAgentMessageToolsV2
     }
 
     /// <summary>Function schemas for CodexResponseOptions.Tools, optionally namespaced.</summary>
-    public IReadOnlyList<JsonElement> Tools
+    public IReadOnlyList<JsonElement> Tools => Wrap(MessageDefinitions(), toolNamespace);
+
+    internal static JsonObject[] MessageDefinitions() =>
+    [
+        Definition("send_message", "Queue a message without starting an idle turn."),
+        Definition("followup_task", "Give an existing non-root agent another task."),
+    ];
+
+    internal static IReadOnlyList<JsonElement> Wrap(IEnumerable<JsonObject> definitions, string? toolNamespace)
     {
-        get
+        if (toolNamespace is null) return definitions.Select(Element).ToArray();
+        return [Element(new JsonObject
         {
-            var send = Definition("send_message", "Queue a message without starting an idle turn.");
-            var task = Definition("followup_task", "Give an existing non-root agent another task.");
-            if (toolNamespace is null) return [Element(send), Element(task)];
-            return [Element(new JsonObject
-            {
-                ["type"] = "namespace", ["name"] = toolNamespace,
-                ["description"] = "Communicate with agents in this task.",
-                ["tools"] = new JsonArray(send, task),
-            })];
-        }
+            ["type"] = "namespace", ["name"] = toolNamespace,
+            ["description"] = "Communicate with agents in this task.",
+            ["tools"] = new JsonArray(definitions.Cast<JsonNode>().ToArray()),
+        })];
     }
 
     private static JsonObject Definition(string name, string description) => new()
@@ -79,21 +82,8 @@ public sealed class CodexAgentMessageToolsV2
     public async Task<CodexToolOutput> ExecuteAsync(CodexToolCall call, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(call);
-        if (!Handles(call) || call.NativeArtifacts is not { } context || context.ThreadId != sender ||
-            context.CallId != call.Id || !ReferenceEquals(context.SourceStore, store) ||
-            context.SourceCall != (call with { NativeArtifacts = null }))
-            throw new InvalidOperationException("Expected the original admitted agent message call.");
-
-        await context.ClaimInvocationAsync(cancellationToken).ConfigureAwait(false);
-        var document = await store.ReadAsync(sender, cancellationToken).ConfigureAwait(false);
-        var turn = document.Turns.LastOrDefault();
-        if (document.AccountId != context.AccountId || turn is not { Status: "inProgress" } ||
-            turn.Id != context.TurnId || !turn.Dispatches.Any(d => d.CallId == call.Id &&
-                d.Kind == "tool" && d.State == "dispatching"))
-            throw new InvalidOperationException("The agent dispatch is no longer active.");
-        if (turn.Output.Any(item => CodexRealtimeProtocol.Text(item, "id") == call.Id))
-            throw new InvalidOperationException("Agent activity identity collides with a model item.");
-
+        if (!Handles(call)) throw new InvalidOperationException("Expected an agent message tool.");
+        var (context, turn) = await ClaimAsync(call, cancellationToken).ConfigureAwait(false);
         if (!TryRead(call.Input, out var target, out var message))
             return Error("Expected string arguments target and message.");
         if (string.IsNullOrWhiteSpace(message)) return Error("Empty message can't be sent to an agent");
@@ -123,6 +113,27 @@ public sealed class CodexAgentMessageToolsV2
             CodexThreadStore.NamedAgentActivityItem(recipient, "interacted", call.Id, null, null),
             cancellationToken).ConfigureAwait(false);
         return new(string.Empty) { Outcome = CodexToolOutcome.CompletedSuccess };
+    }
+
+    internal async Task<(CodexNativeToolArtifactContext Context, CodexStoredTurn Turn)> ClaimAsync(
+        CodexToolCall call, CancellationToken cancellationToken)
+    {
+        if (call.NativeArtifacts is not { } context || context.ThreadId != sender ||
+            context.CallId != call.Id || !ReferenceEquals(context.SourceStore, store) ||
+            context.SourceCall != (call with { NativeArtifacts = null }))
+            throw new InvalidOperationException("Expected the original admitted agent call.");
+
+        await context.ClaimInvocationAsync(cancellationToken).ConfigureAwait(false);
+        var document = await store.ReadAsync(sender, cancellationToken).ConfigureAwait(false);
+        var turn = document.Turns.LastOrDefault();
+        if (document.AccountId != context.AccountId || turn is not { Status: "inProgress" } ||
+            turn.Id != context.TurnId || !turn.Dispatches.Any(d => d.CallId == call.Id &&
+                d.Kind == "tool" && d.State == "dispatching"))
+            throw new InvalidOperationException("The agent dispatch is no longer active.");
+        if (turn.Output.Any(item => CodexRealtimeProtocol.Text(item, "id") == call.Id))
+            throw new InvalidOperationException("Agent activity identity collides with a model item.");
+
+        return (context, turn);
     }
 
     /// <summary>Stable mailbox lookup key after a lost acknowledgement.</summary>
