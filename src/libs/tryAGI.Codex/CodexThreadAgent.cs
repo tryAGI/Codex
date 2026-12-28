@@ -1037,7 +1037,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                                         turnId, owner, call.Id, stage, item, token), result => result.Thread, token).ConfigureAwait(false);
                                 }
                                 finally { gate.Release(); }
-                            });
+                            }) { SourceStore = store, SourceCall = call };
                 }
             }
             finally { gate.Release(); }

@@ -42,19 +42,19 @@ public sealed class NamedAgentRuntimeTests
         public Task IncompleteAsync(string id, string model, CancellationToken ct) => Task.CompletedTask;
     }
 
-    private sealed class Provider(string response = Success) : HttpMessageHandler
+    private sealed class Provider(string response = Success, string? continuation = null) : HttpMessageHandler
     {
         internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal int Requests;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Interlocked.Increment(ref Requests);
+            var index = Interlocked.Increment(ref Requests);
             Entered.TrySetResult();
             await Release.Task.WaitAsync(ct);
             return new(HttpStatusCode.OK)
             {
-                Content = new StringContent("data: " + response + "\n\n", Encoding.UTF8, "text/event-stream"),
+                Content = new StringContent("data: " + (index == 1 ? response : continuation ?? response) + "\n\n", Encoding.UTF8, "text/event-stream"),
             };
         }
     }
@@ -123,6 +123,87 @@ public sealed class NamedAgentRuntimeTests
         Assert.True(await second.FenceUnadmittedWakeAsync(Root, winner.ThreadId, winner.ClaimId, winner.TurnId,
             ChildOwner, Ct));
         Assert.True(await first.TryReserveWakeAsync(Root, loser.ThreadId, loser.ClaimId, loser.TurnId, ChildOwner, 1, Ct));
+    }
+
+    [Theory]
+    [InlineData("send_message", "/root", false, true)]
+    [InlineData("followup_task", "/root/other", false, true)]
+    [InlineData("followup_task", "/root", false, false)]
+    [InlineData("send_message", "/root/other", true, false)]
+    [InlineData("send_message", "/root/missing", false, false)]
+    [InlineData("send_message", "/root", false, false, " ")]
+    [InlineData("send_message", "/root", false, false, "work", true)]
+    public async Task MessageToolsUseOnlyTheExactAdmittedSender(string tool, string path, bool closed,
+        bool accepted, string message = "work", bool extra = false)
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        await using var db = await fixture.OpenAsync(create: true);
+        var store = Store(db);
+        await PrepareAsync(store, sibling: true);
+        if (closed)
+        {
+            var graph = await store.ReadSpawnGraphAsync(Root, Ct);
+            await store.SetSpawnEdgeStatusAsync(Root, graph.Revision, Sibling, CodexThreadSpawnEdgeStatus.Closed, Ct);
+        }
+        var runtime = new CodexNamedAgentRuntime(store, Root, 1);
+        var tools = new CodexAgentMessageToolsV2(store, Root, Child);
+        var args = new System.Text.Json.Nodes.JsonObject { ["target"] = path, ["message"] = message };
+        if (extra) args["sender"] = Root.ToString();
+        var payload = Json("""{"type":"response.completed","response":{"id":"tools","model":"child","output":[{"type":"function_call","id":"item","call_id":"msg"}]}}""");
+        var wire = System.Text.Json.Nodes.JsonNode.Parse(payload.GetRawText())?.AsObject()
+            ?? throw new InvalidDataException();
+        var item = wire["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+        item["name"] = tool;
+        item["arguments"] = args.ToJsonString();
+        using var provider = new Provider(wire.ToJsonString(), Success);
+        provider.Release.TrySetResult();
+        var request = Request(Child, Turn, Claim);
+        request = request with { Options = request.Options with { Tools = tools.Tools } };
+        var count = 0;
+        var result = await runtime.RunWakeAsync(request, Agent(store, provider), async (call, ct) =>
+        {
+            count++;
+            Assert.True(tools.Handles(call));
+            Assert.False(tools.Handles(call with { Namespace = "foreign" }));
+            Assert.False(tools.Handles(call with { Name = "send_input" }));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                tools.ExecuteAsync(call with { Input = "{}" }, ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new CodexAgentMessageToolsV2(store, Root, Sibling).ExecuteAsync(call, ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                new CodexAgentMessageToolsV2(Store(db), Root, Child).ExecuteAsync(call, ct));
+            var output = await tools.ExecuteAsync(call, ct);
+            Assert.Equal(accepted ? CodexToolOutcome.CompletedSuccess : CodexToolOutcome.CompletedUnsuccessful, output.Outcome);
+            Assert.Equal(accepted, output.Text.Length == 0);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => tools.ExecuteAsync(call, ct));
+            return output;
+        }, Ct);
+        Assert.NotNull(result);
+        Assert.Equal(1, count);
+        Assert.Equal(2, provider.Requests);
+        var artifacts = Assert.Single(result.Thread.Turns).NativeBackingArtifacts ?? [];
+        var rootBox = await store.ReadAgentMailboxAsync(Root, Root, Ct);
+        var siblingBox = await store.ReadAgentMailboxAsync(Root, Sibling, Ct);
+        Assert.False(rootBox.HasWakeRequest);
+        if (!accepted)
+        {
+            Assert.Empty(artifacts);
+            Assert.Empty(rootBox.Pending);
+            Assert.Single(siblingBox.Pending);
+            return;
+        }
+        var activity = Assert.Single(artifacts);
+        Assert.Equal("interacted", activity.Item.GetProperty("kind").GetString());
+        Assert.Equal(path, activity.Item.GetProperty("agentPath").GetString());
+        Assert.Equal("msg", activity.SourceDispatchId);
+        Assert.Equal("msg", activity.ItemId);
+        var mail = tool == "send_message" ? Assert.Single(rootBox.Pending) : siblingBox.Pending[1];
+        Assert.Equal(CodexAgentMessageToolsV2.DeliveryId(Child, Turn, "msg"), mail.Id);
+        Assert.Equal(Child, mail.SenderThreadId);
+        Assert.Equal(message, mail.Content);
+        Assert.Equal(tool == "send_message" ? CodexAgentMailMode.QueueOnly : CodexAgentMailMode.Followup, mail.Mode);
+        Assert.Equal(tool == "followup_task" ? Turn : (Guid?)null, mail.FollowupOrigin?.TurnId);
     }
 
     [Fact]

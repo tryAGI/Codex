@@ -7,7 +7,7 @@ public sealed partial class CodexThreadStore
 {
     private const int MaximumPendingAgentMail = 256;
     private const int MaximumAgentMailIdentities = 4096;
-    private const int MaximumAgentMailBytes = 65_536;
+    internal const int MaximumAgentMailBytes = 65_536;
     private const int MaximumMailboxBytes = 2_097_152;
     private static readonly UTF8Encoding AgentMailEncoding = new(false, true);
 

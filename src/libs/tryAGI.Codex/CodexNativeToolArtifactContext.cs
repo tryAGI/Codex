@@ -10,7 +10,7 @@ public sealed class CodexNativeToolArtifactContext
     private readonly Func<CodexNativeArtifactStage, JsonElement, CancellationToken, Task> observe;
     private readonly SemaphoreSlim gate = new(1, 1);
     private bool closed;
-    private bool mcpInvocationClaimed;
+    private bool invocationClaimed;
 
     internal CodexNativeToolArtifactContext(Guid threadId, Guid turnId, string accountId, string callId,
         string itemId, Func<CodexNativeArtifactStage, JsonElement, CancellationToken, Task> observe)
@@ -48,14 +48,19 @@ public sealed class CodexNativeToolArtifactContext
         finally { gate.Release(); }
     }
 
-    internal async Task ClaimMcpInvocationAsync(CancellationToken ct)
+    internal CodexThreadStore? SourceStore { get; init; }
+    internal CodexToolCall? SourceCall { get; init; }
+
+    internal Task ClaimMcpInvocationAsync(CancellationToken ct) => ClaimInvocationAsync(ct);
+
+    internal async Task ClaimInvocationAsync(CancellationToken ct)
     {
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (closed || mcpInvocationClaimed)
-                throw new InvalidOperationException("This admitted native tool scope cannot invoke MCP again.");
-            mcpInvocationClaimed = true;
+            if (closed || invocationClaimed)
+                throw new InvalidOperationException("This admitted native tool scope cannot be invoked again.");
+            invocationClaimed = true;
         }
         finally { gate.Release(); }
     }

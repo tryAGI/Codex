@@ -123,7 +123,7 @@ public sealed partial class CodexThreadStore
             cancellationToken).ConfigureAwait(false);
     }
 
-    private static JsonElement NamedAgentActivityItem(CodexNamedAgentIdentity child, string kind, string id,
+    internal static JsonElement NamedAgentActivityItem(CodexNamedAgentIdentity child, string kind, string id,
         string? model, string? reasoningEffort)
     {
         // Use the existing canonical backing item rather than a new Realtime history type.
