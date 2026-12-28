@@ -27,6 +27,15 @@ public sealed class CodexAgentToolsV2
         messages = new(runtime.Store, runtime.Root, caller, toolNamespace);
     }
 
+    private readonly CodexAgentSpawnToolV2? spawn;
+
+    /// <summary>Enable spawn_agent only with an authorized host resolver.</summary>
+    public CodexAgentSpawnPolicy? SpawnPolicy
+    {
+        get => spawn?.Policy;
+        init => spawn = value is null ? null : new(runtime.Store, runtime.Root, caller, value, toolNamespace);
+    }
+
     private readonly CodexAgentWaitToolV2? wait;
 
     /// <summary>Enable the optional wait_agent tool with the effective V2 timeout policy.
@@ -43,6 +52,7 @@ public sealed class CodexAgentToolsV2
         get
         {
             var definitions = new List<JsonObject>();
+            if (spawn is not null) definitions.Add(spawn.Definition());
             if (directMessages) definitions.AddRange(CodexAgentMessageToolsV2.MessageDefinitions());
             if (wait is not null) definitions.Add(wait.Definition());
             definitions.Add(Definition(false));
@@ -99,7 +109,7 @@ public sealed class CodexAgentToolsV2
 
     /// <summary>Whether this adapter advertises the exact tool identity.</summary>
     public bool Handles(CodexToolCall call)
-        => wait?.Handles(call) == true || directMessages && messages.Handles(call) ||
+        => spawn?.Handles(call) == true || wait?.Handles(call) == true || directMessages && messages.Handles(call) ||
            call.Kind == CodexToolCallKind.Function && call.Name is "list_agents" or "interrupt_agent" &&
            CodexToolCalls.NormalizeNamespace(toolNamespace) == CodexToolCalls.NormalizeNamespace(call.Namespace);
 
@@ -109,6 +119,8 @@ public sealed class CodexAgentToolsV2
     {
         ArgumentNullException.ThrowIfNull(call);
         if (!Handles(call)) throw new InvalidOperationException("Agent tool is not enabled.");
+        if (spawn is not null && spawn.Handles(call))
+            return await spawn.ExecuteAsync(call, cancellationToken).ConfigureAwait(false);
         if (wait is not null && wait.Handles(call))
             return await wait.ExecuteAsync(call, cancellationToken).ConfigureAwait(false);
         if (messages.Handles(call)) return await messages.ExecuteAsync(call, cancellationToken).ConfigureAwait(false);

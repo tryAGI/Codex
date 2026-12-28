@@ -55,9 +55,18 @@ public sealed partial class CodexThreadStore
         var child = directory.GetRecorded(childThreadId);
         if (child is not { ParentThreadId: { } parent, SpawnOrigin: { } origin })
             throw new InvalidOperationException("Named child has no durable initial spawn evidence.");
+        var source = await CurrentAsync(parent, expectedParentRevision, cancellationToken).ConfigureAwait(false);
+        var turn = source.Turns.SingleOrDefault(t => t.Id == origin.ParentTurnId && t.OwnerId == origin.ParentOwnerId);
+        var itemId = "subagent-started-" + child.ThreadId.ToString("D");
+        if (turn is not null && turn.NativeBackingArtifacts?.Any(a => a.ItemId == itemId) != true &&
+            (turn.NativeBackingArtifacts?.Any(a => a.ItemId == origin.SourceDispatchId) == true ||
+             turn.Output.Any(x => CodexRealtimeProtocol.Text(x, "type") == "function_call" &&
+                CodexRealtimeProtocol.Text(x, "name") == "spawn_agent" &&
+                CodexRealtimeProtocol.Text(x, "call_id") == origin.SourceDispatchId)))
+            itemId = origin.SourceDispatchId;
         return await ObserveNativeBackingArtifactAsync(parent, expectedParentRevision, origin.ParentTurnId,
             origin.ParentOwnerId, origin.SourceDispatchId, CodexNativeArtifactStage.Completed,
-            NamedAgentActivityItem(child, "started", "subagent-started-" + child.ThreadId.ToString("D"),
+            NamedAgentActivityItem(child, "started", itemId,
                 origin.InitialModel, origin.InitialReasoningEffort), cancellationToken).ConfigureAwait(false);
     }
 
