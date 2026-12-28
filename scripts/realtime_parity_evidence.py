@@ -15,7 +15,7 @@ from pathlib import Path
 from functools import lru_cache
 
 ROOT = Path(__file__).resolve().parent.parent
-PIN = "def35dcf1e9d26e96d542cbe87d9db15d088cb6b"
+PIN = "cc8ab2ea5654c15673ca3095fee461c88429a0c3"
 SOURCE_PATHS = (
     "src", "specs", "global.json", "Codex.slnx", "Directory.Build.props",
     "Directory.Build.targets", "Directory.Packages.props", "NuGet.config",

@@ -2,12 +2,14 @@
 
 Tracking: [meta #25](https://github.com/tryAGI/Codex/issues/25), [inventory #54](https://github.com/tryAGI/Codex/issues/54), [fixtures #49](https://github.com/tryAGI/Codex/issues/49), [upstream drift #24](https://github.com/tryAGI/Codex/issues/24).
 
-Reference: Rust `rust-v0.179.0` / `def35dcf1e9d26e96d542cbe87d9db15d088cb6b`. This is the **acceptance target**, independent of the packaged 0.180.0 source review. Source-review alignment does not certify independent matrix rows or live-provider acceptance.
+Reference: Rust `rust-v0.180.0` / `cc8ab2ea5654c15673ca3095fee461c88429a0c3`. This is the **acceptance target**, independent of the packaged 0.180.0 source review. Source-review alignment does not certify independent matrix rows or live-provider acceptance.
 
 The [0.172.0 inventory and review overlays](https://github.com/tryAGI/Codex/tree/c133cc002a06486602db5bcf75c2058201867540/docs)
 remain available with their original receipts. The new inventory starts with pending
 decisions. Existing scenario and typed contract references are navigation aids only.
-A pass requires new evidence bound to the 0.179.0 revision.
+A pass requires new evidence bound to the 0.180.0 revision.
+
+The [0.179.0 matrices](https://github.com/tryAGI/Codex/tree/0e44515e7c9310247e03873d6de9a18c48aa4a1b/docs) remain available for comparison. No runtime passes were carried forward.
 
 ## Reproduce
 

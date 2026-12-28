@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "upstreamCommit": "def35dcf1e9d26e96d542cbe87d9db15d088cb6b",
+  "upstreamCommit": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
   "inventoryReviewed": false,
   "rows": {
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/archive": {
@@ -17,7 +17,7 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadArchiveParams\", sent: True)",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadArchiveResponse\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.179.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/unarchive": {
@@ -34,7 +34,7 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadUnarchiveParams\", sent: True)",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadUnarchiveResponse\", definition: \"ThreadUnarchiveResponse\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.179.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/name/set": {
@@ -51,7 +51,7 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSetNameParams\", definition: \"ThreadSetNameParams\", sent: True)",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadSetNameResponse\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.179.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/archived": {
@@ -67,7 +67,7 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadArchivedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.179.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/unarchived": {
@@ -83,7 +83,7 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadUnarchivedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.179.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/closed": {
@@ -99,7 +99,7 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadClosedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.179.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/name/updated": {
@@ -115,7 +115,7 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNameNotification\", definition: \"ThreadNameUpdatedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.179.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
     }
   }

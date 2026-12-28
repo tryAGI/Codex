@@ -11,7 +11,7 @@ from global_parity_runtime import validate_runtime_observation
 
 ROOT = Path(__file__).resolve().parent.parent
 REVIEWS = ROOT / "docs/global-parity-reviews.json"
-PIN = "def35dcf1e9d26e96d542cbe87d9db15d088cb6b"
+PIN = "cc8ab2ea5654c15673ca3095fee461c88429a0c3"
 LANES = ("native-sdk", "host-adapter", "rust-app-server-interop", "live-provider")
 STATUSES = {"source-reviewed", "missing", "divergent", "not-applicable", "passed"}
 HEX40 = re.compile(r"[a-f0-9]{40}")

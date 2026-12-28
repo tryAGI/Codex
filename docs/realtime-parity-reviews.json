@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "upstreamCommit": "def35dcf1e9d26e96d542cbe87d9db15d088cb6b",
+  "upstreamCommit": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
   "rows": {},
   "scenarios": [
     {
@@ -18,7 +18,7 @@
         "src/tests/tryAGI.Codex.Tests/CodexCompactionProvenanceTests.cs::CodexCompactionProvenanceTests.OpaqueCheckpointNeedsTrustedProvenanceAndCannotSelfAssertIt",
         "src/tests/tryAGI.Codex.Tests/CodexCompactionProvenanceTests.cs::CodexCompactionProvenanceTests.SourceAnnotationCannotForgeCheckpointProvenance"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-compaction-retained-occurrence-metadata",
@@ -32,7 +32,7 @@
         "src/tests/tryAGI.Codex.Tests/RetainedJournalMetadataTests.cs::RetainedJournalMetadataTests.MetadataChangesInvalidateSpeculationAndCoveredProjection",
         "src/tests/tryAGI.Codex.Tests/RetainedJournalMetadataTests.cs::RetainedJournalMetadataTests.TamperedPositionsAndDigestAreRejectedAndNoWriteOccurs"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-normal-terminal-recovery-without-redispatch",
@@ -47,7 +47,7 @@
         "src/tests/tryAGI.Codex.Tests/NativeMailSamplingTests.cs::NativeMailSamplingTests.LostProcessRecoversExactValidatedOutputBeforeAccountingWithoutRedispatch",
         "src/tests/tryAGI.Codex.Tests/NativeMailSamplingTests.cs::NativeMailSamplingTests.UnknownInferenceRemainsUnknownWithoutRecoveredOutput"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-mail-sampling-remains-exact-across-compaction",
@@ -60,7 +60,7 @@
         "src/tests/tryAGI.Codex.Tests/NativeMailSamplingTests.cs::NativeMailSamplingTests.LaterSampleDoesNotAcknowledgeOlderMailOmittedByCompaction",
         "src/tests/tryAGI.Codex.Tests/NativeMailSamplingTests.cs::NativeMailSamplingTests.IncompleteOrRejectedTerminalNeverProvesSampling"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-retained-envelope-existing-metadata",
@@ -69,7 +69,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRetainedContext.cs::CodexRetainedContext.Select",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityCompactionShapeTests.cs::RustParityCompactionShapeTests.ExistingRetainedEnvelopeMetadataAndResizeNoticeAreNotReclassified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "canonical-chatgpt-direct-route-with-query",
@@ -78,7 +78,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexClient.cs::CodexClient.DirectRealtimeUri",
       "test": "src/tests/tryAGI.Codex.Tests/RealtimeSocketParityTests.cs::RealtimeSocketParityTests.ChatGptDirectRouteRemainsCanonicalWithExplicitQuery",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "secure-realtime-normalization-and-query-binding",
@@ -94,7 +94,7 @@
         "src/tests/tryAGI.Codex.Tests/RealtimeSocketParityTests.cs::RealtimeSocketParityTests.QueryModelIsUsedOnlyWhenNoExplicitModelAndReservedCallIdentityCannotBeOverridden",
         "src/tests/tryAGI.Codex.Tests/RealtimeAttachmentTests.cs::RealtimeAttachmentTests.ExplicitProviderQueryIsBoundToSdkAuthorizedRoutes"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-presentation-mcp-producer-admission",
@@ -106,7 +106,7 @@
         "src/libs/tryAGI.Codex/CodexNativeToolArtifactContext.cs::CodexNativeToolArtifactContext.ObserveAsync"
       ],
       "test": "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs::ThreadAgentTests.ActualNativeMcpInvocationProducesDurableBackingArtifactWithoutDuplicateDispatch",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-presentation-image-subagent-host-observation",
@@ -118,7 +118,7 @@
         "src/libs/tryAGI.Codex/CodexNativeBackingArtifacts.cs::CodexThreadStore.ObserveNativeBackingArtifactAsync"
       ],
       "test": "src/tests/tryAGI.Codex.Tests/NativeBackingArtifactTests.cs::NativeBackingArtifactTests.ImageAndSubagentPresentationPreservesIdentityAcrossCompletionAndVoiceClosure",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-presentation-preview-stable-after-interruption",
@@ -127,7 +127,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimePresentation.cs::CodexRealtimePresentation.AssistantPresentations",
       "test": "src/tests/tryAGI.Codex.Tests/RealtimePresentationTests.cs::RealtimePresentationTests.PreviewAdmissionRejectsUnknownRequestAndRetainsInterruptedArtifactWithoutModelOutput",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-presentation-v3-dynamic-transcript-split",
@@ -136,7 +136,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimePresentation.cs::CodexThreadStore.PromoteRealtimeArtifacts",
       "test": "src/tests/tryAGI.Codex.Tests/RealtimePresentationTests.cs::RealtimePresentationTests.SuccessfulDynamicToolSplitsSpeechAndDelayedFinalDoesNotDuplicatePrefix",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-direct-socket-closes-once-with-tail",
@@ -148,7 +148,7 @@
         "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.EndAsync"
       ],
       "test": "src/tests/tryAGI.Codex.Tests/DirectRealtimeLifecycleTests.cs::DirectRealtimeLifecycleTests.DirectSocketClosesOnceAfterDrainingFinalSpeech",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-direct-creation-is-never-ambiguously-replayed",
@@ -162,7 +162,7 @@
         "src/tests/tryAGI.Codex.Tests/DirectRealtimeLifecycleTests.cs::DirectRealtimeLifecycleTests.CancelledCreationAfterDispatchRemainsFenced",
         "src/tests/tryAGI.Codex.Tests/DirectRealtimeLifecycleTests.cs::DirectRealtimeLifecycleTests.DirectEnrollmentRejectsExistingCallFactoryBeforeTransportDispatch"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "recovered-sideband-durable-handoff",
@@ -174,7 +174,7 @@
         "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator.RunAsync"
       ],
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.RecoveredSidebandAdmitsNewHandoffOnlyAfterDurableTranscript",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "fenced-feedback-stops-at-dispatch",
@@ -187,7 +187,7 @@
         "src/tests/tryAGI.Codex.Tests/RealtimeResponseLifecycleTests.cs::RealtimeResponseLifecycleTests.FencedReceiptRejectedBeforeDispatchCanBeRetriedByCurrentGeneration",
         "src/tests/tryAGI.Codex.Tests/RealtimeResponseLifecycleTests.cs::RealtimeResponseLifecycleTests.AmbiguousFencedReceiptIsNeverResent"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "ordinary-reasoning-can-speak-without-handoff",
@@ -196,7 +196,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator",
       "test": "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs::ThreadAgentTests.OrdinaryReasoningTurnCanSpeakAndSteerWithoutRebindingInflightResponse",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-v3-audio-delegation-tool-feedback-followup",
@@ -205,7 +205,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.AudioDelegationToolFeedbackFollowupAndStandaloneSpeechStayOnOneThread",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-v3-standalone-context-to-synthetic-audio",
@@ -214,7 +214,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.AudioDelegationToolFeedbackFollowupAndStandaloneSpeechStayOnOneThread",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "v2-user-transcript-delta-projection",
@@ -223,7 +223,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeGaProtocol.cs::CodexRealtimeGaProtocol.ReadTranscript",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockWebSocketReplaysPinnedRustEvents(id: \"v2-direct-transcript\")",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "handoff-start-or-steer",
@@ -232,7 +232,7 @@
       "implementation": "src/libs/tryAGI.Codex/CodexThreadStore.RealtimeHandoff.cs::CodexThreadStore.AdmitRealtimeHandoffAsync",
       "test": "src/tests/tryAGI.Codex.Tests/RealtimeHandoffAdmissionTests.cs::RealtimeHandoffAdmissionTests.StartThenSteerAreAtomicAndRepeatedReceiptCannotAdmitAgain",
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "handoff-turn-correlation",
@@ -244,7 +244,7 @@
         "src/tests/tryAGI.Codex.Tests/RealtimeHandoffAdmissionTests.cs::RealtimeHandoffAdmissionTests.AmbiguousCommitIsReconciledWithoutAnotherAdmission"
       ],
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "stream-feedback",
@@ -257,14 +257,14 @@
         "src/tests/tryAGI.Codex.Tests/RealtimeFeedbackStreamTests.cs::RealtimeFeedbackStreamTests.BoundedHeadAndTailRemainValidUnicodeAcrossManyFlushes"
       ],
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "final-feedback",
       "anchor": "rust-function:core/src/realtime_conversation.rs:handoff_complete",
       "ownerIssue": 38,
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "flush-transcript-tail-once",
@@ -275,7 +275,7 @@
         "src/tests/tryAGI.Codex.Tests/RealtimeHistoryTests.cs::RealtimeHistoryTests.NextTurnAtomicallySealsTailAndForkRetainsSavedInputWithoutCallOwnership",
         "src/tests/tryAGI.Codex.Tests/RealtimeTranscriptAccumulatorTests.cs::RealtimeTranscriptAccumulatorTests.HandoffBetweenDeltasCapturesOnlyOnceAndRetainsNextUtterance"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison.",
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison.",
       "status": "unverified"
     },
     {
@@ -287,7 +287,7 @@
         "src/tests/tryAGI.Codex.Tests/RealtimeAttachmentTests.cs::RealtimeAttachmentTests.CallerStreamUsesSameParserAndDetachLeavesMediaChannelsOpen",
         "src/tests/tryAGI.Codex.Tests/RealtimeSessionControllerTests.cs::RealtimeSessionControllerTests.ReconnectSameCallAfterTransportLossAndPreserveVoiceOnlyHistory"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison.",
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison.",
       "status": "unverified"
     },
     {
@@ -300,7 +300,7 @@
         "src/tests/tryAGI.Codex.Tests/RealtimeSessionControllerTests.cs::RealtimeSessionControllerTests.CloseDuringJoinCancelsRetryAndDoesNotOpenAnotherTransport"
       ],
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "sticky-auth-owner-routing",
@@ -313,7 +313,7 @@
         "src/tests/tryAGI.Codex.Tests/CodexResponsesRoutingTests.cs::CodexResponsesRoutingTests.LateHeadersFromAnOldTurnCannotPoisonTheCurrentTurn"
       ],
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "responses-prewarm",
@@ -322,7 +322,7 @@
       "implementation": "src/libs/tryAGI.Codex/CodexResponses.cs::CodexClient",
       "test": "src/tests/tryAGI.Codex.Tests/CodexResponsesWebSocketTests.cs::CodexResponsesWebSocketTests.PrewarmAndContinuationUseExactPrefixAndKeepEncryptedOutput",
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "retained-context-policy",
@@ -335,7 +335,7 @@
         "src/tests/tryAGI.Codex.Tests/CodexRetainedContextTests.cs::CodexRetainedContextTests.NewestFirstWithRustUtf8MiddleTruncation"
       ],
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "atomic-compaction-install",
@@ -347,21 +347,21 @@
         "src/tests/tryAGI.Codex.Tests/ThreadCompactionCheckpointTests.cs::ThreadCompactionCheckpointTests.ConcurrentTurnAndSteerRejectStaleBackgroundCandidate"
       ],
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "compaction-usage",
       "anchor": "rust-function:core/src/compact_remote_v2.rs:report_usage",
       "ownerIssue": 47,
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "background-reasoning-output-requests-speech",
       "anchor": "rust-test:app-server/tests/suite/v2/realtime_conversation.rs:websocket_v2_background_agent_steering_ack_requests_response_create",
       "ownerIssue": 38,
       "status": "unverified",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "no-observer-history",
@@ -369,7 +369,7 @@
       "ownerIssue": 41,
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.PumpAsync",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison.",
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison.",
       "status": "unverified"
     },
     {
@@ -382,7 +382,7 @@
         "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockWebSocketReplaysPinnedRustEvents(id: \"v1-typed-and-legacy-handoff\")",
         "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockWebSocketReplaysPinnedRustEvents(id: \"v3-sideband-delegation\")"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "v2-function-handoff-noop-distinction",
@@ -391,7 +391,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeEventProjections.cs::CodexRealtimeEventProjections.Handoff",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockWebSocketReplaysPinnedRustEvents(id: \"v2-tool-handoff-noop\")",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-outbound-v1",
@@ -400,7 +400,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeConnection.cs::CodexRealtimeConnection.AppendContextAsync",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockOutboundFramesMatchRustWire(id: \"v1-wire\")",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-outbound-v2",
@@ -409,7 +409,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeConnection.cs::CodexRealtimeConnection.AppendContextAsync",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockOutboundFramesMatchRustWire(id: \"v2-wire\")",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "native-outbound-v3",
@@ -418,7 +418,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeConnection.cs::CodexRealtimeConnection.AppendContextAsync",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockOutboundFramesMatchRustWire(id: \"v3-wire\")",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "standalone-voice-context-wire",
@@ -430,7 +430,7 @@
         "src/tests/tryAGI.Codex.Tests/RustParityFixtureTests.cs::RustParityFixtureTests.MockOutboundFramesMatchRustWire(id: \"v3-wire\")",
         "src/tests/tryAGI.Codex.Tests/RealtimeFeedbackWireTests.cs::RealtimeFeedbackWireTests.StandaloneSpeechUsesPinnedAdapter"
       ],
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "safe-sse-fallback-before-dispatch",
@@ -439,7 +439,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexResponses.cs::CodexClient",
       "test": "src/tests/tryAGI.Codex.Tests/CodexResponsesWebSocketTests.cs::CodexResponsesWebSocketTests.FailedHandshakeFallsBackBeforeGenerationOnly",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
       "id": "ambiguous-dispatch-never-replays",
@@ -448,7 +448,7 @@
       "status": "unverified",
       "implementation": "src/libs/tryAGI.Codex/CodexResponses.cs::CodexClient",
       "test": "src/tests/tryAGI.Codex.Tests/CodexResponsesWebSocketTests.cs::CodexResponsesWebSocketTests.DisconnectAfterDispatchNeverFallsBack",
-      "rationale": "Retained scenario for a fresh 0.179.0 comparison."
+      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     }
   ]
 }

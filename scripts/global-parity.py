@@ -19,8 +19,8 @@ from pathlib import Path
 from global_parity_reviews import read_reviews, validate_reviews, summarize, self_test as review_self_test
 
 ROOT = Path(__file__).resolve().parent.parent
-PIN = "def35dcf1e9d26e96d542cbe87d9db15d088cb6b"
-TAG = "rust-v0.179.0"
+PIN = "cc8ab2ea5654c15673ca3095fee461c88429a0c3"
+TAG = "rust-v0.180.0"
 MATRIX = ROOT / "docs/global-parity-matrix.json"
 REALTIME = ROOT / "docs/realtime-parity-matrix.json"
 CATALOG = ROOT / "src/libs/tryAGI.Codex/AppServerProtocol.json"
@@ -31,14 +31,14 @@ COMMON = "codex-rs/app-server-protocol/src/protocol/common.rs"
 LANES = ("native-sdk", "host-adapter", "rust-app-server-interop", "live-provider")
 UNIONS = {"clientRequests": "ClientRequest", "clientNotifications": "ClientNotification",
           "serverRequests": "ServerRequest", "serverNotifications": "ServerNotification"}
-STABLE_EXPECTED = {"clientRequests": 110, "clientNotifications": 1, "serverRequests": 10, "serverNotifications": 88}
-SOURCE_EXPECTED = {"clientRequests": 199, "clientNotifications": 1, "serverRequests": 10, "serverNotifications": 90}
+STABLE_EXPECTED = {"clientRequests": 111, "clientNotifications": 1, "serverRequests": 10, "serverNotifications": 88}
+SOURCE_EXPECTED = {"clientRequests": 200, "clientNotifications": 1, "serverRequests": 10, "serverNotifications": 90}
 EXPORT_PATH = "codex-rs/app-server-protocol/schema/precomputed/app-server-exports-experimental.json.zst"
-EXPORT_BLOB = "3067695c6b8c028a9652a679d358f1626d8ef706"
-EXPORT_ARCHIVE_SHA256 = "ae06b512534df1542d545dfd09e5c22d6c6becae003d8c4a5fd7daf58a7f6b81"
-EXPORT_SCHEMA_SHA256 = "36b8513494868ed1dc00c9dc73f847fc0e60bcc33f5613b657e540b3a5553aa8"
-EXPORT_CATALOG_SHA256 = "bbeb081bcbf363ae69dea93ffe63a90296e0466904e7ec0934706217b36182ee"
-EXPORT_EXPECTED = {"clientRequests": 196, "clientNotifications": 1, "serverRequests": 10, "serverNotifications": 88}
+EXPORT_BLOB = "cbb53e6d9cba69f019436a2bd9467605e8022aa8"
+EXPORT_ARCHIVE_SHA256 = "eadaa8ea515961b79a56f5ea9f4f795b03174f45e7cceffa7ae37af82231de3b"
+EXPORT_SCHEMA_SHA256 = "4c2ec1ff3afe7e2e8166f0cde7bbc2636743167bfd4e5aa304c4d8895e3dac73"
+EXPORT_CATALOG_SHA256 = "d4f6fcde129553c2d110bc09e27f6331dfd9882c1b51fcd1397fcf65e4ed68da"
+EXPORT_EXPECTED = {"clientRequests": 197, "clientNotifications": 1, "serverRequests": 10, "serverNotifications": 88}
 # These declarations are not in the pinned public experimental export.
 # Keep them in the inventory; exclusion here is not an acceptance disposition.
 SOURCE_ONLY = {"clientRequests": ["getAuthStatus", "getConversationSummary", "gitDiffToRemote"],

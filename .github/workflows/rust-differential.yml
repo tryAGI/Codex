@@ -31,8 +31,8 @@ jobs:
         run: |
           set -euo pipefail
           asset=codex-package-x86_64-unknown-linux-musl.tar.gz
-          curl --fail --location --silent --show-error --max-time 180 --output "$RUNNER_TEMP/$asset" "https://github.com/openai/codex/releases/download/rust-v0.179.0/$asset"
-          printf '%s  %s\n' 415bdd1152999b6d54c36986fb8f0b6fcf0ed6dfd1fdeab6f3137273cf1eb3cf "$RUNNER_TEMP/$asset" | sha256sum --check
+          curl --fail --location --silent --show-error --max-time 180 --output "$RUNNER_TEMP/$asset" "https://github.com/openai/codex/releases/download/rust-v0.180.0/$asset"
+          printf '%s  %s\n' 2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2 "$RUNNER_TEMP/$asset" | sha256sum --check
       - name: Compare native and Rust RPCs with external network disconnected
         env:
           DIFFERENTIAL_SCOPE: ${{ inputs.scope }}
