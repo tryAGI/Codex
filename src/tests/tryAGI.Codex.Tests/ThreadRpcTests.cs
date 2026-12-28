@@ -138,7 +138,7 @@ public sealed class ThreadRpcTests
     }
     private sealed class Fixture
     {
-        internal readonly Storage Storage = new();
+        internal readonly Storage Storage;
         internal readonly CodexThreadStore Store;
         internal readonly Provider Provider = new();
         internal readonly Budget Budget = new();
@@ -151,7 +151,11 @@ public sealed class ThreadRpcTests
         internal Action<CodexResponseOptions>? OptionValidator;
         internal Func<string, JsonElement, Task>? NotificationHook;
         internal Func<CodexThreadConfigurationContext, CancellationToken, Task<CodexThreadConfigurationSnapshot>>? ConfigurationSource;
-        internal Fixture() => Store = new(Storage, "account");
+        internal Fixture(Storage? storage = null)
+        {
+            Storage = storage ?? new Storage();
+            Store = new(Storage, "account");
+        }
         internal CodexThreadRpc Host(bool brokenNotifications = false, bool allowApplication = false) => new(Store, _ => Storage.List(Store), Defaults,
             async (run, started, ct) =>
             {
@@ -170,6 +174,7 @@ public sealed class ThreadRpcTests
                 {
                     "thread/queue/changed" => "ThreadQueueChangedNotification",
                     "thread/goal/updated" => "ThreadGoalUpdatedNotification", "thread/goal/cleared" => "ThreadGoalClearedNotification",
+                    "thread/name/updated" => "ThreadNameUpdatedNotification", "thread/reverted" => "ThreadRevertedNotification",
                     "thread/archived" => "ThreadArchivedNotification", "thread/unarchived" => "ThreadUnarchivedNotification",
                     "turn/started" => "TurnStartedNotification", "turn/completed" => "TurnCompletedNotification",
                     "item/started" => "ItemStartedNotification", "item/completed" => "ItemCompletedNotification",
@@ -2494,6 +2499,85 @@ public sealed class ThreadRpcTests
     [InlineData("https://example.com?@github.com/a/b", "https://example.com?@github.com/a/b")]
     public void GitMetadataRemovesCredentialsWithoutRewritingPaths(string input, string expected)
         => Assert.Equal(expected, new CodexStoredGitInfo { OriginUrl = input }.OriginUrl);
+
+    [Fact]
+    public async Task NamedEmptyPaginatedThreadResumesImmediatelyAndExecutesAfterRestart()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        var args = Args(new JsonObject { ["threadId"] = id.ToString() });
+        await host.InvokeAsync("thread/name/set", Args(new JsonObject { ["threadId"] = id.ToString(), ["name"] = "Saved" }), ct);
+        async Task Resume(CodexThreadRpc rpc)
+        {
+            var result = await rpc.InvokeAsync("thread/resume", args, ct);
+            var thread = result.GetProperty("thread");
+            Assert.Equal("Saved", thread.GetProperty("name").GetString());
+            Assert.Equal("paginated", thread.GetProperty("historyMode").GetString());
+            Assert.Empty(thread.GetProperty("turns").EnumerateArray());
+        }
+        await Resume(host);
+        var cold = new Fixture(f.Storage);
+        var restarted = cold.Host();
+        await Resume(restarted);
+        await restarted.InvokeAsync("turn/start", Input(id), ct);
+        await cold.Completed.Task.WaitAsync(Timeout, ct);
+        var persisted = await new CodexThreadStore(f.Storage, "account").ReadAsync(id, ct);
+        Assert.Equal("Saved", persisted.Name);
+        Assert.Equal("completed", Assert.Single(persisted.Turns).Status);
+        Assert.Equal(0, host.NotificationFailures);
+    }
+
+    [Theory]
+    [Trait("Layer", "NativeHostAdapter")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NameBroadcastFollowsCommitForBothConnectedClients(bool loaded)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var original = f.Host();
+        var id = await Create(original);
+        var host = loaded ? original : f.Host();
+        var writer = new CodexNativeRpcDispatcher(host);
+        var reader = new CodexNativeRpcDispatcher(host);
+        var first = new List<CodexAppServerThreadNameNotification>();
+        var second = new List<CodexAppServerThreadNameNotification>();
+        // Transport owns subscriptions. Both clients share one authenticated account.
+        var subscriptions = new Dictionary<CodexNativeRpcDispatcher, Action<CodexAppServerThreadNameNotification>>
+        {
+            [writer] = first.Add, [reader] = second.Add
+        };
+        var durable = new List<string?>();
+        f.NotificationHook = async (method, payload) =>
+        {
+            if (!CodexAppServerNotifications.ThreadNameUpdated.TryRead(new(method, payload), out var update))
+                throw new InvalidDataException();
+            durable.Add((await new CodexThreadStore(f.Storage, "account").ReadAsync(id, ct)).Name);
+            foreach (var deliver in subscriptions.Values) deliver(update);
+        };
+        var args = Args(new JsonObject { ["threadId"] = id.ToString() });
+        var listing = await reader.InvokeAsync("thread/loaded/list", Json("{}"), ct);
+        Assert.Equal(loaded, listing.GetProperty("data").GetArrayLength() == 1);
+        async Task Rename(string name)
+        {
+            await writer.InvokeAsync("thread/name/set",
+                Args(new JsonObject { ["threadId"] = id.ToString(), ["name"] = name }), ct);
+            var read = await reader.InvokeAsync("thread/read", args, ct);
+            Assert.Equal(name, read.GetProperty("thread").GetProperty("name").GetString());
+        }
+        await Rename("shared");
+        Assert.Equal(new CodexAppServerThreadNameNotification(id.ToString(), "shared"), Assert.Single(first));
+        Assert.Equal(first.Single(), Assert.Single(second));
+        Assert.True(subscriptions.Remove(reader));
+        await writer.InvokeAsync("thread/name/set",
+            Args(new JsonObject { ["threadId"] = id.ToString(), ["name"] = "later" }), ct);
+        Assert.Equal(new[] { "shared", "later" }, durable);
+        Assert.Equal("later", first[1].ThreadName);
+        Assert.Single(second);
+        Assert.Equal(0, host.NotificationFailures);
+    }
 
     [Fact]
     public async Task ExplicitNamePersistsBeforeFirstTurnAcrossHostsAndForks()
