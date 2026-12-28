@@ -175,6 +175,8 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
                 return;
             }
         }
+        // The event iterator may finish normally if cancellation happened between reads.
+        deadline.Token.ThrowIfCancellationRequested();
         throw new CodexProtocolException("Realtime closed before " + expected + ".");
     }
 

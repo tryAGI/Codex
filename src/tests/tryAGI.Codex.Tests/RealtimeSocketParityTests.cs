@@ -207,6 +207,19 @@ public sealed class RealtimeSocketParityTests
     }
 
     [Fact]
+    public async Task CancelledReadinessIsDistinctFromPeerClose()
+    {
+        await using var cancelled = new CodexRealtimeConnection(new Socket([], holdOpen: true), 8192);
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            cancelled.WaitForSessionStartedAsync(TimeSpan.FromSeconds(5), stop.Token));
+        await using var closed = new CodexRealtimeConnection(new Socket([]), 8192);
+        await Assert.ThrowsAsync<CodexProtocolException>(() =>
+            closed.WaitForSessionStartedAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task V3ReadinessHasBoundedDeadline()
     {
         var socket = new Socket([], holdOpen: true);

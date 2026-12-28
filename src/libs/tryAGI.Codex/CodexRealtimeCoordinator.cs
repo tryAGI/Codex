@@ -221,6 +221,11 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
                 return Current() ? admission : null;
             }
             catch (CodexThreadConflictException) when (attempt < 3) { }
+            catch (CodexThreadConflictException error)
+            {
+                lock (gate) reasoningFailure = error;
+                throw;
+            }
         }
     }
 
@@ -370,6 +375,11 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         {
             try { await RouteOnceAsync(run, handoff, ct).ConfigureAwait(false); return; }
             catch (CodexThreadConflictException) when (attempt < 3) { }
+            catch (CodexThreadConflictException error)
+            {
+                lock (gate) reasoningFailure = error;
+                throw;
+            }
         }
     }
 
@@ -377,6 +387,8 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
     {
         var id = handoff.Event.Delegation?.Id ?? throw new InvalidOperationException("Missing delegation identity.");
         var thread = await ReadBoundAsync(ct).ConfigureAwait(false);
+        if (await rpc.WaitForTerminalReleaseAsync(thread, ct).ConfigureAwait(false))
+            thread = await ReadBoundAsync(ct).ConfigureAwait(false);
         var session = thread.RealtimeSessions!.Single(s => s.SessionId == sessionId);
         if (session.EndOperationId is not null || session.HandoffAdmissions?.Any(r => r.HandoffId == id) == true) return;
         if (session.AttachmentId != handoff.Attachment) throw new InvalidOperationException("Realtime attachment changed before handoff admission.");
@@ -437,6 +449,9 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            // The router owns retries before admission. A rejected attempt must not
+            // poison a later successful handoff, or erase a previous real failure.
+            if (error is CodexThreadConflictException && started.TrySetException(error)) return;
             lock (gate) reasoningFailure = error;
             started.TrySetException(error);
         }

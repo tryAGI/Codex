@@ -10,6 +10,7 @@ public sealed partial class CodexThreadRpc
         internal Guid Id { get; } = id;
         internal CodexResponseOptions Options { get; } = options;
         internal CodexAgentControl Control { get; } = new();
+        internal TaskCompletionSource Released { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource<CodexThreadDocument> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal Task Completion { get; set; } = Task.CompletedTask;
         internal HashSet<string> StartedItems { get; } = new(StringComparer.Ordinal);
@@ -244,8 +245,22 @@ public sealed partial class CodexThreadRpc
         await NotifyTerminalGoalUsageAsync(thread, completed).ConfigureAwait(false);
         await NotifyTerminalReadStateAsync(thread, completed.Id).ConfigureAwait(false);
     }
-    private void RemoveActive(Guid id, Running running) =>
-        ((ICollection<KeyValuePair<Guid, Running>>)active).Remove(new(id, running));
+    private void RemoveActive(Guid id, Running running)
+    {
+        if (((ICollection<KeyValuePair<Guid, Running>>)active).Remove(new(id, running)))
+            running.Released.TrySetResult();
+    }
+
+    // A committed terminal turn may still own the RPC slot while it finishes feedback.
+    // Only join the exact owner of that terminal turn. Never wait for new or live work.
+    internal async Task<bool> WaitForTerminalReleaseAsync(CodexThreadDocument snapshot, CancellationToken ct)
+    {
+        if (!active.TryGetValue(snapshot.Id, out var running) ||
+            snapshot.Turns.LastOrDefault() is not { Status: "completed" or "interrupted" or "failed" } last ||
+            last.Id != running.Id) return false;
+        await running.Released.Task.WaitAsync(ct).ConfigureAwait(false);
+        return true;
+    }
 
     private JsonElement Steer(JsonElement p)
     {

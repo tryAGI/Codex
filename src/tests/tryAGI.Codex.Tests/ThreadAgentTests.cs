@@ -877,6 +877,57 @@ public sealed class ThreadAgentTests
     }
 
     [Fact]
+    public async Task TerminalHandoffWaitsForExactRpcOwnerReleaseWithoutJoiningLiveWork()
+    {
+        var (_, store, thread, auth, budget, server) = await Setup();
+        var agent = Agent(store, auth, budget, server);
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("Use the native owned executor."), (_, _) => Task.CompletedTask);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        var committed = new TaskCompletionSource<CodexThreadDocument>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var id = Guid.NewGuid();
+        server.Replies.Enqueue(Text("finished"));
+        var run = rpc.RunOwnedAsync(thread, id, Options(thread.Id, id), [Input("first")],
+            async (native, started, ct) =>
+            {
+                var result = await agent.RunAsync(native.Thread.Id, native.Thread.Revision, native.TurnId,
+                    native.OwnerId, native.Options, native.Input, NoTools, cancellationToken: ct, control: native.Control,
+                    turnStarted: async (snapshot, _) =>
+                    {
+                        Assert.False(await rpc.WaitForTerminalReleaseAsync(snapshot, token));
+                        await started(snapshot);
+                    }, validatedItem: native.ValidatedItem, observeAsync: native.ObserveProvider);
+                committed.TrySetResult(result.Thread);
+                await release.Task.WaitAsync(token);
+                return result.Thread;
+            }, token);
+        try
+        {
+            var snapshot = await committed.Task.WaitAsync(token);
+            var waiting = rpc.WaitForTerminalReleaseAsync(snapshot, token);
+            Assert.False(waiting.IsCompleted);
+            using var cancelled = new CancellationTokenSource();
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                rpc.WaitForTerminalReleaseAsync(snapshot, cancelled.Token));
+            Assert.False(waiting.IsCompleted);
+            release.TrySetResult();
+            Assert.True(await waiting);
+            Assert.False(await rpc.WaitForTerminalReleaseAsync(snapshot, token));
+            Assert.Equal(id, (await run).Turns.Last().Id);
+            Assert.Single(server.Requests);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await rpc.StopAsync(Ct);
+        }
+    }
+
+    [Fact]
     public async Task NativeCoordinatorKeepsAudioAndControlLiveDuringToolAndContinuesSameThread()
     {
         var (_, store, thread, auth, budget, server) = await Setup();
