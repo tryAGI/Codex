@@ -5,6 +5,9 @@ public sealed partial record CodexThreadDocument
     /// <summary>Explicit display name, independent of the first user message.</summary>
     public string? Name { get; init; }
 
+    /// <summary>Independent section assignment maintained by the section transaction.</summary>
+    public CodexThreadSectionMembership? SectionMembership { get; init; }
+
     /// <summary>Account-scoped project membership. Does not confer permissions.</summary>
     public string? ProjectId { get; init; }
 
@@ -111,4 +114,40 @@ public interface ICodexProjectDirectoryStorage : ICodexProjectCatalogStorage
     /// <summary>Move before an existing target, or append if null. Return false on unchanged
     /// order. Do not update metadata timestamps when reordering projects.</summary>
     Task<bool> MoveProjectAsync(string accountId, string id, string? beforeId, CancellationToken cancellationToken);
+}
+
+/// <summary>Optional presentation data for a thread section.</summary>
+public sealed record CodexSectionAppearance(string? Icon, string? Color);
+
+/// <summary>Named account-owned section, independent of its member threads.</summary>
+public sealed record CodexThreadSection(string Id, string Name, CodexSectionAppearance? Appearance)
+{
+    /// <summary>Built-in immutable section shared with Rust.</summary>
+    public static CodexThreadSection Pinned { get; } = new("01984de2-8f74-7c91-a3b2-5c5e937cf318", "Pinned", null);
+}
+
+/// <summary>Member projection in the thread journal. Position is private to storage.</summary>
+public sealed record CodexThreadSectionMembership(CodexThreadSection Section, long Position, long EnteredAt);
+
+/// <summary>Transactional account-scoped section extension. Include Pinned when listing.
+/// Every write must authorize all IDs and lock affected rows in the same thread store.
+/// Update all member projections on rename, and clear even archived memberships on deletion.
+/// Reject foreign or missing targets and before IDs outside the destination without writing.</summary>
+public interface ICodexThreadSectionStorage : ICodexThreadStorage
+{
+    /// <summary>Return at most take rows ordered by ID strictly after the cursor.</summary>
+    Task<IReadOnlyList<CodexThreadSection>> ListSectionsAsync(string accountId, string? cursor, int take, CancellationToken ct);
+
+    /// <summary>Create, rename or delete a section. A null previous value is allowed only on
+    /// creation. Apply project to each locked member's body and commit changes together.</summary>
+    Task<CodexThreadSection?> EditSectionAsync(string accountId, string id, bool create,
+        Func<CodexThreadSection?, CodexThreadSection?> edit,
+        Func<Guid, System.Text.Json.JsonElement, CodexThreadSectionMembership?, System.Text.Json.JsonElement> project,
+        CancellationToken ct);
+
+    /// <summary>Move or remove one member. Preserve entry time within a section. Apply project
+    /// to any rows whose position changes and commit atomically with membership.</summary>
+    Task MoveSectionMemberAsync(string accountId, Guid threadId, string? sectionId, Guid? before,
+        Func<Guid, System.Text.Json.JsonElement, CodexThreadSectionMembership?, System.Text.Json.JsonElement> project,
+        CancellationToken ct);
 }

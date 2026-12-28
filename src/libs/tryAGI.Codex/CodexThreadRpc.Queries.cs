@@ -59,7 +59,7 @@ public sealed partial class CodexThreadRpc
         if (p.TryGetProperty("sectionId", out _))
         {
             var section = Text(p, "sectionId");
-            selected = selected.Where(d => Text(d.Settings, "sectionId") == section);
+            selected = selected.Where(d => (d.SectionMembership?.Section.Id ?? Text(d.Settings, "sectionId")) == section);
         }
         if (p.TryGetProperty("cwd", out var cwd) && cwd.ValueKind != JsonValueKind.Null)
         {
@@ -79,15 +79,21 @@ public sealed partial class CodexThreadRpc
             { "modelProviders" => Text(d.Settings, "modelProvider"), "sourceKinds" => "appServer", _ => "tryagi-codex" }, StringComparer.Ordinal));
         }
         var sort = Text(p, "sortKey") ?? "created_at";
-        if (sort is not ("created_at" or "updated_at")) throw Invalid("Unknown thread sort key.");
-        var descending = Direction(p) == "desc";
+        if (sort is not ("created_at" or "updated_at" or "section_position")) throw Invalid("Unknown thread sort key.");
+        var defaultDirection = sort == "section_position" ? "asc" : "desc";
+        var descending = Direction(p, defaultDirection) == "desc";
+        long Position(CodexThreadDocument d) => sort switch
+        {
+            "created_at" => d.CreatedAt.UtcTicks,
+            "section_position" => d.SectionMembership?.Position ?? (descending ? long.MinValue : long.MaxValue),
+            _ => d.UpdatedAt.UtcTicks
+        };
         var rows = onlyLoaded ? selected.OrderBy(d => d.Id).Select(d => (d.Id.ToString(), (JsonNode?)JsonValue.Create(d.Id.ToString()))).ToArray()
-            : (descending ? selected.OrderByDescending(d => sort == "created_at" ? d.CreatedAt : d.UpdatedAt).ThenByDescending(d => d.Id)
-                : selected.OrderBy(d => sort == "created_at" ? d.CreatedAt : d.UpdatedAt).ThenBy(d => d.Id))
+            : (descending ? selected.OrderByDescending(Position).ThenByDescending(d => d.Id)
+                : selected.OrderBy(Position).ThenBy(d => d.Id))
                 .Select(d => (d.Id.ToString(), (JsonNode?)Thread(d, false))).ToArray();
-        var sortPositions = onlyLoaded ? null : documents.ToDictionary(d => d.Id.ToString(),
-            d => (sort == "created_at" ? d.CreatedAt : d.UpdatedAt).UtcTicks);
-        var page = Page(onlyLoaded ? "loaded" : "threads", p, rows, sortPositions: sortPositions);
+        var sortPositions = onlyLoaded ? null : documents.ToDictionary(d => d.Id.ToString(), Position);
+        var page = Page(onlyLoaded ? "loaded" : "threads", p, rows, defaultDirection, sortPositions: sortPositions);
         if (!onlyLoaded) return AddReadStates(page, documents);
         var result = Object(page); result.Remove("backwardsCursor"); return Element(result);
     }
@@ -197,6 +203,8 @@ public sealed partial class CodexThreadRpc
     {
         ["id"] = thread.Id.ToString(), ["sessionId"] = Text(thread.Settings, "nativeSessionId") ?? thread.Id.ToString(), ["forkedFromId"] = thread.ForkedFromId?.ToString(),
         ["preview"] = Preview(thread), ["name"] = thread.Name, ["gitInfo"] = GitInfo(thread.GitInfo),
+        ["section"] = thread.SectionMembership is { } member ? SectionNode(member.Section) : null,
+        ["sectionEnteredAt"] = thread.SectionMembership?.EnteredAt,
         ["daybreakEnabled"] = thread.DaybreakEnabled, ["ephemeral"] = Flag(thread.Settings, "ephemeral"), ["projectId"] = thread.ProjectId,
         ["modelProvider"] = Text(thread.Settings, "modelProvider"), ["model"] = Text(thread.Settings, "model"),
         ["reasoningEffort"] = Text(thread.Settings, "effort"), ["createdAt"] = thread.CreatedAt.ToUnixTimeSeconds(),

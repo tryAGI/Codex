@@ -342,7 +342,7 @@ public sealed partial class CodexThreadStore
             ForkedFromId = source.Id, ForkedFromRevision = source.Revision, Turns = selected, RealtimeSessions = null, ArchivedAt = null,
             InheritedRealtimeCarryover = ForkRealtimeCarryover(source, count, cutoff is null), CompactionCheckpoint = null,
             DetachedCompactionReceipts = null,
-            ReadReceipt = null, QueuedSubmissions = null, Goal = goal,
+            ReadReceipt = null, SectionMembership = null, QueuedSubmissions = null, Goal = goal,
             DeferredGoalId = deferGoalContinuation ? goal?.Id : null, GoalExecutionClock = null,
             Attachments = ForkAttachments(source, effectiveSettings ?? source.Settings, now),
             Settings = effectiveSettings?.Clone() ?? source.Settings }, cancellationToken).ConfigureAwait(false);

@@ -13,6 +13,35 @@ public sealed partial class CodexThreadStore
         return ChangeAsync(threadId, expectedRevision, thread => RequireUnarchived(thread) with { Name = normalized }, cancellationToken);
     }
 
+    private ICodexThreadSectionStorage Sections => storage as ICodexThreadSectionStorage
+        ?? throw new CodexThreadRpcException(-32601, "Thread section storage is not configured.");
+
+    internal Task<IReadOnlyList<CodexThreadSection>> ListSectionsAsync(string? cursor, int take, CancellationToken ct)
+        => Sections.ListSectionsAsync(accountId, cursor, take, ct);
+
+    private JsonElement ProjectMembership(Guid id, JsonElement body, CodexThreadSectionMembership? membership)
+    {
+        var thread = Decode(body);
+        RequireDurableThread(thread);
+        if (thread.Id != id) throw new CodexThreadConflictException();
+        var next = Encode(thread with { SectionMembership = membership, Revision = checked(thread.Revision + 1) },
+            reserveRealtimeClosure: true);
+        _ = Decode(next);
+        return next;
+    }
+
+    internal Task<CodexThreadSection?> EditSectionAsync(string id, bool create, string? name,
+        bool replaceAppearance, CodexSectionAppearance? appearance, CancellationToken ct)
+        => Sections.EditSectionAsync(accountId, id, create, prior =>
+        {
+            if (create != (prior is null) || prior is not null && prior.Id != id)
+                throw new ArgumentException("Invalid thread section identity.");
+            return name is null ? null : new CodexThreadSection(id, name, replaceAppearance ? appearance : prior?.Appearance);
+        }, ProjectMembership, ct);
+
+    internal Task MoveSectionMemberAsync(Guid id, string? section, Guid? before, CancellationToken ct)
+        => Sections.MoveSectionMemberAsync(accountId, id, section, before, ProjectMembership, ct);
+
     private ICodexProjectDirectoryStorage ProjectDirectory => storage as ICodexProjectDirectoryStorage
         ?? throw new CodexThreadRpcException(-32601, "Project directory storage is not configured.");
 

@@ -5,6 +5,75 @@ namespace tryAGI.Codex;
 
 public sealed partial class CodexThreadRpc
 {
+    private static JsonObject SectionNode(CodexThreadSection section) => new()
+    {
+        ["id"] = section.Id, ["name"] = section.Name,
+        ["appearance"] = section.Appearance is { } appearance ? new JsonObject
+        {
+            ["icon"] = appearance.Icon, ["color"] = appearance.Color
+        } : null
+    };
+
+    private async Task<JsonElement> SectionAsync(string method, JsonElement p, CancellationToken ct)
+    {
+        if (method == "threadSection/list")
+        {
+            ValidateFields(p, ["cursor", "limit"]);
+            uint count = 25;
+            if (p.TryGetProperty("limit", out var n) && n.ValueKind != JsonValueKind.Null &&
+                (n.ValueKind != JsonValueKind.Number || !n.TryGetUInt32(out count))) throw Invalid("Invalid section limit.");
+            var limit = (int)Math.Clamp(count, 1u, 100u);
+            var cursor = Text(p, "cursor");
+            var rows = await store.ListSectionsAsync(cursor, limit + 1, ct).ConfigureAwait(false);
+            if (rows.Count > limit + 1) throw new InvalidOperationException("Section page exceeded its bound.");
+            var data = new JsonArray();
+            foreach (var row in rows)
+            {
+                if (string.CompareOrdinal(row.Id, cursor) <= 0) throw new InvalidOperationException("Section page did not advance.");
+                if (data.Count == limit) break;
+                data.Add((JsonNode)SectionNode(row));
+                cursor = row.Id;
+            }
+            return Element(new JsonObject { ["data"] = data, ["nextCursor"] = rows.Count > limit ? cursor : null });
+        }
+        if (method == "thread/section/move")
+        {
+            ValidateFields(p, ["threadId", "sectionId", "beforeThreadId"]);
+            var thread = Id(p, "threadId");
+            var before = OptionalId(p, "beforeThreadId");
+            var destination = Text(p, "sectionId");
+            if (!p.TryGetProperty("sectionId", out _) || destination is not null && string.IsNullOrWhiteSpace(destination) ||
+                before == thread || before is not null && destination is null) throw Invalid("Invalid section destination.");
+            await store.MoveSectionMemberAsync(thread, destination, before, ct).ConfigureAwait(false);
+            await EmitAsync("thread/section/changed", new JsonObject
+            {
+                ["threadId"] = thread.ToString(), ["sectionId"] = destination
+            }).ConfigureAwait(false);
+            return Json("{}");
+        }
+        var create = method == "threadSection/create";
+        var delete = method == "threadSection/delete";
+        ValidateFields(p, create ? ["name", "appearance"] : delete ? ["sectionId"] : ["sectionId", "name", "appearance"]);
+        var id = create ? Guid.CreateVersion7().ToString() : Text(p, "sectionId");
+        if (string.IsNullOrWhiteSpace(id) || id == CodexThreadSection.Pinned.Id) throw Invalid("Invalid or built-in section.");
+        var name = Text(p, "name")?.Trim();
+        if (!delete && string.IsNullOrWhiteSpace(name)) throw Invalid("Section name must not be empty.");
+        var replace = p.TryGetProperty("appearance", out var value);
+        CodexSectionAppearance? appearance = null;
+        if (replace && value.ValueKind != JsonValueKind.Null)
+        {
+            if (value.ValueKind != JsonValueKind.Object) throw Invalid("Invalid section appearance.");
+            ValidateFields(value, ["icon", "color"]);
+            appearance = new(Text(value, "icon"), Text(value, "color"));
+            if (System.Text.Encoding.UTF8.GetByteCount(appearance.Icon ?? "") > 64 ||
+                System.Text.Encoding.UTF8.GetByteCount(appearance.Color ?? "") > 64)
+                throw Invalid("Section appearance fields cannot exceed 64 bytes.");
+        }
+        var changed = await store.EditSectionAsync(id, create, name, replace, appearance, ct).ConfigureAwait(false);
+        if (delete) return Json("{}");
+        return Element(new JsonObject { ["section"] = SectionNode(changed ?? throw Invalid("Unknown section.")) });
+    }
+
     private async Task<JsonElement> ChangeProjectAsync(string method, JsonElement p, CancellationToken ct)
     {
         if (method == "project/delete")

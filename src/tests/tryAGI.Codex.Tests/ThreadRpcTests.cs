@@ -92,7 +92,7 @@ public sealed class ThreadRpcTests
             Assert.True(value.TryGetProperty(name.GetString() ?? throw new InvalidDataException(), out _), type + " missing " + name.GetString());
     }
 
-    private sealed class Storage : ICodexProjectDirectoryStorage
+    private sealed class Storage : ICodexProjectDirectoryStorage, ICodexThreadSectionStorage
     {
         private readonly object gate = new();
         internal readonly Dictionary<Guid, JsonElement> Rows = [];
@@ -101,6 +101,78 @@ public sealed class ThreadRpcTests
         internal Action? AfterGoalAdmission;
         internal Action? AfterGoalToolSettlement;
         internal Func<Guid, JsonElement, Task<bool>>? AcknowledgeCommit;
+        private readonly Dictionary<string, CodexThreadSection> sections = new()
+        {
+            [CodexThreadSection.Pinned.Id] = CodexThreadSection.Pinned
+        };
+
+        public Task<IReadOnlyList<CodexThreadSection>> ListSectionsAsync(string accountId, string? cursor, int take, CancellationToken ct)
+        {
+            lock (gate)
+            {
+                if (accountId != "account") throw new ArgumentException();
+                return Task.FromResult<IReadOnlyList<CodexThreadSection>>(sections.Values
+                    .Where(x => string.CompareOrdinal(x.Id, cursor) > 0).OrderBy(x => x.Id, StringComparer.Ordinal).Take(take).ToArray());
+            }
+        }
+
+        public Task<CodexThreadSection?> EditSectionAsync(string accountId, string id, bool create,
+            Func<CodexThreadSection?, CodexThreadSection?> edit,
+            Func<Guid, JsonElement, CodexThreadSectionMembership?, JsonElement> project, CancellationToken ct)
+        {
+            lock (gate)
+            {
+                if (accountId != "account" || sections.TryGetValue(id, out var prior) == create) throw new ArgumentException();
+                var next = edit(prior);
+                var store = new CodexThreadStore(this, accountId);
+                var writes = new Dictionary<Guid, JsonElement>();
+                foreach (var pair in Rows)
+                {
+                    var member = store.ValidateSnapshot(pair.Value).SectionMembership;
+                    if (member?.Section.Id == id)
+                        writes.Add(pair.Key, project(pair.Key, pair.Value, next is null ? null : member with { Section = next }));
+                }
+                ct.ThrowIfCancellationRequested();
+                if (next is null) sections.Remove(id);
+                else sections[id] = next;
+                foreach (var pair in writes) Rows[pair.Key] = pair.Value;
+                return Task.FromResult(next);
+            }
+        }
+
+        public Task MoveSectionMemberAsync(string accountId, Guid threadId, string? sectionId, Guid? before,
+            Func<Guid, JsonElement, CodexThreadSectionMembership?, JsonElement> project, CancellationToken ct)
+        {
+            lock (gate)
+            {
+                if (accountId != "account" || !Rows.TryGetValue(threadId, out var row)) throw new ArgumentException();
+                var store = new CodexThreadStore(this, accountId);
+                var writes = new Dictionary<Guid, JsonElement>();
+                if (sectionId is null) writes[threadId] = project(threadId, row, null);
+                else
+                {
+                    if (!sections.TryGetValue(sectionId, out var section)) throw new ArgumentException();
+                    var list = Rows.Values.Select(store.ValidateSnapshot)
+                        .Where(d => d.Id != threadId && d.SectionMembership?.Section.Id == sectionId)
+                        .OrderBy(d => d.SectionMembership?.Position).ToList();
+                    var index = before is null ? list.Count : list.FindIndex(d => d.Id == before);
+                    if (index < 0) throw new ArgumentException();
+                    list.Insert(index, store.ValidateSnapshot(row));
+                    for (var i = 0; i < list.Count; i++)
+                    {
+                        var doc = list[i];
+                        var member = doc.SectionMembership;
+                        var entered = member?.Section.Id == sectionId ? member.EnteredAt : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                        var next = new CodexThreadSectionMembership(section, i, entered);
+                        if (member != next) writes[doc.Id] = project(doc.Id, Rows[doc.Id], next);
+                    }
+                }
+                ct.ThrowIfCancellationRequested();
+                foreach (var pair in writes) Rows[pair.Key] = pair.Value;
+                return Task.CompletedTask;
+            }
+        }
+
         private readonly List<string> order = [];
         internal Dictionary<string, long> Times { get; } = [];
         private CodexStoredProject Find(string accountId, string id)
@@ -293,6 +365,7 @@ public sealed class ThreadRpcTests
                 {
                     "thread/queue/changed" => "ThreadQueueChangedNotification",
                     "thread/goal/updated" => "ThreadGoalUpdatedNotification", "thread/goal/cleared" => "ThreadGoalClearedNotification",
+                    "thread/section/changed" => "ThreadSectionChangedNotification",
                     "project/changed" => "ProjectChangedNotification",
                     "thread/project/updated" => "ThreadProjectUpdatedNotification",
                     "thread/name/updated" => "ThreadNameUpdatedNotification", "thread/reverted" => "ThreadRevertedNotification",
@@ -2567,6 +2640,76 @@ public sealed class ThreadRpcTests
         Assert.NotNull(saved.ArchivedAt);
         Assert.Equal("interrupted", Assert.Single(saved.Turns).Status);
         Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task SectionsPersistOrderAppearanceAndClearArchivedMembers()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var rpc = new CodexNativeRpcDispatcher(f.Host());
+        Task<JsonElement> Call(string method, JsonObject args) => rpc.InvokeAsync(method, Args(args), ct);
+        var created = await Call("threadSection/create", new JsonObject
+        {
+            ["name"] = " Work ", ["appearance"] = new JsonObject { ["color"] = "blue" }
+        });
+        var section = created.GetProperty("section").GetProperty("id").GetString() ?? throw new InvalidDataException();
+        var renamed = new JsonObject { ["sectionId"] = section, ["name"] = "Queue" };
+        await Call("threadSection/update", renamed);
+        var cold = new Fixture(f.Storage).Host();
+        var first = await cold.InvokeAsync("threadSection/list", Json("""{"limit":1}"""), ct);
+        Assert.Equal(CodexThreadSection.Pinned.Id, Assert.Single(first.GetProperty("data").EnumerateArray()).GetProperty("id").GetString());
+        var rest = await cold.InvokeAsync("threadSection/list", Args(new JsonObject
+        {
+            ["cursor"] = first.GetProperty("nextCursor").GetString()
+        }), ct);
+        var work = Assert.Single(rest.GetProperty("data").EnumerateArray());
+        Assert.Equal("Queue", work.GetProperty("name").GetString());
+        Assert.Equal("blue", work.GetProperty("appearance").GetProperty("color").GetString());
+        var a = await Create(cold);
+        var b = await Create(cold);
+        Task<JsonElement> Move(Guid id, string? target, Guid? before = null) => Call("thread/section/move", new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["sectionId"] = target, ["beforeThreadId"] = before?.ToString()
+        });
+        await Move(a, section);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Move(b, CodexThreadSection.Pinned.Id, a));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Move(a, null, b));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Move(a, section, a));
+        await Move(b, section, a);
+        var listed = await Call("thread/list", new JsonObject { ["sectionId"] = section, ["sortKey"] = "section_position" });
+        Assert.Equal(new[] { b, a }, listed.GetProperty("data").EnumerateArray().Select(t => t.GetProperty("id").GetGuid()));
+        var entered = (await f.Store.ReadAsync(a, ct)).SectionMembership?.EnteredAt;
+        Assert.NotNull(entered);
+        await Move(a, section, b);
+        Assert.Equal(entered, (await f.Store.ReadAsync(a, ct)).SectionMembership?.EnteredAt);
+        await Move(b, null);
+        await Move(b, section);
+        Assert.Equal(5, f.Events.Count(e => e.Method == "thread/section/changed"));
+        renamed["appearance"] = null;
+        await Call("threadSection/update", renamed);
+        Assert.Null((await f.Store.ReadAsync(a, ct)).SectionMembership?.Section.Appearance);
+        await Call("thread/archive", new JsonObject { ["threadId"] = b.ToString() });
+        await Call("threadSection/delete", new JsonObject { ["sectionId"] = section });
+        Assert.Null((await f.Store.ReadAsync(a, ct)).SectionMembership);
+        var archived = await f.Store.ReadAsync(b, ct);
+        Assert.Null(archived.SectionMembership);
+        Assert.NotNull(archived.ArchivedAt);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Move(a, section));
+    }
+
+    [Fact]
+    public async Task PinnedSectionAndAppearanceByteLimitAreEnforced()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var host = new Fixture().Host();
+        var args = new JsonObject { ["sectionId"] = CodexThreadSection.Pinned.Id };
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("threadSection/delete", Args(args), ct));
+        args["name"] = "Renamed";
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("threadSection/update", Args(args), ct));
+        args.Remove("sectionId");
+        args["appearance"] = new JsonObject { ["icon"] = new string('я', 33) };
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("threadSection/create", Args(args), ct));
     }
 
     [Fact]
