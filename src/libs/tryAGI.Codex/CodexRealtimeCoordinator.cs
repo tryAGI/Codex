@@ -76,6 +76,9 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         CodexRealtimeConnection Connection, CodexRealtimeConnection.FeedbackAdmission Admission, RunState Run, string? WireHandoffId)
     {
         internal CodexRealtimeFeedbackDelivery Delivery { get; init; } = new();
+        // Accessed under the coordinator gate. A replayed provider item must not
+        // reopen streaming or enqueue a second final after Finish removed its buffer.
+        internal HashSet<string> FinishedItems { get; } = new(StringComparer.Ordinal);
         internal bool Completed;
     }
     private sealed record Feedback(Binding Binding, string Text, string? Channel, CodexRealtimeFeedbackKind Kind = CodexRealtimeFeedbackKind.Progress, string? WireId = null);
@@ -520,7 +523,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
                 currentBinding.Connection.Protocol != "v3") return;
             if (item.Type == "response.output_item.added" && item.Payload.TryGetProperty("item", out var message) &&
                 CodexRealtimeProtocol.Text(message, "role") == "assistant" && CodexRealtimeProtocol.Text(message, "type") == "message" &&
-                CodexRealtimeProtocol.Text(message, "id") is { } id)
+                CodexRealtimeProtocol.Text(message, "id") is { } id && !currentBinding.FinishedItems.Contains(id))
                 stream.Register(currentBinding.Handoff, id, Phase(message), MessageText(message));
             else if (item.Type == "response.output_text.delta" && CodexRealtimeProtocol.Text(item.Payload, "item_id") is { } deltaId &&
                 CodexRealtimeProtocol.Text(item.Payload, "delta") is { } delta)
@@ -535,6 +538,13 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         {
             if (binding.Completed || !stream.IsCurrent(binding.Handoff)) return;
             var id = CodexRealtimeProtocol.Text(item, "id");
+            if (id is { Length: > 0 })
+            {
+                if (binding.FinishedItems.Contains(id)) return;
+                if (id.Length > 1024 || binding.FinishedItems.Count >= 4096)
+                    throw new CodexProtocolException("Realtime message identity bound exceeded for this turn.");
+                binding.FinishedItems.Add(id);
+            }
             var completed = id is not null ? stream.Finish(binding.Handoff, id) : default;
             if (completed.Chunk is { } chunk) Queue(binding, chunk.Text, chunk.Channel);
             if (!completed.HasOutput)

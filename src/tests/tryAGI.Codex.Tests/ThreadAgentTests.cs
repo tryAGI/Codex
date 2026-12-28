@@ -845,6 +845,60 @@ public sealed class ThreadAgentTests
         Assert.Equal(300, audioCount);
     }
 
+    [Theory]
+    [InlineData("v1", "conversation.handoff.append")]
+    [InlineData("v2", "conversation.item.create")]
+    [InlineData("v3", "session.context.append")]
+    public async Task FinalFeedbackIsOncePerItemAndRetiredObserversCannotWakeAnotherTurn(string protocol, string type)
+    {
+        var (_, store, thread, auth, budget, server) = await Setup();
+        var agent = Agent(store, auth, budget, server);
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "rtc_call", protocol, "voice-owner", Ct);
+        using var client = new CodexClient(auth);
+        var incoming = Channel.CreateUnbounded<string>();
+        var outgoing = Channel.CreateUnbounded<string>();
+        var controller = new CodexRealtimeSessionController(store, thread.Id, "voice", "voice-owner",
+            (request, ct) => client.AttachExistingRealtimeCallAsync(request.CallId,
+                new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), request.Protocol, request.StartBefore, ct));
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("Use the native owned executor."), (_, _) => Task.CompletedTask);
+        await using var coordinator = new CodexRealtimeCoordinator(store, agent, rpc, controller, thread.Id, "voice", "voice-owner", "account",
+            _ => Options(thread.Id, Guid.NewGuid()), NoTools, new() { ChannelMode = CodexRealtimeReasoningChannelMode.BemTags });
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(token));
+        var pump = coordinator.RunAsync(ct: token);
+        await coordinator.PumpReady.WaitAsync(token);
+        var item = Json("""{"type":"message","role":"assistant","phase":"final_answer","id":"result","content":[{"type":"output_text","text":"answer"}]}""");
+        foreach (var status in new[] { "failed", "cancelled" })
+        {
+            var retired = Guid.NewGuid();
+            var old = coordinator.CaptureReasoningObserver(retired);
+            Assert.NotNull(old);
+            coordinator.CompleteReasoning(retired, status);
+            old.Validated(item);
+        }
+        var turn = Guid.NewGuid();
+        var observer = coordinator.CaptureReasoningObserver(turn);
+        Assert.NotNull(observer);
+        observer.Validated(item);
+        observer.Validated(item);
+        coordinator.CompleteReasoning(turn, "completed");
+        coordinator.CompleteReasoning(turn, "completed");
+        var wire = Json(await outgoing.Reader.ReadAsync(token));
+        Assert.Equal(type, wire.GetProperty("type").GetString());
+        Assert.Contains("answer", wire.GetRawText());
+        if (protocol == "v1") Assert.StartsWith("\"Agent Final Message\":", wire.GetProperty("output_text").GetString());
+        if (protocol == "v2")
+            Assert.Equal("response.create", Json(await outgoing.Reader.ReadAsync(token)).GetProperty("type").GetString());
+        Assert.NotNull(coordinator.CaptureReasoningObserver(Guid.NewGuid()));
+        observer.Validated(item);
+        Assert.Equal(CodexRealtimeLifecycleStatus.Detached, await coordinator.DetachAsync(token));
+        await pump;
+        Assert.Equal(1, Assert.Single(coordinator.LastQueueReport, lane => lane.Lane == "feedback").Accepted);
+    }
+
     [Fact]
     public async Task OrdinaryReasoningTurnCanSpeakAndSteerWithoutRebindingInflightResponse()
     {

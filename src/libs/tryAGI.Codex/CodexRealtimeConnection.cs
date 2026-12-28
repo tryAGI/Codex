@@ -339,9 +339,10 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
         try
         {
             if (!IsFeedbackAdmissionCurrent(admission) || id is not null && retiredFunctions.Contains(id)) return false;
+            // A V2 function receipt also seals the preceding backend items.
+            if (id is not null && toolOutputs.Contains(id)) return false;
             if (receipt && id is not null)
             {
-                if (toolOutputs.Contains(id)) return false;
                 if (toolOutputs.Count >= 4096) throw new CodexProtocolException("GA tool receipt bound exceeded; rotate the connection.");
             }
             foreach (var message in messages)

@@ -29,6 +29,9 @@ public sealed class RealtimeFeedbackDeliveryTests
         Assert.True(await Send(CodexRealtimeFeedbackKind.Complete, "", "root", false));
         Assert.False(await Send(CodexRealtimeFeedbackKind.Complete, "", "root", false));
 
+        Assert.False(await Send(CodexRealtimeFeedbackKind.Final, "late answer", "root", true));
+        Assert.False(await Send(CodexRealtimeFeedbackKind.Progress, "late update", "root", true));
+
         var items = new List<JsonElement>();
         while (socket.Outgoing.Reader.TryRead(out var wire))
         {
