@@ -379,17 +379,22 @@ public sealed partial class CodexThreadStore
         => value with { Turns = value.Turns.Select(t => t.Id == turn.Id ? turn : t).ToArray() };
     private Task<CodexThreadDocument> PublishMutationAsync(CodexThreadDocument before, CodexThreadDocument value,
         CancellationToken ct, CodexGoalNotice? goalNotice = null)
-    {
-        if (value.Id != before.Id) throw new InvalidOperationException("Native thread mutation changed identity.");
-        mutationReads.TryGetValue(before, out var snapshot);
-        if (snapshot is not null && !mutationReads.Remove(before)) throw new CodexThreadConflictException();
-        return PublishAsync(before.Revision, value, ct, goalNotice, snapshot, before);
-    }
+        => PublishAsync(before, value, ct, goalNotice);
 
-    private async Task<CodexThreadDocument> PublishAsync(long? expected, CodexThreadDocument value, CancellationToken ct,
-        CodexGoalNotice? goalNotice = null, CodexThreadMutationSnapshot? snapshot = null,
-        CodexThreadDocument? before = null)
+    // The observed document, not a caller-supplied revision, identifies the
+    // single-use commit authority. Only creation has no predecessor.
+    private async Task<CodexThreadDocument> PublishAsync(CodexThreadDocument? before, CodexThreadDocument value,
+        CancellationToken ct, CodexGoalNotice? goalNotice = null)
     {
+        ct.ThrowIfCancellationRequested();
+        var expected = before?.Revision;
+        CodexThreadMutationSnapshot? snapshot = null;
+        if (before is not null)
+        {
+            if (value.Id != before.Id) throw new InvalidOperationException("Native thread mutation changed identity.");
+            if (mutationReads.TryGetValue(before, out snapshot) && !mutationReads.Remove(before))
+                throw new CodexThreadConflictException();
+        }
         if (value.Revision != checked((expected ?? 0) + 1)) throw new InvalidOperationException("Invalid next native thread revision.");
         // Archive is a durable execution fence, including writers entering through other hosts.
         if (value.ArchivedAt is not null) RequireSettledArchiveWriter(value);

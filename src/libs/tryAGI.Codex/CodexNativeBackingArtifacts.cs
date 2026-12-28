@@ -61,7 +61,7 @@ public sealed partial class CodexThreadStore
             {
                 var presented = PromoteRealtimeArtifacts(before, turn, turn, reobservedNativeItemId: previous.ItemId);
                 if (ReferenceEquals(presented, before)) return new(false, before);
-                return new(true, await PublishAsync(before.Revision, presented with
+                return new(true, await PublishMutationAsync(before, presented with
                 {
                     Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
                 }, cancellationToken).ConfigureAwait(false));
@@ -86,7 +86,7 @@ public sealed partial class CodexThreadStore
         };
         ValidateNativeBackingArtifacts(updated);
         var next = PromoteRealtimeArtifacts(Replace(before, updated), turn, updated);
-        return new(true, await PublishAsync(before.Revision, next with
+        return new(true, await PublishMutationAsync(before, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, cancellationToken).ConfigureAwait(false));

@@ -198,7 +198,7 @@ public sealed partial class CodexThreadStore
     {
         for (var attempt = 0; ; attempt++)
         {
-            var before = await ReadAsync(threadId, ct).ConfigureAwait(false);
+            var before = await ReadForMutationAsync(threadId, ct).ConfigureAwait(false);
             var prior = before.DetachedCompactionReceipts?.SingleOrDefault(item => item.RequestId == receipt.RequestId);
             if (prior is not null)
             {
@@ -214,8 +214,9 @@ public sealed partial class CodexThreadStore
             CodexDetachedCompactionAccounting.Validate(next);
             next = AccountLocalDetachedGoal(before, next, receipt);
             var notice = CaptureGoalNotice(before, before.Turns.LastOrDefault() is { Status: "inProgress" } active ? active.Id : null);
-            try { return await PublishAsync(before.Revision, next, ct, notice).ConfigureAwait(false); }
-            catch (CodexThreadConflictException) when (attempt < 3)
+            try { return await PublishMutationAsync(before, next, ct, notice).ConfigureAwait(false); }
+            // A physical-version conflict cannot authorize a new snapshot for this operation.
+            catch (CodexThreadConflictException) when (attempt < 3 && storage is not ICodexThreadMutationStorage)
             {
                 // Retry only the append after a known CAS conflict. A provider or
                 // ambiguous external write is never replayed.

@@ -52,7 +52,8 @@ public sealed partial class CodexThreadStore
                 ReadReceipt = new(Guid.NewGuid(), unread ? "" : null, before.ReadReceipt?.LastPublishedTurnId)
             };
             try { return new(true, await PublishMutationAsync(before, next, ct).ConfigureAwait(false)); }
-            catch (CodexThreadConflictException) when (attempt < 3) { }
+            // A physical-version conflict cannot authorize a new snapshot for this operation.
+            catch (CodexThreadConflictException) when (attempt < 3 && storage is not ICodexThreadMutationStorage) { }
         }
     }
 
