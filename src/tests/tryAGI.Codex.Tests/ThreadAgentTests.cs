@@ -73,6 +73,7 @@ public sealed class ThreadAgentTests
         internal readonly Queue<string> Replies = [];
         internal readonly List<JsonElement> Requests = [];
         internal Func<Task>? BeforeResponse;
+        internal string? FirstForbiddenCode;
         internal string[] PrefixEvents = [];
         internal HttpMessageHandler Handler() => new Transport(this);
         private sealed class Transport(Server server) : HttpMessageHandler
@@ -82,6 +83,14 @@ public sealed class ThreadAgentTests
                 using var body = JsonDocument.Parse(await (request.Content ?? throw new InvalidOperationException()).ReadAsStringAsync(ct));
                 server.Requests.Add(body.RootElement.Clone());
                 if (server.BeforeResponse is not null) await server.BeforeResponse();
+                if (server.Requests.Count == 1 && server.FirstForbiddenCode is { } code)
+                    return new(HttpStatusCode.Forbidden)
+                    {
+                        Content = new StringContent(new JsonObject
+                        {
+                            ["error"] = new JsonObject { ["code"] = code, ["type"] = "invalid_request_error" }
+                        }.ToJsonString(), Encoding.UTF8, "application/json")
+                    };
                 var output = JsonNode.Parse("[" + server.Replies.Dequeue() + "]");
                 var terminal = new JsonObject { ["type"] = "response.completed", ["response"] = new JsonObject
                 { ["id"] = "resp_test_" + server.Requests.Count, ["status"] = "completed", ["model"] = "test", ["output"] = output,
@@ -1049,6 +1058,68 @@ public sealed class ThreadAgentTests
         Assert.Equal(0, connections);
         Assert.Empty(server.Requests);
         Assert.Equal(thread.Revision, (await store.ReadAsync(thread.Id, Ct)).Revision);
+    }
+
+    // Rust 0.180 core/tests/suite/realtime_misalignment.rs
+    // misalignment_retires_late_voice_handoff_before_it_starts_a_turn
+    [Theory]
+    [InlineData("misalignment_policy_violation", true)]
+    [InlineData("other_forbidden", false)]
+    public async Task LateHandoffRemainsObservableAfterPolicyRefusal(string code, bool retired)
+    {
+        var (_, store, thread, auth, budget, server) = await Setup();
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "rtc_call", "v1", "voice-owner", Ct);
+        using var client = new CodexClient(auth);
+        var incoming = Channel.CreateUnbounded<string>();
+        var outgoing = Channel.CreateUnbounded<string>();
+        var controller = new CodexRealtimeSessionController(store, thread.Id, "voice", "voice-owner",
+            (request, ct) => client.AttachExistingRealtimeCallAsync(request.CallId,
+                new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), request.Protocol, request.StartBefore, ct));
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected executor."), (_, _) => Task.CompletedTask);
+        await using var coordinator = new CodexRealtimeCoordinator(store, Agent(store, auth, budget, server), rpc, controller,
+            thread.Id, "voice", "voice-owner", "account", _ => Options(thread.Id, Guid.NewGuid()), NoTools);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(token));
+        server.FirstForbiddenCode = code;
+        server.Replies.Enqueue(Text("next result"));
+        var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pump = coordinator.RunAsync((item, _) =>
+        {
+            if (item.Delegation?.Id == "late_handoff") observed.TrySetResult();
+            return Task.CompletedTask;
+        }, ct: token);
+        try
+        {
+            await coordinator.PumpReady.WaitAsync(token);
+            await incoming.Writer.WriteAsync("""{"type":"conversation.handoff.requested","handoff_id":"initial_handoff","item_id":"initial_handoff","input_transcript":"first request"}""", token);
+            while (coordinator.ReasoningFailure is null) await Task.Delay(10, token);
+            var failure = Assert.IsType<CodexProtocolException>(coordinator.ReasoningFailure);
+            Assert.Equal(code, failure.RealtimeError?.Code);
+            Assert.Single(server.Requests);
+            await incoming.Writer.WriteAsync("""{"type":"conversation.handoff.requested","handoff_id":"late_handoff","item_id":"late_handoff","input_transcript":"second request"}""", token);
+            await observed.Task.WaitAsync(token);
+            using var changes = store.SubscribeRuntimeObservations(thread.Id, capacity: 1);
+            while (true)
+            {
+                var snapshot = await store.ReadAsync(thread.Id, token);
+                var session = Assert.Single(snapshot.RealtimeSessions ?? []);
+                var late = session.HandoffAdmissions?.SingleOrDefault(r => r.HandoffId == "late_handoff");
+                if (late is not null && snapshot.Turns.All(turn => turn.Status != "inProgress"))
+                {
+                    Assert.Equal(retired, late.State == "rejected");
+                    Assert.Equal(retired ? 1 : 2, snapshot.Turns.Length);
+                    Assert.Equal(retired ? 1 : 2, server.Requests.Count);
+                    break;
+                }
+                await changes.Reader.ReadAsync(token);
+            }
+            Assert.Equal(CodexRealtimeLifecycleStatus.Detached, await coordinator.DetachAsync(token));
+            await pump.WaitAsync(token);
+        }
+        finally { await deadline.CancelAsync(); }
     }
 
     [Fact]

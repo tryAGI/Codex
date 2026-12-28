@@ -68,6 +68,8 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
     private Binding? activeFeedback;
     private Task? ownedReasoning;
     private Exception? reasoningFailure;
+    // Bound to this logical session, including replacement transports.
+    private volatile bool handoffsRetired;
     private IReadOnlyList<CodexRealtimeQueueReport> lastQueueReport = [];
     private bool disposed;
 
@@ -397,7 +399,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         if (session.AttachmentId != handoff.Attachment) throw new InvalidOperationException("Realtime attachment changed before handoff admission.");
         var input = CodexThreadStore.PrepareRealtimeHandoffInput(session, id);
         var submission = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(threadId + "\n" + sessionId + "\n" + id)).AsSpan(0, 16));
-        if (input is null || options.ClientManagedHandoffs || handoff.Event.StaleForFeedback)
+        if (handoffsRetired || input is null || options.ClientManagedHandoffs || handoff.Event.StaleForFeedback)
         {
             await store.RejectRealtimeHandoffAsync(thread.Id, thread.Revision, sessionId, ownerId, handoff.Attachment,
                 id, submission, input?.Text ?? "", cancellationToken: ct).ConfigureAwait(false);
@@ -421,16 +423,26 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var task = rpc.RunOwnedAsync(thread, submission, resolved, [input.ToResponseItem()], async (native, notifyStarted, cancel) =>
         {
-            var result = await agent.RunRealtimeHandoffAsync(threadId, native.Thread.Revision, native.OwnerId, request,
-                native.Options, native.Control, execute, options.MaximumReasoningRequests,
-                async (snapshot, _) =>
-                {
-                    Activate(run, handoff, submission);
-                    await notifyStarted(snapshot).ConfigureAwait(false);
-                    started.TrySetResult();
-                },
-                native.ValidatedItem, null, cancel).ConfigureAwait(false);
-            return result.Thread;
+            try
+            {
+                var result = await agent.RunRealtimeHandoffAsync(threadId, native.Thread.Revision, native.OwnerId, request,
+                    native.Options, native.Control, execute, options.MaximumReasoningRequests,
+                    async (snapshot, _) =>
+                    {
+                        Activate(run, handoff, submission);
+                        await notifyStarted(snapshot).ConfigureAwait(false);
+                        started.TrySetResult();
+                    },
+                    native.ValidatedItem, null, cancel).ConfigureAwait(false);
+                return result.Thread;
+            }
+            catch (CodexProtocolException error) when (error is { StatusCode: 403, RealtimeError.Code: "misalignment_policy_violation" })
+            {
+                // Fence before RPC releases the terminal turn. Keep receiving and
+                // journaling provider events, but do not start another voice turn.
+                handoffsRetired = true;
+                throw;
+            }
         }, lifetime.Token);
         lock (gate) ownedReasoning = task;
         _ = ObserveCompletionAsync(task, started);
