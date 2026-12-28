@@ -97,6 +97,27 @@ public sealed class CodexConfigurationResolutionTests
     }
 
     [Fact]
+    public void CredentialSourceOwnershipUsesAsciiCaseAndTheReplacementList()
+    {
+        var result = CodexConfigurationResolver.Resolve(new("revision", [
+            Layer(CodexConfigurationLayerKind.User, "base", """
+                {"features":{"network_proxy":{"credentials":{"old":{"env":["EXAMPLE_A"],"note":"remove"},
+                  "moved":{"env":["EXAMPLE_B"],"note":"keep"},"distinct":{"env":["Ä"]}}}}}
+                """),
+            Layer(CodexConfigurationLayerKind.Profile, "override", """
+                {"features":{"network_proxy":{"credentials":{"new":{"env":["example_a","example_b","ä"]},
+                  "moved":{"env":["EXAMPLE_C"]}}}}}
+                """)
+        ]));
+        var providers = result.Config.GetProperty("features").GetProperty("network_proxy").GetProperty("credentials");
+        Assert.False(providers.TryGetProperty("old", out _));
+        Assert.False(result.Origins.ContainsKey("/features/network_proxy/credentials/old/note"));
+        Assert.True(providers.TryGetProperty("distinct", out _));
+        Assert.Equal("keep", providers.GetProperty("moved").GetProperty("note").GetString());
+        Assert.Equal("override", result.Origins["/features/network_proxy/credentials/moved/env"].Name);
+    }
+
+    [Fact]
     public void ProviderIdentityAndShellFilterRepresentationsAreNotPartiallyInherited()
     {
         var result = CodexConfigurationResolver.Resolve(new("revision", [

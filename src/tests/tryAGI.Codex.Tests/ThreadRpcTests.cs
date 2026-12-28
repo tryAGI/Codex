@@ -726,6 +726,47 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task ManagedModelSurvivesResumeCollaborationAndActiveSettingsChanges()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        f.ConfigurationSource = (_, _) => Task.FromResult(new CodexThreadConfigurationSnapshot("managed", [
+            new(CodexConfigurationLayerKind.User, "user", Json("""{"model":"user"}""")),
+            new(CodexConfigurationLayerKind.LegacyManagedFile, "file", Json("""{"model":"file"}""")),
+            new(CodexConfigurationLayerKind.LegacyManagedMdm, "mdm", Json("""{"model":"managed"}"""))]));
+        var entered = Signal();
+        var release = Signal();
+        var reply = f.Provider.Reply;
+        f.Provider.Reply = async (n, token) =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return await reply(n, token);
+        };
+        var host = f.Host();
+        var id = await Create(host);
+        host = f.Host();
+        await host.InvokeAsync("thread/resume", Args(new JsonObject { ["threadId"] = id.ToString(), ["model"] = "other" }), ct);
+        var before = await f.Store.ReadAsync(id, ct);
+        Assert.Equal("managed", before.Settings.GetProperty("model").GetString());
+        var denied = ObjectForTurn(id);
+        denied["collaborationMode"] = JsonNode.Parse("""{"mode":"plan","settings":{"model":"other"}}""");
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start", Args(denied), ct));
+        Assert.Equal(before.Revision, (await f.Store.ReadAsync(id, ct)).Revision);
+        Assert.Equal(0, f.Budget.Reserves);
+        var started = await host.InvokeAsync("turn/start", Input(id), ct);
+        try
+        {
+            await entered.Task.WaitAsync(Timeout, ct);
+            var args = new JsonObject { ["threadId"] = id.ToString(), ["turnId"] = started.GetProperty("turn").GetProperty("id").GetString(), ["model"] = "other" };
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/settings/update", Args(args), ct));
+            Assert.Equal("managed", Assert.Single(f.Provider.Requests).GetProperty("model").GetString());
+        }
+        finally { release.TrySetResult(); }
+        await WaitForQueueDrain(f, id, 1);
+    }
+
+    [Fact]
     public async Task NativeConfigurationActiveUpdateEnforcesTheAdmittedRequirements()
     {
         var f = new Fixture(); var requested = Signal(); var release = Signal();

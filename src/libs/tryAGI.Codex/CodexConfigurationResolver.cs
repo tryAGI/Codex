@@ -130,9 +130,49 @@ public static class CodexConfigurationResolver
             ? host[..scope] + "%" + host[(scope + 3)..] : host;
     }
 
+    // Compare configured source names only. Rust evaluates an existing provider's
+    // replacement env list before removing lower providers that claim the same source.
+    private static void ReconcileProviders(JsonObject target, JsonElement overlay, string path,
+        Dictionary<string, CodexConfigurationValueOrigin> origins)
+    {
+        var owners = new Dictionary<string, string?>(StringComparer.Ordinal);
+        static string Fold(string key) => string.Create(key.Length, key, static (buffer, input) =>
+        {
+            for (var i = 0; i < input.Length; i++)
+                buffer[i] = input[i] is >= 'a' and <= 'z' ? (char)(input[i] - 32) : input[i];
+        });
+        foreach (var provider in overlay.EnumerateObject())
+        {
+            if (provider.Value.ValueKind != JsonValueKind.Object ||
+                !provider.Value.TryGetProperty("env", out var names) || names.ValueKind != JsonValueKind.Array) continue;
+            foreach (var name in names.EnumerateArray())
+            {
+                if (name.ValueKind != JsonValueKind.String || name.GetString() is not { } value) continue;
+                var key = Fold(value);
+                if (owners.TryGetValue(key, out var existing) && existing != provider.Name) owners[key] = null;
+                else owners[key] = provider.Name;
+            }
+        }
+        if (owners.Count == 0) return;
+        foreach (var (id, provider) in target.ToArray())
+        {
+            bool Conflicts(string name) => owners.TryGetValue(Fold(name), out var owner) && owner != id;
+            var conflict = overlay.TryGetProperty(id, out var replacement) && replacement.ValueKind == JsonValueKind.Object
+                && replacement.TryGetProperty("env", out var names)
+                ? names.ValueKind == JsonValueKind.Array && names.EnumerateArray().Any(item =>
+                    item.ValueKind == JsonValueKind.String && item.GetString() is { } name && Conflicts(name))
+                : provider is JsonObject table && table["env"] is JsonArray prior && prior.Any(item =>
+                    item is JsonValue value && value.TryGetValue<string>(out var name) && Conflicts(name));
+            if (conflict) RemoveMember(target, path, id, origins);
+        }
+    }
+
     private static void Merge(JsonObject target, JsonElement source, string path, CodexConfigurationValueOrigin origin,
         Dictionary<string, CodexConfigurationValueOrigin> origins, bool overlay = false)
     {
+        const string credentials = "/credentials";
+        if (overlay && path.EndsWith(credentials, StringComparison.Ordinal) && IsStructuredFeature(path[..^credentials.Length]))
+            ReconcileProviders(target, source, path, origins);
         var domains = path == "/application/network/domains" ||
             (path.StartsWith("/permissions/", StringComparison.Ordinal) && path.EndsWith("/network/domains", StringComparison.Ordinal) &&
              path.Count(ch => ch == '/') == 4);
