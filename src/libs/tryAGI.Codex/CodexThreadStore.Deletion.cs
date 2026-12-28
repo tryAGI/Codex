@@ -2,14 +2,14 @@ namespace tryAGI.Codex;
 
 public sealed partial class CodexThreadStore
 {
-    internal bool SupportsDeletion => storage is ICodexThreadDeletionStorage;
+    internal bool SupportsDeletion => storage is ICodexThreadDeletionStorage { SupportsPermanentDeletion: true };
 
     internal sealed record DeletionSnapshot(CodexThreadDeletionPlan Plan, IReadOnlyDictionary<Guid, CodexThreadDocument> Documents);
 
     internal async Task<DeletionSnapshot> ReadDeletionSnapshotAsync(Guid id, CancellationToken ct)
     {
         Id(id);
-        if (storage is not ICodexThreadDeletionStorage deletion)
+        if (storage is not ICodexThreadDeletionStorage { SupportsPermanentDeletion: true } deletion)
             throw new InvalidOperationException("Permanent thread deletion is unavailable.");
         lock (ephemeralGate)
             if (ephemeral.ContainsKey(id)) throw new ArgumentException("Ephemeral threads cannot be permanently deleted.");
@@ -49,7 +49,7 @@ public sealed partial class CodexThreadStore
 
     internal async Task CommitDeletionAsync(DeletionSnapshot snapshot, CancellationToken ct)
     {
-        if (storage is not ICodexThreadDeletionStorage deletion)
+        if (storage is not ICodexThreadDeletionStorage { SupportsPermanentDeletion: true } deletion)
             throw new InvalidOperationException("Permanent thread deletion is unavailable.");
         foreach (var thread in snapshot.Documents.Values) RequireSettledArchiveWriter(thread);
         // Never emulate this with per-row writes or sequential deletes.

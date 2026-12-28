@@ -21,6 +21,9 @@ public sealed record CodexThreadDeletionPlan(string AccountId, Guid RootThreadId
 /// A host that cannot provide these guarantees must not implement this capability.</summary>
 public interface ICodexThreadDeletionStorage : ICodexThreadStorage
 {
+    /// <summary>Whether the opened store provides the complete deletion contract.</summary>
+    bool SupportsPermanentDeletion => true;
+
     /// <summary>Returns the complete authoritative subtree and current journal revisions without
     /// changing state. Reject an unknown root, external attachment/history references, foreign
     /// writer leases and unavailable required cleanup stores before returning any plan.

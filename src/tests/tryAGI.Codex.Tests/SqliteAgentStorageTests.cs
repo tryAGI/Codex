@@ -257,6 +257,77 @@ public sealed class SqliteAgentStorageTests
     }
 
     [Fact]
+    public async Task DeletionIsOptInAndRejectsExternalForksAndStaleGraphPlans()
+    {
+        RequireMac();
+        using var legacy = new Fixture();
+        await using (var old = await legacy.Open(create: true))
+            Assert.False(Store(old).SupportsDeletion);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            CodexMacOsSqliteAgentStorage.OpenWithDeletionAsync(legacy.Path, "account", false, Ct));
+        using var fixture = new Fixture();
+        await using var db = await CodexMacOsSqliteAgentStorage.OpenWithDeletionAsync(fixture.Path, "account", true, Ct);
+        await using var other = await CodexMacOsSqliteAgentStorage.OpenWithDeletionAsync(fixture.Path, "account", false, Ct);
+        var store = Store(db);
+        var root = await store.CreateAsync(Root, Json("{}"), Ct);
+        var first = await db.ReadDeletionPlanAsync("account", Root, Ct);
+        var graph = await store.ReadSpawnGraphAsync(Root, Ct);
+        await store.UpsertSpawnEdgeAsync(Root, graph.Revision, new(Root, Child, CodexThreadSpawnEdgeStatus.Open), Ct);
+        Assert.False(await other.CompareDeleteAsync(first, Ct));
+        var current = await db.ReadDeletionPlanAsync("account", Root, Ct);
+        Assert.Equal(Child, current.Targets[0].ThreadId);
+        Assert.Null(current.Targets[0].Revision);
+        Assert.Equal(Root, current.Targets[1].ThreadId);
+        await store.ForkAsync(Root, root.Revision, Id(66), cancellationToken: Ct);
+        Assert.False(await other.CompareDeleteAsync(current, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.ReadDeletionPlanAsync("account", Root, Ct));
+        var fork = await store.ReadDeletionSnapshotAsync(Id(66), Ct);
+        await store.CommitDeletionAsync(fork, Ct);
+        var snapshot = await store.ReadDeletionSnapshotAsync(Root, Ct);
+        await store.CommitDeletionAsync(snapshot, Ct);
+        Assert.Null(await other.ReadAsync(Root, Ct));
+        Assert.False(await other.CompareDeleteAsync(current, Ct));
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() => Store(other).CreateAsync(Child, Json("{}"), Ct));
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() => Store(other).CreateAsync(Root, Json("{}"), Ct));
+    }
+
+    [Fact]
+    public async Task DeleteNamedLeafFencesGrantsAndSurvivesReopenWithoutReplayingDispatch()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        CodexNamedAgentSpawnRequest request;
+        await using (var db = await CodexMacOsSqliteAgentStorage.OpenWithDeletionAsync(fixture.Path, "account", true, Ct))
+        {
+            var store = Store(db);
+            request = await Prepare(store);
+            var child = await store.SpawnNamedAgentAsync(request, Ct);
+            var plan = await db.ReadDeletionPlanAsync("account", Child, Ct);
+            Assert.True(await db.AuthorizeWakeAsync(Root, Child, Claim, Turn, ChildOwner, Ct));
+            Assert.False(await db.CompareDeleteAsync(plan, Ct));
+            var graph = await store.ReadSpawnGraphAsync(Root, Ct);
+            Assert.False(await db.CompareClosePendingSpawnAsync("account", child, graph.Revision, Ct));
+            Assert.True(await db.FenceUnadmittedWakeAsync(Root, Child, Claim, Turn, ChildOwner, Ct));
+            Assert.True(await db.CompareClosePendingSpawnAsync("account", child, graph.Revision, Ct));
+            Assert.False(await db.CompareDeleteAsync(plan, Ct));
+            var pending = await db.ReadDeletionPlanAsync("account", Child, Ct);
+            Assert.True(await db.CompareDeleteAsync(pending, Ct));
+        }
+        await using var reopened = await CodexMacOsSqliteAgentStorage.OpenWithDeletionAsync(fixture.Path, "account", false, Ct);
+        var recovered = Store(reopened);
+        Assert.Null(await reopened.ReadAsync(Child, Ct));
+        var updated = await recovered.ReadSpawnGraphAsync(Root, Ct);
+        Assert.Empty(updated.Edges);
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() => recovered.SpawnNamedAgentAsync(request with
+        {
+            ExpectedGraphRevision = updated.Revision, ChildThreadId = Id(55), TaskName = "other",
+        }, Ct));
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() => recovered.UpsertSpawnEdgeAsync(Root,
+            updated.Revision, new(Root, Child, CodexThreadSpawnEdgeStatus.Open), Ct));
+        Assert.Equal(request.ExpectedParentRevision, (await recovered.ReadAsync(Root, Ct)).Revision);
+    }
+
+    [Fact]
     public async Task GraphOnlyReservationSurvivesReopenAndCrossTreeReparentIsRefused()
     {
         RequireMac();

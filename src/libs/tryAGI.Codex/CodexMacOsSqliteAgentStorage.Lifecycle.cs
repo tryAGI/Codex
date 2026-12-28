@@ -1,7 +1,101 @@
+using Sql = tryAGI.Codex.CodexMacOsAgentSqlite.Connection;
+
 namespace tryAGI.Codex;
 
-public sealed partial class CodexMacOsSqliteAgentStorage : ICodexPendingSpawnStorage
+public sealed partial class CodexMacOsSqliteAgentStorage : ICodexPendingSpawnStorage, ICodexThreadDeletionStorage
 {
+    private static bool Deleted(Sql sql, Guid id)
+        => sql.Query("SELECT 1 FROM agent_deleted WHERE id=?1;", row => row.Number(0), 1, id).Count != 0;
+
+    private static byte[] DispatchDigest(CodexAgentSpawnOrigin origin)
+        => System.Security.Cryptography.SHA256.HashData(CodexMacOsAgentSqlite.Text(origin.SourceDispatchId));
+
+    /// <inheritdoc />
+    public Task<CodexThreadDeletionPlan> ReadDeletionPlanAsync(string accountId, Guid rootThreadId,
+        CancellationToken cancellationToken)
+    {
+        Account(accountId);
+        Id(rootThreadId);
+        if (!SupportsPermanentDeletion) throw new InvalidOperationException("Deletion requires a format-2 store.");
+        return database.ReadAsync(sql => PlanDeletion(sql, rootThreadId, cancellationToken)
+            ?? throw new InvalidOperationException("Deletion scope unavailable or still owned."), cancellationToken);
+    }
+
+    private CodexThreadDeletionPlan? PlanDeletion(Sql sql, Guid requested, CancellationToken ct)
+    {
+        var root = Edge(sql, requested)?.Root ?? requested;
+        if (RootRevision(sql, root) is not { } revision) return null;
+        var rows = TreeRows(sql, root);
+        _ = validator.ValidateAgentIdentitySnapshot(Snapshot(root, revision, rows), root);
+        var descendants = Descendants(requested, rows);
+        if (descendants.Length >= MaximumEdges) return null;
+        var ids = descendants.Select(row => row.Edge.ChildThreadId).Append(requested).ToHashSet();
+        var targets = new List<CodexThreadDeletionTarget>();
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(
+            System.Security.Cryptography.HashAlgorithmName.SHA256);
+        hash.AppendData(root.ToByteArray());
+        hash.AppendData(BitConverter.GetBytes(revision));
+        foreach (var id in ids.Order())
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!Settled(sql, id)) return null;
+            if (sql.Query("SELECT 1 FROM agent_forks WHERE source=?1 LIMIT 1;",
+                row => row.Number(0), 1, id).Count != 0) return null;
+            hash.AppendData(id.ToByteArray());
+            var mailRevision = sql.Query("SELECT revision FROM agent_mail WHERE recipient=?1;",
+                row => row.Number(0), 1, id).SingleOrDefault();
+            hash.AppendData(BitConverter.GetBytes(mailRevision));
+        }
+        // Reject retained pending mail referring to a removed sender.
+        foreach (var id in rows.Select(row => row.Edge.ChildThreadId).Append(root))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!ids.Contains(id) && Header(sql, id) is not null &&
+                ReadMailbox(sql, root, id).Pending.Any(mail => ids.Contains(mail.SenderThreadId))) return null;
+        }
+        foreach (var row in descendants.Reverse())
+            targets.Add(new(row.Edge.ChildThreadId, row.Edge.ParentThreadId, Header(sql, row.Edge.ChildThreadId)?.Revision));
+        targets.Add(new(requested, null, Header(sql, requested)?.Revision));
+        return new(accountId, requested, Convert.ToHexString(hash.GetHashAndReset()), targets.AsReadOnly());
+    }
+
+    /// <inheritdoc />
+    public Task<bool> CompareDeleteAsync(CodexThreadDeletionPlan plan, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        Account(plan.AccountId);
+        Id(plan.RootThreadId);
+        if (!SupportsPermanentDeletion) throw new InvalidOperationException("Deletion requires a format-2 store.");
+        var targets = plan.Targets.ToArray();
+        return database.WriteAsync(sql =>
+        {
+            var current = PlanDeletion(sql, plan.RootThreadId, cancellationToken);
+            if (current is null || current.GraphRevision != plan.GraphRevision ||
+                !current.Targets.SequenceEqual(targets)) return false;
+            var root = Edge(sql, plan.RootThreadId)?.Root ?? plan.RootThreadId;
+            var revision = RequireRoot(sql, root);
+            foreach (var target in targets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var id = target.ThreadId;
+                var row = Edge(sql, id);
+                if (row?.Identity?.SpawnOrigin is { } origin)
+                    ExpectOne(sql.Change("INSERT INTO agent_deleted_dispatch(parent,turn,digest) VALUES(?1,?2,?3);",
+                        row.Edge.ParentThreadId, origin.ParentTurnId, DispatchDigest(origin)));
+                ExpectOne(sql.Change("INSERT INTO agent_deleted(id) VALUES(?1);", id));
+                sql.Change("DELETE FROM agent_mail WHERE recipient=?1;", id);
+                sql.Change("DELETE FROM agent_grants WHERE recipient=?1;", id);
+                sql.Change("DELETE FROM agent_forks WHERE child=?1;", id);
+                if (row is not null) ExpectOne(sql.Change("DELETE FROM agent_edges WHERE child=?1;", id));
+                if (target.Revision is { } expected)
+                    ExpectOne(sql.Change("DELETE FROM agent_threads WHERE id=?1 AND revision=?2;", id, expected));
+            }
+            if (root == plan.RootThreadId) ExpectOne(sql.Change("DELETE FROM agent_roots WHERE id=?1;", root));
+            else AdvanceRoot(sql, root, revision);
+            return true;
+        }, cancellationToken);
+    }
+
     /// <inheritdoc />
     public Task<bool> CompareClosePendingSpawnAsync(string accountId, CodexNamedAgentIdentity child,
         string expectedGraphRevision, CancellationToken cancellationToken)

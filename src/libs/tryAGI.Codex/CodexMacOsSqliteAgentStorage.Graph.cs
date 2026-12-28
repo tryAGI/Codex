@@ -59,6 +59,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage
             if (edge.ChildThreadId == rootThreadId || edge.ChildThreadId == root ||
                 edge.ParentThreadId != rootThreadId && !scoped.Any(row => row.Edge.ChildThreadId == edge.ParentThreadId))
                 return false;
+            if (SupportsPermanentDeletion && Deleted(sql, edge.ChildThreadId)) return false;
             var previous = Edge(sql, edge.ChildThreadId);
             if (previous is not null && (previous.Root != root ||
                 !scoped.Any(row => row.Edge.ChildThreadId == edge.ChildThreadId))) return false;
@@ -128,6 +129,9 @@ public sealed partial class CodexMacOsSqliteAgentStorage
         {
             var root = identity.RootThreadId;
             var revision = RequireRoot(sql, root);
+            if (SupportsPermanentDeletion && (Deleted(sql, identity.ThreadId) || sql.Query(
+                "SELECT 1 FROM agent_deleted_dispatch WHERE parent=?1 AND turn=?2 AND digest=?3;",
+                row => row.Number(0), 1, parent, origin.ParentTurnId, DispatchDigest(origin)).Count != 0)) return false;
             if (Revision(revision) != origin.GraphRevision || Header(sql, parent)?.Revision != origin.ParentRevision ||
                 Header(sql, identity.ThreadId) is not null || Edge(sql, identity.ThreadId) is not null ||
                 RootRevision(sql, identity.ThreadId) is not null || !OpenPath(sql, root, parent))

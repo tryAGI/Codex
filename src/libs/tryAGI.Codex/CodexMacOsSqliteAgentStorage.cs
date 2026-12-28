@@ -10,8 +10,8 @@ namespace tryAGI.Codex;
 /// authorization boundary. The host must select a private stable local directory, prevent
 /// untrusted writers, links and database replacement, supply required encryption at rest,
 /// authorize ordinary journal/tool operations and explicitly grant wake admissions.
-/// Supports fresh named spawn and bound idle wake; active-turn mail admission and permanent
-/// deletion are not implemented. Do not restore older snapshots while the store is in use.</summary>
+/// Supports named spawn and bound idle wake. Permanent deletion requires explicit
+/// creation of a separate self-contained format-2 store. Active-turn mail is unsupported. Do not restore older snapshots while the store is in use.</summary>
 public sealed partial class CodexMacOsSqliteAgentStorage : ICodexNamedAgentLifecycleStorage, IAsyncDisposable
 {
     private readonly CodexMacOsAgentSqlite database;
@@ -38,6 +38,22 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexNamedAgentLifec
         return new(db, accountId);
     }
 
+    /// <summary>Create or reopen an isolated format-2 store with hard deletion and tombstones.
+    /// Use only when this database exclusively owns the journals, graph and mail. External
+    /// references, boards, attachments and independent writer leases are not supported.
+    /// Existing format-1 databases cannot be upgraded through this API.</summary>
+    public static async Task<CodexMacOsSqliteAgentStorage> OpenWithDeletionAsync(string path, string accountId,
+        bool createNew = false, CancellationToken cancellationToken = default)
+    {
+        Token(accountId);
+        var db = await CodexMacOsAgentSqlite.OpenAsync(path, accountId, createNew, cancellationToken, deletion: true)
+            .ConfigureAwait(false);
+        return new(db, accountId) { SupportsPermanentDeletion = true };
+    }
+
+    /// <inheritdoc />
+    public bool SupportsPermanentDeletion { get; private init; }
+
     /// <inheritdoc />
     public Task<JsonElement?> ReadAsync(Guid threadId, CancellationToken cancellationToken)
     {
@@ -60,6 +76,8 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexNamedAgentLifec
             throw new ArgumentException("Thread document exceeds its storage bound.", nameof(document));
         return database.WriteAsync(sql =>
         {
+            if (SupportsPermanentDeletion && (Deleted(sql, threadId) || next.Attachments is { Length: > 0 } ||
+                next.ProjectId is not null)) return false;
             var previous = Header(sql, threadId);
             if (previous?.Revision != expectedRevision) return false;
             var edge = Edge(sql, threadId);
@@ -72,10 +90,15 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexNamedAgentLifec
                 if (next.Turns.LastOrDefault()?.Status == "inProgress" ||
                     next.Turns.Any(turn => IsMailTrigger(turn.TurnTrigger))) return false;
                 InsertThread(sql, next, body);
+                if (SupportsPermanentDeletion && next.ForkedFromId is { } fork)
+                    ExpectOne(sql.Change("INSERT INTO agent_forks(child,source) VALUES(?1,?2);", threadId, fork));
                 if (edge is null) ExpectOne(sql.Change("INSERT INTO agent_roots(id,revision) VALUES(?1,0);", threadId));
                 return true;
             }
 
+            if (SupportsPermanentDeletion && next.ForkedFromId != sql.Query(
+                "SELECT source FROM agent_forks WHERE child=?1;", row => (Guid?)row.Id(0), 1, threadId).SingleOrDefault())
+                return false;
             if (next.Turns.Length < previous.Turns || next.Turns.Length > previous.Turns + 1) return false;
             if (edge is not null && !OpenPath(sql, edge.Root, threadId, allowArchivedRecipient: true)) return false;
             var last = next.Turns.LastOrDefault();

@@ -22,7 +22,7 @@ internal sealed partial class CodexMacOsAgentSqlite : IAsyncDisposable
     internal static string Text(byte[] value) => Utf8.GetString(value);
 
     internal static Task<CodexMacOsAgentSqlite> OpenAsync(string path, string accountId, bool createNew,
-        CancellationToken ct)
+        CancellationToken ct, bool deletion = false)
     {
         ct.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException("Local agent SQLite storage requires macOS.");
@@ -30,11 +30,11 @@ internal sealed partial class CodexMacOsAgentSqlite : IAsyncDisposable
         if (!Path.IsPathFullyQualified(path) || Path.GetFullPath(path) != path || path.Any(char.IsControl) ||
             Path.GetDirectoryName(path) is not { } directory || directory == "/")
             throw new ArgumentException("Agent database requires a normalized private file path.", nameof(path));
-        return Task.Run(() => OpenCore(path, directory, accountId, createNew, ct), ct);
+        return Task.Run(() => OpenCore(path, directory, accountId, createNew, ct, deletion), ct);
     }
 
     private static CodexMacOsAgentSqlite OpenCore(string path, string directory, string accountId, bool createNew,
-        CancellationToken ct)
+        CancellationToken ct, bool deletion)
     {
         if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException();
         ct.ThrowIfCancellationRequested();
@@ -65,7 +65,7 @@ internal sealed partial class CodexMacOsAgentSqlite : IAsyncDisposable
             _ = Limit(db, 0, MaximumBlobBytes * 2);
             var sql = new Connection(db);
             sql.Raw("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;");
-            if (!createNew) Verify(sql, accountId);
+            if (!createNew) Verify(sql, accountId, deletion);
             if (sql.Query("PRAGMA journal_mode=DELETE;", r => r.String(0), 1).Single() != "delete")
                 throw new IOException("Could not establish SQLite rollback journaling.");
             sql.Raw("PRAGMA synchronous=EXTRA; PRAGMA fullfsync=ON;");
@@ -90,11 +90,20 @@ internal sealed partial class CodexMacOsAgentSqlite : IAsyncDisposable
                     PRAGMA application_id=0x43414754;
                     PRAGMA user_version=1;
                     """);
+                if (deletion)
+                    sql.Raw("""
+                        CREATE TABLE agent_deleted(id BLOB PRIMARY KEY) WITHOUT ROWID;
+                        CREATE TABLE agent_deleted_dispatch(parent BLOB NOT NULL, turn BLOB NOT NULL, digest BLOB NOT NULL,
+                            PRIMARY KEY(parent,turn,digest)) WITHOUT ROWID;
+                        CREATE TABLE agent_forks(child BLOB PRIMARY KEY, source BLOB NOT NULL) WITHOUT ROWID;
+                        CREATE INDEX agent_fork_source ON agent_forks(source);
+                        PRAGMA user_version=2;
+                        """);
                 if (sql.Change("INSERT INTO agent_meta(account) VALUES(?1);", Text(accountId)) != 1)
                     throw new InvalidDataException("Could not initialize agent account.");
                 sql.Raw("COMMIT;");
             }
-            Verify(sql, accountId);
+            Verify(sql, accountId, deletion);
             ct.ThrowIfCancellationRequested();
             return new(db);
         }
@@ -105,13 +114,19 @@ internal sealed partial class CodexMacOsAgentSqlite : IAsyncDisposable
         }
     }
 
-    private static void Verify(Connection sql, string accountId)
+    private static void Verify(Connection sql, string accountId, bool deletion)
     {
         if (sql.Query("PRAGMA application_id;", r => r.Number(0), 1).Single() != ApplicationId ||
-            sql.Query("PRAGMA user_version;", r => r.Number(0), 1).Single() != 1)
+            sql.Query("PRAGMA user_version;", r => r.Number(0), 1).Single() != (deletion ? 2 : 1))
             throw new InvalidDataException("Unknown or uninitialized agent database format.");
         if (sql.Query("SELECT account FROM agent_meta;", r => Text(r.Blob(0)), 1).Single() != accountId)
             throw new UnauthorizedAccessException("Agent database belongs to another account.");
+        if (deletion)
+        {
+            _ = sql.Query("SELECT id FROM agent_deleted LIMIT 0;", r => r.Id(0), 1);
+            _ = sql.Query("SELECT parent,turn,digest FROM agent_deleted_dispatch LIMIT 0;", r => r.Id(0), 1);
+            _ = sql.Query("SELECT child,source FROM agent_forks LIMIT 0;", r => r.Id(0), 1);
+        }
         // Missing tables or columns must not be interpreted as empty state.
         _ = sql.Query("SELECT id,revision,archived,turns,active,body FROM agent_threads LIMIT 0;", r => r.Number(1), 1);
         _ = sql.Query("SELECT id,revision FROM agent_roots LIMIT 0;", r => r.Number(1), 1);
