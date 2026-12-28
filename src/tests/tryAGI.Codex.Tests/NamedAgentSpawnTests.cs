@@ -314,6 +314,90 @@ public sealed class NamedAgentSpawnTests
                 }, (_, _) => throw new InvalidOperationException("No tools"), cancellationToken: Ct);
     }
 
+    [Theory]
+    [InlineData("ready")]
+    [InlineData("incoming")]
+    [InlineData("mixed")]
+    [InlineData("invalid")]
+    [InlineData("empty")]
+    [InlineData("zero")]
+    [InlineData("timeout")]
+    public async Task V1WaitReportsFinalTargetsWithoutConsumingMail(string scenario)
+    {
+        var fixture = new Fixture();
+        var store = fixture.Store;
+        var spawn = await fixture.PrepareAsync();
+        var child = await store.SpawnNamedAgentAsync(spawn, Ct);
+        var settled = await store.SettleAsync(Root, spawn.ExpectedParentRevision, ParentTurn, Owner,
+            "spawn-call", "succeeded", Json("{}"), Ct);
+        var parent = await store.CompleteAsync(Root, settled.Revision, ParentTurn, Owner, "completed", [], Ct);
+        if (scenario is "ready" or "mixed") await fixture.WakeAsync(child, []);
+        var tool = new CodexAgentWaitToolV1(store, Root, Root);
+        var wire = System.Text.Json.Nodes.JsonNode.Parse("""{"type":"response.completed","response":{"id":"waiting","model":"parent","output":[{"type":"function_call","namespace":"multi_agent_v1","name":"wait_agent","id":"request-item","call_id":"wait-call"}]}}""");
+        var call = wire?["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+        var targets = new System.Text.Json.Nodes.JsonArray();
+        if (scenario != "empty") targets.Add(scenario == "invalid" ? "bad" : child.ThreadId.ToString());
+        if (scenario == "mixed") targets.Add(Id(99).ToString());
+        call["arguments"] = new System.Text.Json.Nodes.JsonObject
+        {
+            ["targets"] = targets, ["timeout_ms"] = scenario == "zero" ? 0 : scenario == "timeout" ? 1 : long.MaxValue,
+        }.ToJsonString();
+        var requests = new List<JsonElement>();
+        var runner = new CodexThreadAgent(store, new Credentials(), new Budget(), clientFactory: (credentials, usage) =>
+            new CodexClient(credentials, handler: new Handler(requests, wire?.ToJsonString()), usageObserver: usage));
+        var options = new CodexResponseOptions("parent", "instructions")
+        {
+            Identity = new("session", Root.ToString(), Id(55).ToString()), Tools = tool.Tools,
+        };
+        CodexToolOutput? observed = null;
+        var result = await runner.RunAsync(Root, parent.Revision, Id(55), Owner, options,
+            [Json("""{"role":"user","content":"wait"}""")], async (invocation, ct) =>
+            {
+                Assert.False(tool.Handles(invocation with { Namespace = null }));
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var pending = tool.ExecuteAsync(invocation, ct);
+                if (scenario == "incoming")
+                {
+                    Assert.False(pending.IsCompleted);
+                    await fixture.WakeAsync(child, []);
+                }
+                var answer = await pending.WaitAsync(TimeSpan.FromSeconds(20), ct);
+                if (scenario == "timeout") Assert.True(clock.ElapsedMilliseconds >= 9900);
+                observed = answer;
+                return answer;
+            }, cancellationToken: Ct);
+        Assert.NotNull(observed);
+        Assert.Equal(2, requests.Count);
+        var artifacts = result.Thread.Turns[^1].NativeBackingArtifacts ?? [];
+        if (scenario is "invalid" or "empty" or "zero")
+        {
+            Assert.Equal(CodexToolOutcome.CompletedUnsuccessful, observed.Outcome);
+            Assert.Empty(artifacts);
+            return;
+        }
+        var activity = Assert.Single(artifacts);
+        Assert.NotNull(activity.StartedAtMs);
+        Assert.NotNull(activity.CompletedAtMs);
+        Assert.Equal(scenario == "mixed" ? "failed" : "completed", activity.Item.GetProperty("status").GetString());
+        var answerJson = Json(observed.Text);
+        var status = answerJson.GetProperty("status");
+        Assert.Equal(scenario == "timeout", answerJson.GetProperty("timed_out").GetBoolean());
+        var receivers = activity.Item.GetProperty("receiverThreadIds").EnumerateArray();
+        if (scenario == "timeout")
+        {
+            Assert.Empty(status.EnumerateObject());
+            Assert.Empty(receivers);
+            Assert.True((await store.ReadAgentMailboxAsync(Root, child.ThreadId, Ct)).HasWakeRequest);
+            return;
+        }
+        Assert.Equal(child.ThreadId.ToString(), Assert.Single(receivers).GetString());
+        Assert.Equal("done", status.GetProperty(child.Path).GetProperty("completed").GetString());
+        var state = Assert.Single(activity.Item.GetProperty("agentsStates").EnumerateObject());
+        Assert.Equal(child.ThreadId.ToString(), state.Name);
+        Assert.Equal("done", state.Value.GetProperty("message").GetString());
+        if (scenario == "mixed") Assert.Equal("not_found", status.GetProperty(Id(99).ToString()).GetString());
+    }
+
     [Fact]
     public async Task NativeRpcProjectsOneSpawnActivityInOrderAndReadsWithoutDispatch()
     {

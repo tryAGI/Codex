@@ -159,14 +159,36 @@ public sealed partial class CodexThreadStore
             if (source.Kind != "tool" || artifact.ItemId != source.CallId ||
                 CodexRealtimeProtocol.Text(item, "tool") != "wait" ||
                 CodexRealtimeProtocol.Text(item, "senderThreadId") != threadId.ToString("D") ||
-                status != (artifact.Stage == CodexNativeArtifactStage.Started ? "inProgress" : "completed") ||
-                !item.TryGetProperty("receiverThreadIds", out var receivers) ||
-                receivers.ValueKind != JsonValueKind.Array || receivers.GetArrayLength() != 0 ||
-                !item.TryGetProperty("agentsStates", out var states) ||
-                states.ValueKind != JsonValueKind.Object || states.EnumerateObject().Any() ||
-                !turn.Output.Any(value => CodexRealtimeProtocol.Text(value, "type") == "function_call" &&
-                    CodexRealtimeProtocol.Text(value, "call_id") == source.CallId &&
-                    CodexRealtimeProtocol.Text(value, "name") == "wait_agent"))
+                !item.TryGetProperty("receiverThreadIds", out var receivers) || receivers.ValueKind != JsonValueKind.Array ||
+                !item.TryGetProperty("agentsStates", out var states) || states.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid wait activity.");
+            var call = turn.Output.SingleOrDefault(value => CodexRealtimeProtocol.Text(value, "type") == "function_call" &&
+                CodexRealtimeProtocol.Text(value, "call_id") == source.CallId &&
+                CodexRealtimeProtocol.Text(value, "name") == "wait_agent");
+            var started = artifact.Stage == CodexNativeArtifactStage.Started;
+            if (call.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Missing wait source.");
+            if (CodexRealtimeProtocol.Text(call, "namespace") == CodexAgentWaitToolV1.Scope)
+            {
+                if (CodexRealtimeProtocol.Text(call, "arguments") is not { } arguments ||
+                    CodexAgentWaitToolV1.Parse(arguments, out var targets, out _) is not null ||
+                    (started ? status != "inProgress" : status is not ("completed" or "failed")))
+                    throw new InvalidDataException("Invalid V1 wait activity.");
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var receiver in receivers.EnumerateArray())
+                    if (receiver.ValueKind != JsonValueKind.String || receiver.GetString() is not { } key ||
+                        !Guid.TryParseExact(key, "D", out var id) || !targets.Remove(id) || !ids.Add(key))
+                        throw new InvalidDataException("Unrequested V1 wait receiver.");
+                foreach (var state in states.EnumerateObject())
+                    if (started || !ids.Remove(state.Name) || state.Value.ValueKind != JsonValueKind.Object ||
+                        CodexRealtimeProtocol.Text(state.Value, "status") is not ("completed" or "errored" or "interrupted" or "shutdown") ||
+                        !state.Value.TryGetProperty("message", out var message) ||
+                        message.ValueKind is not (JsonValueKind.Null or JsonValueKind.String) ||
+                        CodexRealtimeProtocol.Text(state.Value, "status") == "errored" && status != "failed")
+                        throw new InvalidDataException("Invalid V1 wait outcome.");
+                if (!started && ids.Count != 0) throw new InvalidDataException("Missing V1 wait outcome.");
+            }
+            else if (status != (started ? "inProgress" : "completed") ||
+                receivers.GetArrayLength() != 0 || states.EnumerateObject().Any())
                 throw new InvalidDataException("Invalid V2 wait activity.");
             return;
         }
@@ -216,7 +238,8 @@ public sealed partial class CodexThreadStore
                 Equal(before, after, "source") && Equal(before, after, "processId"),
             "mcpToolCall" => Equal(before, after, "server") && Equal(before, after, "tool") && Equal(before, after, "arguments"),
             "collabAgentToolCall" => Equal(before, after, "tool") && Equal(before, after, "senderThreadId") &&
-                Equal(before, after, "receiverThreadIds") && Equal(before, after, "agentsStates"),
+                after.GetProperty("receiverThreadIds").EnumerateArray().All(receiver =>
+                    before.GetProperty("receiverThreadIds").EnumerateArray().Any(previous => JsonElement.DeepEquals(previous, receiver))),
             "subAgentActivity" => Equal(before, after, "kind") && Equal(before, after, "agentThreadId") && Equal(before, after, "agentPath"),
             "imageGeneration" => CodexRealtimeProtocol.Text(before, "generationId") is not { } id ||
                 id == CodexRealtimeProtocol.Text(after, "generationId"),

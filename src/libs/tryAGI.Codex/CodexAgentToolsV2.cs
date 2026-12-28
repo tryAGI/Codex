@@ -70,13 +70,7 @@ public sealed class CodexAgentToolsV2
             ["properties"] = new JsonObject { [parameter] = new JsonObject { ["type"] = "string" } },
         };
         if (interrupt) parameters["required"] = new JsonArray("target");
-        var status = new JsonObject
-        {
-            ["oneOf"] = new JsonArray(
-                new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("pending_init", "running", "interrupted", "shutdown", "not_found") },
-                ObjectSchema("completed", new JsonObject { ["type"] = new JsonArray("string", "null") }),
-                ObjectSchema("errored", new JsonObject { ["type"] = "string" })),
-        };
+        var status = StatusSchema();
         var statusField = new JsonObject { ["allOf"] = new JsonArray(status) };
         var output = interrupt ? ObjectSchema("previous_status", statusField)
             : ObjectSchema("agents", new JsonObject
@@ -100,6 +94,14 @@ public sealed class CodexAgentToolsV2
             ["strict"] = false, ["parameters"] = parameters, ["output_schema"] = output,
         };
     }
+
+    internal static JsonObject StatusSchema() => new()
+    {
+        ["oneOf"] = new JsonArray(
+            new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("pending_init", "running", "interrupted", "shutdown", "not_found") },
+            ObjectSchema("completed", new JsonObject { ["type"] = new JsonArray("string", "null") }),
+            ObjectSchema("errored", new JsonObject { ["type"] = "string" })),
+    };
 
     private static JsonObject ObjectSchema(string key, JsonObject property) => new()
     {
