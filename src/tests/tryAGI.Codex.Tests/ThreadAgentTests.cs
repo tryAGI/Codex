@@ -755,6 +755,81 @@ public sealed class ThreadAgentTests
         await pump;
     }
 
+    private sealed class BlockedOutput(ChannelWriter<string> target) : ChannelWriter<string>
+    {
+        internal TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override bool TryWrite(string item) => target.TryWrite(item);
+        public override ValueTask<bool> WaitToWriteAsync(CancellationToken cancellationToken = default)
+        {
+            var pending = target.WaitToWriteAsync(cancellationToken);
+            if (!pending.IsCompleted) Waiting.TrySetResult();
+            return pending;
+        }
+    }
+
+    // Rust 0.180 core/tests/suite/realtime_attachment.rs
+    // initiated_sideband_backpressure_keeps_events_and_lifecycle_live
+    [Fact]
+    public async Task FullSidebandOutputStillAllowsInboundEventsEndAndReplacementDetach()
+    {
+        var (_, store, thread, auth, budget, server) = await Setup();
+        using var client = new CodexClient(auth);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected reasoning."), (_, _) => Task.CompletedTask);
+        var outputs = new List<Channel<string>>();
+        foreach (var session in new[] { "original", "replacement" })
+        {
+            thread = await store.ReadAsync(thread.Id, token);
+            thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, session, "rtc_" + session, "v3", "voice-owner", token);
+            var incoming = Channel.CreateBounded<string>(1);
+            var outgoing = Channel.CreateBounded<string>(1);
+            outputs.Add(outgoing);
+            Assert.True(outgoing.Writer.TryWrite("occupied"));
+            var writer = new BlockedOutput(outgoing.Writer);
+            var controller = new CodexRealtimeSessionController(store, thread.Id, session, "voice-owner",
+                (request, ct) => client.AttachExistingRealtimeCallAsync(request.CallId,
+                    new CodexRealtimeAttachmentStream(incoming.Reader, writer), request.Protocol, request.StartBefore, ct));
+            await using var coordinator = new CodexRealtimeCoordinator(store, Agent(store, auth, budget, server), rpc, controller,
+                thread.Id, session, "voice-owner", "account", _ => Options(thread.Id, Guid.NewGuid()), NoTools);
+            Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(token));
+            var observed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pump = coordinator.RunAsync((item, _) =>
+            {
+                if (item.Type == "session.started")
+                    observed.TrySetResult(item.Payload.GetProperty("session").GetProperty("id").GetString() ?? "");
+                return Task.CompletedTask;
+            }, ct: token);
+            await coordinator.PumpReady.WaitAsync(token);
+            Assert.True(coordinator.TryAppendText("blocked output"));
+            await writer.Waiting.Task.WaitAsync(token);
+            for (var i = 0; i < 64; i++) Assert.True(coordinator.TryAppendText("queued output"));
+            Assert.False(coordinator.TryAppendText("overflow"));
+            await incoming.Writer.WriteAsync($$$"""{"type":"session.started","session":{"id":"{{{session}}}"}}""", token);
+            Assert.Equal(session, await observed.Task.WaitAsync(token));
+            if (session == "original")
+                Assert.Equal(CodexRealtimeLifecycleStatus.Ended, await coordinator.EndAsync(Guid.NewGuid(), ct: token));
+            else
+                Assert.Equal(CodexRealtimeLifecycleStatus.Detached, await coordinator.DetachAsync(token));
+            await pump.WaitAsync(token);
+            Assert.Equal(new CodexRealtimeQueueReport("control", 65, 0, 65) { Rejected = 1 },
+                Assert.Single(coordinator.LastQueueReport, lane => lane.Lane == "control"));
+        }
+        foreach (var output in outputs)
+        {
+            Assert.True(output.Reader.TryRead(out var first));
+            Assert.Equal("occupied", first);
+            // The host retains ownership. Opening space must never release a retired write.
+            Assert.True(output.Writer.TryWrite("host"));
+            Assert.True(output.Reader.TryRead(out var second));
+            Assert.Equal("host", second);
+            Assert.False(output.Reader.TryRead(out _));
+        }
+        Assert.Empty(server.Requests);
+    }
+
     [Fact]
     public async Task SaturatedAudioObserverStopsAdmissionAndReportsTheRejectedFrame()
     {
