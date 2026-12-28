@@ -18,6 +18,10 @@ public sealed record CodexAgentSpawnOrigin(Guid ParentTurnId, Guid RootTurnId, s
     string SourceDispatchId, string SourceDispatchSha256, long ParentRevision, string GraphRevision,
     Guid InitialMessageId, string InitialMessageFingerprint, string InitialSettingsSha256)
 {
+
+    /// <summary>Host-authorized copy of model context, never journal ownership or live tools.</summary>
+    public bool FullHistory { get; init; }
+
     /// <summary>Resolved initial child model, when known.</summary>
     public string? InitialModel { get; init; }
 
@@ -38,7 +42,7 @@ public sealed record CodexAgentSpawnOrigin(Guid ParentTurnId, Guid RootTurnId, s
         value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F');
 }
 
-/// <summary>Host-authorized fresh named child creation. The host resolves and authorizes
+/// <summary>Host-authorized named child creation. The host resolves and authorizes
 /// settings, role and permissions before constructing the request. This API does not grant
 /// authority to model-supplied settings or start model execution.</summary>
 /// <param name="RootThreadId">Agent tree root.</param>
@@ -58,7 +62,11 @@ public sealed record CodexAgentSpawnOrigin(Guid ParentTurnId, Guid RootTurnId, s
 public sealed record CodexNamedAgentSpawnRequest(Guid RootThreadId, Guid ParentThreadId, long ExpectedParentRevision,
     string ExpectedGraphRevision, Guid ParentTurnId, string ParentOwnerId, string SourceDispatchId,
     Guid ChildThreadId, string TaskName, JsonElement EffectiveSettings, CodexAgentMail InitialMessage,
-    int MaximumDepth, string? Role = null, string? Nickname = null);
+    int MaximumDepth, string? Role = null, string? Nickname = null)
+{
+    /// <summary>Host-authorized copy of model context, never journal ownership or live tools.</summary>
+    public bool FullHistory { get; init; }
+}
 
 /// <summary>One immutable creation candidate for the existing host thread storage transaction.</summary>
 /// <param name="AccountId">Authenticated account.</param>
@@ -69,7 +77,7 @@ public sealed record CodexNamedAgentSpawnRequest(Guid RootThreadId, Guid ParentT
 public sealed record CodexNamedAgentSpawnPlan(string AccountId, CodexNamedAgentIdentity Identity,
     JsonElement Document, CodexAgentMailbox Mailbox, int MaximumDepth);
 
-/// <summary>Durable fresh-child acceptance on the existing host thread storage adapter.
+/// <summary>Durable child acceptance on the existing host thread storage adapter.
 /// A successful transaction must make the open graph edge, named identity, initial thread
 /// and initial follow-up visible together, even after process restart. It is not a turn
 /// execution or provider receipt.</summary>

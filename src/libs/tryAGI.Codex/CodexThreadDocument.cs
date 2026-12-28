@@ -54,6 +54,9 @@ public sealed partial record CodexThreadDocument(
     [property: JsonRequired] CodexStoredTurn[] Turns,
     Guid? ForkedFromId = null, long? ForkedFromRevision = null) : IJsonOnDeserialized
 {
+    /// <summary>Model-only context from an authorized named spawn. Contains no runnable turns.</summary>
+    public JsonElement[]? InheritedAgentHistory { get; init; }
+
     /// <summary>Optional durable logical realtime sessions; absent in older thread documents.</summary>
     public CodexStoredRealtimeSession[]? RealtimeSessions { get; init; }
 

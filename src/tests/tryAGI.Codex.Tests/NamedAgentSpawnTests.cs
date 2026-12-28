@@ -315,6 +315,7 @@ public sealed class NamedAgentSpawnTests
         Assert.Equal(1L, document.Revision);
         Assert.Empty(document.Turns);
         Assert.Null(document.ForkedFromId);
+        Assert.Null(document.InheritedAgentHistory);
         Assert.Equal("subagent", document.Settings.GetProperty("threadSource").GetString());
         Assert.Equal("child", document.Settings.GetProperty("model").GetString());
         Assert.False(CodexThreadStore.ReadStateEligible(document));
@@ -432,6 +433,59 @@ public sealed class NamedAgentSpawnTests
             mail with { Content = "forged" }, Ct));
         Assert.Empty((await f.Store.ReadAgentMailboxAsync(Root, Root, Ct)).Pending);
         Assert.Equal(0, f.Database.ResultCommits);
+    }
+
+    [Fact]
+    public async Task SpawnBoundaryOnlyMatchesTheCurrentTurnAndKeepsSettledHistory()
+    {
+        var f = new Fixture();
+        var request = (await f.PrepareAsync()) with { FullHistory = true };
+        var child = await f.Store.SpawnNamedAgentAsync(request, Ct);
+        var parent = await f.Store.ReadAsync(Root, Ct);
+        var active = Assert.Single(parent.Turns);
+        var spawn = Json("""{"type":"function_call","call_id":"spawn-call","name":"spawn_agent","arguments":"{}"}""");
+        var result = Json("""{"type":"function_call_output","call_id":"spawn-call","output":"settled"}""");
+        var old = active with { Id = Id(98), Status = "completed", Input = [], Output = [spawn, result], Dispatches = [] };
+        var current = active with { Output = [
+            Json("""{"role":"developer","content":"parent-only"}"""),
+            Json("""{"type":"function_call","call_id":"unsettled"}"""),
+            spawn, Json("""{"role":"assistant","content":"after boundary"}""")] };
+        var history = CodexThreadStore.PrepareAgentHistory(parent with { Turns = [old, current] },
+            Assert.IsType<CodexAgentSpawnOrigin>(child.SpawnOrigin));
+        Assert.Equal(4, history.Length);
+        Assert.True(JsonElement.DeepEquals(spawn, history[0]));
+        Assert.True(JsonElement.DeepEquals(result, history[1]));
+        Assert.True(JsonElement.DeepEquals(active.Input[0], history[2]));
+        Assert.Contains("parent", history[3].GetProperty("content").GetString());
+    }
+
+    [Fact]
+    public async Task FullHistorySurvivesReopenWithoutInheritingParentTurnOrDispatch()
+    {
+        var f = new Fixture();
+        var request = (await f.PrepareAsync()) with { FullHistory = true };
+        var child = await f.Store.SpawnNamedAgentAsync(request, Ct);
+        var reopened = new CodexThreadStore(f.Database, "account");
+        var accepted = await reopened.InspectNamedAgentSpawnAsync(request, Ct);
+        Assert.Equal(child, accepted);
+        Assert.True(child.SpawnOrigin?.FullHistory);
+        Assert.Equal(ParentTurn, child.SpawnOrigin?.ParentTurnId);
+        Assert.Equal(RootTurn, child.SpawnOrigin?.RootTurnId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            reopened.InspectNamedAgentSpawnAsync(request with { FullHistory = false }, Ct));
+        var document = await reopened.ReadAsync(child.ThreadId, Ct);
+        Assert.Empty(document.Turns);
+        Assert.Null(document.RealtimeSessions);
+        Assert.Null(document.QueuedSubmissions);
+        var history = Assert.IsType<JsonElement[]>(document.InheritedAgentHistory);
+        Assert.Equal("delegate", history[0].GetProperty("content").GetString());
+        var requests = new List<JsonElement>();
+        await f.WakeAsync(child, requests);
+        var input = Assert.Single(requests).GetProperty("input").EnumerateArray().ToArray();
+        Assert.Single(input, item => JsonElement.DeepEquals(item, history[0]));
+        Assert.DoesNotContain(input, item => item.GetRawText().Contains("spawn-call", StringComparison.Ordinal));
+        var parent = await reopened.ReadAsync(Root, Ct);
+        Assert.Equal("dispatching", Assert.Single(Assert.Single(parent.Turns).Dispatches).State);
     }
 
     [Fact]

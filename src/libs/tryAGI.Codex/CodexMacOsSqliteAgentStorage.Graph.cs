@@ -102,7 +102,8 @@ public sealed partial class CodexMacOsSqliteAgentStorage
         var document = validator.ValidateSnapshot(plan.Document);
         var expectedFresh = new CodexThreadDocument(1, identity.ThreadId, accountId, 1,
             document.Settings, document.CreatedAt, document.CreatedAt, []);
-        if (!JsonElement.DeepEquals(CodexThreadStore.Encode(document), CodexThreadStore.Encode(expectedFresh)) ||
+        if (!JsonElement.DeepEquals(CodexThreadStore.Encode(document with { InheritedAgentHistory = null }),
+                CodexThreadStore.Encode(expectedFresh)) || origin.FullHistory != (document.InheritedAgentHistory is not null) ||
             CodexRealtimeProtocol.Text(document.Settings, "source") != "subagent" ||
             CodexRealtimeProtocol.Text(document.Settings, "threadSource") != "subagent" ||
             document.Settings.TryGetProperty("ephemeral", out var ephemeral) &&
@@ -110,7 +111,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage
             CodexRetainedJournalMetadata.ItemHash(document.Settings) != origin.InitialSettingsSha256 ||
             CodexRealtimeProtocol.Text(document.Settings, "model") != origin.InitialModel ||
             CodexRealtimeProtocol.Text(document.Settings, "reasoningEffort") != origin.InitialReasoningEffort)
-            throw new ArgumentException("Named spawn requires its exact fresh child document.", nameof(plan));
+            throw new ArgumentException("Named spawn requires its exact initial child document.", nameof(plan));
         var mailbox = CodexThreadStore.ValidateAgentMailboxSnapshot(plan.Mailbox, accountId,
             identity.RootThreadId, identity.ThreadId);
         if (mailbox.Revision != 1 || mailbox.Claim is not null || mailbox.Receipts.Count != 0 ||
@@ -150,6 +151,9 @@ public sealed partial class CodexMacOsSqliteAgentStorage
                 !turn.Dispatches.Any(dispatch => dispatch.CallId == origin.SourceDispatchId &&
                     dispatch.Kind == "tool" && dispatch.State == "dispatching" &&
                     dispatch.RequestSha256 == origin.SourceDispatchSha256))
+                return false;
+            if (origin.FullHistory && !CodexThreadStore.SameHistory(
+                    CodexThreadStore.PrepareAgentHistory(source, origin), document.InheritedAgentHistory ?? []))
                 return false;
             var row = new EdgeRow(root, new(parent, identity.ThreadId, CodexThreadSpawnEdgeStatus.Open), identity);
             if (!ValidProspectiveGraph(root, revision, [.. rows, row])) return false;

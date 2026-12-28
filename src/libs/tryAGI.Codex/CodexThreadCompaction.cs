@@ -192,6 +192,7 @@ public static class CodexThreadCompaction
         return Hash(writer =>
         {
             writer.WriteStartArray();
+            if (document.InheritedAgentHistory is { } inherited) WriteItems(writer, inherited);
             for (var index = 0; index < count; index++)
             {
                 var turn = document.Turns[index];
@@ -332,6 +333,7 @@ public static class CodexThreadCompaction
                 Add(turn.Output[index], CodexRetainedJournalMetadata.At(annotations, true, index),
                     CodexNativeMailSampling.Sequence(turnIndex, true, index));
         }
+        var usedProjection = false;
         if (firstTurnIndex == 0 && checkpoint is not null && checkpoint.Model == model && checkpoint.ScopeSha256 == scope &&
             checkpoint.ThreadId == document.Id && checkpoint.ThroughTurnCount <= throughTurnCount)
         {
@@ -344,6 +346,7 @@ public static class CodexThreadCompaction
             {
                 for (var index = 0; index < checkpoint.Projection.Length; index++)
                     Add(checkpoint.Projection[index], checkpoint.ProjectionMetadata?[index]);
+                usedProjection = true;
                 firstTurnIndex = checkpoint.ThroughTurnCount;
                 if (boundary is not null)
                 {
@@ -353,6 +356,8 @@ public static class CodexThreadCompaction
                 }
             }
         }
+        if (!usedProjection && firstTurnIndex == 0 && document.InheritedAgentHistory is { } inherited)
+            foreach (var item in inherited) Add(item);
         for (var index = firstTurnIndex; index < throughTurnCount; index++)
         {
             var turn = document.Turns[index];
