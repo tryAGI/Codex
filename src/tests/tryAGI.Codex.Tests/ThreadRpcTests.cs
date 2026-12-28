@@ -1001,6 +1001,42 @@ public sealed class ThreadRpcTests
         Assert.DoesNotContain("<collaboration_mode>", f.Provider.Requests.Last().GetProperty("instructions").GetString());
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    public async Task CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(bool root, bool? profile)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory();
+        try
+        {
+            static string Settings(bool enabled) => "include_collaboration_mode_instructions = " +
+                (enabled ? "true" : "false") + "\n[features]\ncollaboration_modes = false\n";
+            await File.WriteAllTextAsync(Path.Combine(home.FullName, "config.toml"), Settings(root), ct);
+            if (profile is { } selected)
+                await File.WriteAllTextAsync(Path.Combine(home.FullName, "work.config.toml"), Settings(selected), ct);
+            var source = new CodexFileConfigurationSource(new CodexFileConfigurationOptions(home.FullName)
+            {
+                Profile = profile.HasValue ? "work" : null, IgnoreProjectConfig = true
+            });
+            var account = new CodexThreadConfigurationSnapshot("account", []);
+            var f = new Fixture { ConfigurationSource = (context, token) => source.LoadAsync(context, account, token) };
+            var host = f.Host();
+            var created = await host.InvokeAsync("thread/start", Args(new JsonObject { ["cwd"] = home.FullName }), ct);
+            var id = Guid.Parse(created.GetProperty("thread").GetProperty("id").GetString() ?? throw new InvalidDataException());
+            var next = ObjectForTurn(id);
+            next["collaborationMode"] = JsonNode.Parse("""{"mode":"plan","settings":{"model":"planner"}}""");
+            await host.InvokeAsync("turn/start", Args(next), ct);
+            var plan = await WaitForQueueDrain(f, id, 1);
+            Assert.True(CodexThreadStore.PlanMode(plan));
+            var request = Assert.Single(f.Provider.Requests);
+            Assert.Equal(profile ?? root, request.GetProperty("instructions").GetString()?.Contains("Plan mode is active", StringComparison.Ordinal));
+        }
+        finally { home.Delete(true); }
+    }
+
     [Fact]
     public async Task CollaborationListMatchesRustPresetOrderAndNullableWireFields()
     {

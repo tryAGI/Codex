@@ -8,7 +8,7 @@ public sealed partial class CodexThreadRpc
 {
     private const string ConfigurationOverrides = "nativeConfigurationOverrides";
     private static readonly string[] ConfigurationTargets = ["model", "modelProvider", "effort", "summary", "verbosity", "serviceTier",
-        "cwd", "approvalPolicy", "approvalsReviewer", "sandbox", "developerInstructions", "baseInstructions", "personality"];
+        "cwd", "approvalPolicy", "approvalsReviewer", "sandbox", "developerInstructions", "baseInstructions", "personality", "includeCollaborationModeInstructions"];
 
     private async Task<JsonElement> ResolveLifecycleAsync(string method, JsonElement parameters, JsonElement baseline,
         string[] allowed, Guid? threadId, CancellationToken ct)
@@ -55,10 +55,11 @@ public sealed partial class CodexThreadRpc
                 ApplyConfig(locked, Element(new JsonObject { ["config"] = JsonNode.Parse(final.GetRawText()) }));
                 foreach (var item in final.EnumerateObject())
                 {
+                    if (item.Name == "features") continue; // ApplyConfig validated the removed flag above.
                     // A legacy layer selects an exact value, but cannot relax modern requirements.
                     if (constraints.TryGetPropertyValue(item.Name, out var existing) &&
                         (existing is not JsonArray permitted || permitted.Count is < 1 or > 64 ||
-                        permitted.Any(value => value is not JsonValue scalar || !scalar.TryGetValue<string>(out _)) ||
+                        permitted.Any(value => value is not JsonValue scalar || (item.Name == "include_collaboration_mode_instructions" ? !scalar.TryGetValue<bool>(out _) : !scalar.TryGetValue<string>(out _))) ||
                         !permitted.Any(value => JsonNode.DeepEquals(value, JsonNode.Parse(item.Value.GetRawText())))))
                         throw Invalid("Legacy managed setting conflicts with a requirement: " + item.Name);
                     constraints[item.Name] = new JsonArray(JsonNode.Parse(item.Value.GetRawText()));
@@ -119,7 +120,10 @@ public sealed partial class CodexThreadRpc
                 throw Invalid("Invalid managed configuration allowed values.");
             var target = ConfigTarget(requirement.Name);
             foreach (var permitted in requirement.Value.EnumerateArray())
-                if (permitted.ValueKind != JsonValueKind.String) throw Invalid("Managed native requirements must contain strings.");
+                if (target == "includeCollaborationModeInstructions"
+                    ? permitted.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                    : permitted.ValueKind != JsonValueKind.String)
+                    throw Invalid("Invalid managed native requirement value type.");
             var present = settings.TryGetProperty(target, out var actual);
             if (!present && partial) continue;
             // An omitted service tier uses the provider's ordinary default; do not infer

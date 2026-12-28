@@ -79,7 +79,24 @@ public sealed partial class CodexThreadRpc
         foreach (var field in config.EnumerateObject())
         {
             if (!seen.Add(field.Name)) throw Invalid("Duplicate config setting.");
+            // Rust 0.180 still parses the removed collaboration_modes feature but never gates modes on it.
+            if (field.Name == "features")
+            {
+                if (field.Value.ValueKind != JsonValueKind.Object) throw Invalid("Expected a feature table.");
+                ValidateFields(field.Value, ["collaboration_modes"]);
+                if (field.Value.TryGetProperty("collaboration_modes", out var flag) &&
+                    flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    throw Invalid("Expected a boolean collaboration feature flag.");
+                continue;
+            }
             var target = ConfigTarget(field.Name);
+            if (target == "includeCollaborationModeInstructions")
+            {
+                if (field.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    throw Invalid("Expected a boolean collaboration instruction setting.");
+                settings[target] = field.Value.GetBoolean();
+                continue;
+            }
             if (field.Value.ValueKind != JsonValueKind.String) throw Invalid("Native config setting must be a string: " + field.Name);
             settings[target] = JsonNode.Parse(field.Value.GetRawText());
         }
@@ -88,6 +105,7 @@ public sealed partial class CodexThreadRpc
     }
     private static string ConfigTarget(string name) => name switch
     {
+        "include_collaboration_mode_instructions" => "includeCollaborationModeInstructions",
         "model" => "model", "model_provider" => "modelProvider", "model_reasoning_effort" => "effort",
         "model_reasoning_summary" => "summary", "model_verbosity" => "verbosity",
         "service_tier" => "serviceTier", "cwd" => "cwd",

@@ -86,7 +86,9 @@ public sealed partial class CodexThreadRpc
     private string CollaborationInstructions(CodexThreadDocument thread, string model, JsonElement settings)
     {
         var baseline = ThreadInstructions(settings);
-        if (!IncludeCollaborationModeInstructions) return baseline;
+        if (!IncludeCollaborationModeInstructions ||
+            (settings.TryGetProperty("includeCollaborationModeInstructions", out var include) && include.ValueKind == JsonValueKind.False))
+            return baseline;
         var selected = settings.TryGetProperty("collaborationMode", out var mode) && mode.ValueKind == JsonValueKind.Object;
         var name = selected ? Text(mode, "mode") : "initial";
         if (name is not ("initial" or "plan" or "default")) return baseline;
