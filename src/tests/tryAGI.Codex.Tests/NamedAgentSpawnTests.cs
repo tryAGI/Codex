@@ -314,6 +314,78 @@ public sealed class NamedAgentSpawnTests
                 }, (_, _) => throw new InvalidOperationException("No tools"), cancellationToken: Ct);
     }
 
+    [Fact]
+    public async Task NativeRpcProjectsOneSpawnActivityInOrderAndReadsWithoutDispatch()
+    {
+        var f = new Fixture();
+        var store = f.Store;
+        var settings = System.Text.Json.Nodes.JsonNode.Parse("""{"model":"parent","modelProvider":"openai","approvalPolicy":"never","sandbox":"read-only","approvalsReviewer":"user"}""")?.AsObject() ?? throw new InvalidDataException();
+        settings["cwd"] = Path.GetFullPath(Path.GetTempPath());
+        var defaults = Json(settings.ToJsonString());
+        await store.CreateAsync(Root, defaults, Ct);
+        var tool = new CodexAgentSpawnToolV2(store, Root, Root, new CodexAgentSpawnPolicy((_, _) =>
+            Task.FromResult<CodexAgentSpawnGrant?>(new CodexAgentSpawnGrant(Id(2), defaults, 2, "worker", "Ada"))));
+        const string first = """{"type":"response.completed","response":{"id":"spawn","model":"parent","output":[{"type":"function_call","name":"spawn_agent","id":"item","call_id":"spawn-call","arguments":"{\"task_name\":\"worker\",\"message\":\"do work\"}"}]}}""";
+        var requests = new List<JsonElement>();
+        var runner = new CodexThreadAgent(store, new Credentials(), new Budget(), clientFactory: (credentials, usage) =>
+            new CodexClient(credentials, handler: new Handler(requests, first), usageObserver: usage));
+        var events = new System.Collections.Concurrent.ConcurrentQueue<(string Method, JsonElement Value)>();
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new CodexThreadRpc(store, _ => throw new InvalidOperationException("Unexpected listing."), defaults,
+            async (run, started, ct) => (await runner.RunAsync(run.Thread.Id, run.Thread.Revision, run.TurnId,
+                run.OwnerId, run.Options, run.Input, tool.ExecuteAsync, turnStarted: (d, _) => started(d),
+                control: run.Control, validatedItem: run.ValidatedItem, observeAsync: run.ObserveProvider, cancellationToken: ct)).Thread,
+            (method, value) =>
+            {
+                events.Enqueue((method, value.Clone()));
+                if (method == "turn/completed") completed.TrySetResult();
+                return Task.CompletedTask;
+            }, tools: tool.Tools);
+        try
+        {
+            var parameters = new System.Text.Json.Nodes.JsonObject { ["threadId"] = Root.ToString() };
+            Assert.False(CodexThreadRpc.Handles("agent/spawn_agent"));
+            var error = await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+                host.InvokeAsync("agent/spawn_agent", Json(parameters.ToJsonString()), Ct));
+            Assert.Equal(-32601, error.Code);
+            Assert.Empty(requests);
+            await host.InvokeAsync("thread/resume", Json(parameters.ToJsonString()), Ct);
+            var input = parameters.DeepClone();
+            input["input"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"type":"text","text":"delegate"}]""");
+            await host.InvokeAsync("turn/start", Json(input.ToJsonString()), Ct);
+            await completed.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            var activity = events.Where(e => e.Method is "turn/started" or "turn/completed" ||
+                e.Method is "item/started" or "item/completed" &&
+                e.Value.GetProperty("item").GetProperty("type").GetString() == "subAgentActivity").ToArray();
+            Assert.Equal(["turn/started", "item/started", "item/completed", "turn/completed"], activity.Select(e => e.Method).ToArray());
+            var turnId = activity[0].Value.GetProperty("turn").GetProperty("id").GetString();
+            foreach (var e in activity[1..3])
+            {
+                Assert.Equal(Root.ToString(), e.Value.GetProperty("threadId").GetString());
+                Assert.Equal(turnId, e.Value.GetProperty("turnId").GetString());
+                var item = e.Value.GetProperty("item");
+                Assert.Equal("spawn-call", item.GetProperty("id").GetString());
+                Assert.Equal("started", item.GetProperty("kind").GetString());
+                Assert.Equal(Id(2).ToString(), item.GetProperty("agentThreadId").GetString());
+                Assert.Equal("/root/worker", item.GetProperty("agentPath").GetString());
+            }
+            parameters["includeTurns"] = true;
+            var before = events.Count;
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var read = await host.InvokeAsync("thread/read", Json(parameters.ToJsonString()), Ct);
+                var items = read.GetProperty("thread").GetProperty("turns")[0].GetProperty("items");
+                var saved = Assert.Single(items.EnumerateArray(), x => x.GetProperty("type").GetString() == "subAgentActivity");
+                Assert.Equal(activity[2].Value.GetProperty("item").GetRawText(), saved.GetRawText());
+            }
+            Assert.Equal(before, events.Count);
+            Assert.Equal(0, host.NotificationFailures);
+            Assert.Equal(1, f.Database.SpawnCommits);
+            Assert.Equal(2, requests.Count);
+        }
+        finally { await host.StopAsync(Ct); }
+    }
+
     [Theory]
     [InlineData("default", "", true)]
     [InlineData("lost", ""","fork_turns":"3" """, true)]
