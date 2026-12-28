@@ -11,7 +11,7 @@ public sealed class ThreadMutationStorageTests
         return doc.RootElement.Clone();
     }
 
-    private sealed class Storage : ICodexThreadMutationStorage
+    internal sealed class Storage : ICodexThreadMutationStorage
     {
         private JsonElement? body;
         private int version;

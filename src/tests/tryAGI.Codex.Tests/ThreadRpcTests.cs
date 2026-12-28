@@ -8,6 +8,27 @@ namespace tryAGI.Codex.Tests;
 
 public sealed class ThreadRpcTests
 {
+    [Fact]
+    public async Task GoalClockAndInferenceKeepTheOriginalMutationSnapshot()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new ThreadMutationStorageTests.Storage();
+        var store = new CodexThreadStore(storage, "account");
+        var doc = await store.CreateAsync(Guid.NewGuid(), Json("{}"), ct);
+        doc = await store.SetGoalAsync(doc.Id, doc.Revision, "fixture", "active", false, null, null, ct);
+        var goal = Assert.IsType<CodexStoredThreadGoal>(doc.Goal);
+        doc = await store.RecordGoalUsageAsync(doc.Id, doc.Revision, goal.Id, Guid.NewGuid(), 7, 0,
+            CodexGoalAccountingMode.ActiveOrStopped, ct);
+        Assert.Equal(7L, doc.Goal?.TokensUsed);
+        var turn = Guid.NewGuid();
+        doc = await store.StartTurnAsync(doc.Id, doc.Revision, turn, "runner", [], cancellationToken: ct);
+        var admission = await store.AdmitAsync(doc.Id, doc.Revision, turn, "runner", "request", "inference", Json("{}"), ct);
+        Assert.True(admission.Admitted);
+        Assert.Equal(4, storage.MutationReadCount);
+        Assert.Equal(4, storage.MutationWriteCount);
+        Assert.Equal(1, storage.OrdinaryWriteCount);
+    }
+
     private static JsonElement Json(string text) { using var d = JsonDocument.Parse(text); return d.RootElement.Clone(); }
     private static JsonElement Args(JsonObject value) => Json(value.ToJsonString());
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

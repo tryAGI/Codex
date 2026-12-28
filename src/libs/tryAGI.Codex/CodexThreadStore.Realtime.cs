@@ -253,6 +253,7 @@ public sealed partial class CodexThreadStore
             session.TransportKind == CodexRealtimeTransportKind.DirectWebSocket && session.State == "attached" &&
                 (!attachmentDrained || session.EndOperationId != endOperationId))
             throw new InvalidOperationException("Realtime end is fenced by another attachment, end intent or history recovery.");
+        var original = before;
         if (session.State == "detached" || attachmentDrained)
         {
             before = RetireLostRealtimeHandoffs(before, session);
@@ -264,7 +265,7 @@ public sealed partial class CodexThreadStore
         {
             State = "ending", AttachmentId = null, EndOperationId = endOperationId, DirectCloseDraining = false,
         });
-        return new(true, await PublishMutationAsync(before, next with
+        return new(true, await PublishMutationAsync(original, next with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow(),
         }, cancellationToken).ConfigureAwait(false));

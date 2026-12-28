@@ -97,12 +97,12 @@ public sealed partial class CodexThreadStore
     private async Task<CodexDescendantGoalUsageOutcome> ApplyAttributedDescendantGoalAsync(
         CodexDescendantGoalAttribution attribution, CodexGoalInferenceBinding binding, long delta, CancellationToken ct)
     {
-        // One read of the original root and one CAS per observed receipt. Known conflicts
+        // One read of the original root and one CAS per observed receipt. Only logical-revision conflicts
         // can rebase; an ambiguous write never automatically repeats the operation.
         for (var attempt = 0; ; attempt++)
         {
             CodexThreadDocument root;
-            try { root = await ReadAsync(attribution.RootThreadId, ct).ConfigureAwait(false); }
+            try { root = await ReadForMutationAsync(attribution.RootThreadId, ct).ConfigureAwait(false); }
             catch (KeyNotFoundException) { return CodexDescendantGoalUsageOutcome.StaleGoal; }
             if (root.Goal is not { } goal || goal.Id != attribution.GoalId)
                 return CodexDescendantGoalUsageOutcome.StaleGoal;
@@ -115,11 +115,11 @@ public sealed partial class CodexThreadStore
                 updated = ApplyGoalUsage(observed.Goal!, binding.UsageId, delta, 0, CodexGoalAccountingMode.AttributedDescendant);
             try
             {
-                _ = await WriteGoalAsync(observed, updated, ct,
+                _ = await WriteGoalAsync(root, observed, updated, ct,
                     CaptureGoalNotice(root, root.Turns.LastOrDefault() is { Status: "inProgress" } activeTurn ? activeTurn.Id : null)).ConfigureAwait(false);
                 return CodexDescendantGoalUsageOutcome.Applied;
             }
-            catch (CodexThreadConflictException) when (attempt < 3) { }
+            catch (CodexThreadConflictException) when (storage is not ICodexThreadMutationStorage && attempt < 3) { }
         }
     }
 }

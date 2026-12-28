@@ -34,6 +34,7 @@ public sealed partial class CodexThreadStore
         RequireGoalContinuationDispatch(before, turn, command.Name);
 
         var notice = CaptureGoalNotice(before, turnId, mayCreate: command.Name == CodexNativeGoalTools.Create);
+        var original = before;
         before = ObserveGoalExecutionTime(before, turnId, true);
         var goal = before.Goal;
         var now = time.GetUtcNow();
@@ -64,7 +65,7 @@ public sealed partial class CodexThreadStore
         // mutation when the CAS acknowledgement is ambiguous.
         if (goal is not null) next = ResetGoalExecutionFailures(next, id, goal.Id);
         next = PromoteRealtimeArtifacts(RebindGoalClock(next), turn, updated);
-        return new(await PublishMutationAsync(before, next, ct, notice).ConfigureAwait(false), output,
+        return new(await PublishMutationAsync(original, next, ct, notice).ConfigureAwait(false), output,
             command.Name != CodexNativeGoalTools.Get);
     }
 

@@ -209,6 +209,7 @@ public sealed partial class CodexThreadStore
             else RequireGoalContinuationDispatch(before, active, nativeGoalTool);
         }
         var goalNotice = CaptureGoalNotice(before, turnId);
+        var original = before;
         before = ObserveGoalExecutionTime(before, turnId, true);
         var dispatch = suppression is not null
             ? new CodexStoredDispatch(callId, kind, hash, "failed", SuppressedGoalToolResult(steeredTool!, suppression))
@@ -219,7 +220,7 @@ public sealed partial class CodexThreadStore
         var turn = active with { Dispatches = [.. active.Dispatches, dispatch],
             GoalLifecycle = active.GoalLifecycle ?? (active.GoalContinuation is null ? CaptureTurnGoal(before) : null) };
         var next = Replace(before, turn) with { Revision = checked(before.Revision + 1), UpdatedAt = time.GetUtcNow() };
-        return new(true, await PublishMutationAsync(before, next, cancellationToken, goalNotice).ConfigureAwait(false));
+        return new(true, await PublishMutationAsync(original, next, cancellationToken, goalNotice).ConfigureAwait(false));
     }
 
     /// <summary>Records the outcome of a dispatch: <c>succeeded</c>, <c>failed</c> or <c>unknown</c>.</summary>
