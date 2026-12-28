@@ -20,8 +20,8 @@ public enum CodexPromptCacheTtl
 /// <param name="Instructions">System instructions.</param>
 public sealed record CodexResponseOptions(string Model, string Instructions)
 {
-    /// <summary>Reasoning effort, for example <c>low</c>, <c>medium</c> or <c>high</c>.</summary>
-    public string ReasoningEffort { get; init; } = "low";
+    /// <summary>Reasoning effort. Null leaves the choice to the model. Examples include <c>low</c>, <c>medium</c> or <c>high</c>.</summary>
+    public string? ReasoningEffort { get; init; } = "low";
     /// <summary>Advertised tools in Responses format (function, custom or namespace).</summary>
     public IReadOnlyList<JsonElement> Tools { get; init; } = [];
     /// <summary>Require one advertised flat function on the first agent request only.
@@ -196,7 +196,10 @@ public sealed partial class CodexClient
         body["tool_choice"] = settings.RequiredFirstFunction is { } function
             ? new JsonObject { ["type"] = "function", ["name"] = function } : JsonValue.Create("auto");
         body["parallel_tool_calls"] = settings.RequiredFirstFunction is null && settings.ParallelToolCalls;
-        body["reasoning"] = new JsonObject { ["effort"] = settings.ReasoningEffort };
+        if (settings.ReasoningEffort is { } effort)
+            body["reasoning"] = new JsonObject { ["effort"] = effort };
+        else if (settings.ReasoningSummary is not null)
+            body["reasoning"] = new JsonObject();
         body["store"] = false;
         body["include"] = new JsonArray("reasoning.encrypted_content");
         if (identity is not null) body["client_metadata"] = identity.ClientMetadata(settings.RequestKind);

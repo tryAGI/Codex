@@ -94,12 +94,14 @@ public sealed partial class CodexThreadRpc
             if (p.TryGetProperty("outputSchema", out var requestedSchema) && requestedSchema.ValueKind is not (JsonValueKind.Null or JsonValueKind.Object))
                 throw Invalid("Output schema must be an object.");
             var turnId = queuedId ?? Guid.CreateVersion7();
-            var instructions = CollaborationInstructions(effectiveSettings);
+            var instructions = CollaborationInstructions(thread, Text(p, "model") ?? Text(thread.Settings, "model")
+                ?? throw Invalid("Missing model."), effectiveSettings);
             var options = Apply(new CodexResponseOptions(Text(thread.Settings, "model") ?? throw Invalid("Missing model."), instructions)
             {
                 Tools = tools ?? [],
-                ReasoningEffort = Text(thread.Settings, "effort") ?? "low",
-                ReasoningSummary = Text(thread.Settings, "summary"), Verbosity = Text(thread.Settings, "verbosity"), ServiceTier = Text(thread.Settings, "serviceTier"),
+                ReasoningEffort = EffectiveEffort(effectiveSettings),
+                ReasoningSummary = Text(thread.Settings, "summary") ??
+                    (effectiveSettings.TryGetProperty("collaborationMode", out var modeSetting) && modeSetting.ValueKind == JsonValueKind.Object ? "auto" : null), Verbosity = Text(thread.Settings, "verbosity"), ServiceTier = Text(thread.Settings, "serviceTier"),
                 Identity = new(Text(thread.Settings, "nativeSessionId") ?? id.ToString(), id.ToString(), turnId.ToString())
                 {
                     RootTurnId = (OptionalId(p, "rootTurnId") ?? turnId).ToString(), ParentTurnId = OptionalId(p, "parentTurnId")?.ToString(),

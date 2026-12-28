@@ -101,7 +101,7 @@ public sealed partial class CodexThreadRpc
         resolved[ConfigurationOverrides] = inherited;
         resolved["nativeConfigurationSources"] = sources;
         ValidateConfigurationRequirements(Element(resolved), resolved["nativeConfigurationRequirements"] is { } requirements ? Element(requirements) : null);
-        validateOptions?.Invoke(Apply(new CodexResponseOptions(Text(Element(resolved), "model") ?? throw Invalid("Missing model."), ThreadInstructions(Element(resolved))), Element(resolved)));
+        validateOptions?.Invoke(Apply(new CodexResponseOptions(Text(Element(resolved), "model") ?? throw Invalid("Missing model."), ThreadInstructions(Element(resolved))) { ReasoningEffort = EffectiveEffort(Element(resolved)) }, Element(resolved)));
         ct.ThrowIfCancellationRequested();
         return Element(resolved);
     }
@@ -132,12 +132,19 @@ public sealed partial class CodexThreadRpc
         }
     }
 
+    private static string? EffectiveEffort(JsonElement settings) =>
+        settings.TryGetProperty("effort", out var value) && value.ValueKind == JsonValueKind.Null &&
+        settings.TryGetProperty("collaborationMode", out var mode) && mode.ValueKind == JsonValueKind.Object
+            ? null : Text(settings, "effort") ?? "low";
+
     private static void RecordTurnConfiguration(JsonObject settings, JsonElement parameters)
     {
         if (settings[ConfigurationOverrides] is not JsonObject saved) return;
         foreach (var target in ConfigurationTargets)
             if (parameters.TryGetProperty(target, out var supplied) && supplied.ValueKind != JsonValueKind.Null)
                 saved[target] = settings[target]?.DeepClone();
+        if (parameters.TryGetProperty("collaborationMode", out var mode) && mode.ValueKind == JsonValueKind.Object)
+            saved["effort"] = settings["effort"]?.DeepClone();
         if (parameters.TryGetProperty("serviceTier", out _)) saved["serviceTier"] = settings["serviceTier"]?.DeepClone();
         if (parameters.TryGetProperty("sandboxPolicy", out var sandbox) && sandbox.ValueKind != JsonValueKind.Null)
             saved["sandbox"] = settings["sandbox"]?.DeepClone();

@@ -67,6 +67,8 @@ public sealed partial class CodexThreadRpc
         if (!authorized) throw Invalid("Collaboration override requires host authorization.");
         var resolved = Object(baseline);
         resolved["collaborationMode"] = new JsonObject { ["mode"] = name, ["developer_instructions"] = instructions };
+        // A full mode replaces the prior choice even when the model should choose its effort.
+        resolved["effort"] = effort;
         var overrides = Object(parameters);
         overrides["model"] = model;
         overrides["effort"] = effort;
@@ -74,16 +76,34 @@ public sealed partial class CodexThreadRpc
         return Element(resolved);
     }
 
-    private static string CollaborationInstructions(JsonElement settings)
+    /// <summary>Resolve a trusted catalog entry for the current thread and effective model.
+    /// Only attach a resolver scoped to the provider and account authorized for this thread.</summary>
+    public Func<CodexThreadDocument, string, CodexModelCatalogEntry?>? CollaborationModel { get; init; }
+
+    /// <summary>Host configuration for including collaboration guidance. Mode and effort still apply when disabled.</summary>
+    public bool IncludeCollaborationModeInstructions { get; init; } = true;
+
+    private string CollaborationInstructions(CodexThreadDocument thread, string model, JsonElement settings)
     {
         var baseline = ThreadInstructions(settings);
-        if (!settings.TryGetProperty("collaborationMode", out var mode) || mode.ValueKind != JsonValueKind.Object)
-            return baseline;
-        var name = Text(mode, "mode");
-        if (name is not ("plan" or "default")) return baseline;
-        var text = Text(mode, "developer_instructions") ?? (name == "plan"
+        if (!IncludeCollaborationModeInstructions) return baseline;
+        var selected = settings.TryGetProperty("collaborationMode", out var mode) && mode.ValueKind == JsonValueKind.Object;
+        var name = selected ? Text(mode, "mode") : "initial";
+        if (name is not ("initial" or "plan" or "default")) return baseline;
+        string? guidance = null;
+        if (CollaborationModel?.Invoke(thread, model) is { } entry)
+        {
+            if (entry.Model != model) throw Invalid("Collaboration catalog model mismatch.");
+            if (entry.Raw.ValueKind == JsonValueKind.Object && entry.Raw.TryGetProperty("model_messages", out var messages)
+                && messages.ValueKind == JsonValueKind.Object && messages.TryGetProperty("collaboration_modes", out var modes)
+                && modes.ValueKind == JsonValueKind.Object)
+                guidance = Text(modes, name);
+        }
+        // Empty catalog entries intentionally suppress fallback. Initial guidance is catalog-only.
+        var text = guidance ?? (selected ? Text(mode, "developer_instructions") : "") ?? (name == "plan"
             ? "Plan mode is active. Investigate without making changes. Resolve material uncertainties and present a decision-complete plan inside <proposed_plan> tags. Do not execute the plan."
             : "Default mode is active. Previous planning constraints have ended. Carry out the requested work within the current permissions. Use request_user_input only when available and needed for clarification.");
+        if (System.Text.Encoding.UTF8.GetByteCount(text) > 65536) throw Invalid("Collaboration guidance exceeds its bound.");
         return text.Length == 0 ? baseline : baseline + "\n<collaboration_mode>\n" + text + "\n</collaboration_mode>";
     }
 }

@@ -449,6 +449,8 @@ public sealed class ThreadRpcTests
             Storage = storage ?? new Storage();
             Store = new(Storage, "account");
         }
+        internal Func<CodexThreadDocument, string, CodexModelCatalogEntry?>? CollaborationModel { get; init; }
+        internal bool IncludeGuidance { get; init; } = true;
         internal CodexThreadRpc Host(bool brokenNotifications = false, bool allowApplication = false) => new(Store, _ => Storage.List(Store), Defaults,
             async (run, started, ct) =>
             {
@@ -488,6 +490,8 @@ public sealed class ThreadRpcTests
                 return brokenNotifications ? Task.FromException(new IOException("subscriber disconnected")) : NotificationHook?.Invoke(method, value) ?? Task.CompletedTask;
             }, validateOptions: OptionValidator, configurationSource: ConfigurationSource)
             {
+                CollaborationModel = CollaborationModel,
+                IncludeCollaborationModeInstructions = IncludeGuidance,
                 AuthorizeApplicationContext = allowApplication ? (_, key, value) => key == "app" && value == "allowed" : null,
             };
     }
@@ -921,6 +925,80 @@ public sealed class ThreadRpcTests
         await Assert.ThrowsAsync<CodexThreadRpcException>(() => f.Host().InvokeAsync("thread/start", Json("{}"), TestContext.Current.CancellationToken));
         Assert.Empty(f.Storage.Rows);
         Assert.Equal(0, f.Budget.Reserves);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements(bool restricted)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        f.ConfigurationSource = (_, _) => Task.FromResult(new CodexThreadConfigurationSnapshot("A",
+            [new(CodexConfigurationLayerKind.User, "account", Json("""{"model":"account","model_reasoning_effort":"low"}"""))],
+            restricted ? Json("""{"model_reasoning_effort":["low"]}""") : null));
+        var host = f.Host();
+        var id = await Create(host);
+        var first = ObjectForTurn(id);
+        first["effort"] = "high";
+        first["collaborationMode"] = JsonNode.Parse("""{"mode":"plan","settings":{"model":"planner","reasoning_effort":null}}""");
+        if (restricted)
+        {
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start", Args(first), ct));
+            Assert.Empty(f.Provider.Requests);
+            Assert.Equal(0, f.Budget.Reserves);
+            return;
+        }
+        await host.InvokeAsync("turn/start", Args(first), ct);
+        await WaitForQueueDrain(f, id, 1);
+        host = f.Host();
+        await host.InvokeAsync("thread/resume", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        await host.InvokeAsync("turn/start", Input(id), ct);
+        await WaitForQueueDrain(f, id, 2);
+        Assert.Equal(2, f.Provider.Requests.Count);
+        foreach (var request in f.Provider.Requests)
+        {
+            Assert.Equal("planner", request.GetProperty("model").GetString());
+            Assert.True(JsonElement.DeepEquals(Json("""{"summary":"auto"}"""), request.GetProperty("reasoning")));
+        }
+        var next = ObjectForTurn(id);
+        next["effort"] = "medium";
+        await host.InvokeAsync("turn/start", Args(next), ct);
+        await WaitForQueueDrain(f, id, 3);
+        Assert.Equal("medium", f.Provider.Requests.Last().GetProperty("reasoning").GetProperty("effort").GetString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance(bool enabled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var catalog = CodexClient.ParseModelCatalog(Json("""
+            {"models":[{"slug":"worker","model_messages":{"collaboration_modes":{"initial":"start here","default":""}}},
+                       {"slug":"planner","model_messages":{"collaboration_modes":{"plan":"catalog planning"}}}]}
+            """));
+        var f = new Fixture { IncludeGuidance = enabled, CollaborationModel = (_, model) => catalog.SingleOrDefault(m => m.Model == model) };
+        var host = f.Host();
+        var id = await Create(host);
+        var first = ObjectForTurn(id);
+        first["model"] = "worker";
+        await host.InvokeAsync("turn/start", Args(first), ct);
+        await WaitForQueueDrain(f, id, 1);
+        Assert.Equal(enabled, f.Provider.Requests.Last().GetProperty("instructions").GetString()?.Contains("start here", StringComparison.Ordinal));
+        var next = ObjectForTurn(id);
+        next["collaborationMode"] = JsonNode.Parse("""{"mode":"plan","settings":{"model":"planner"}}""");
+        await host.InvokeAsync("turn/start", Args(next), ct);
+        var plan = await WaitForQueueDrain(f, id, 2);
+        Assert.True(CodexThreadStore.PlanMode(plan));
+        var instructions = f.Provider.Requests.Last().GetProperty("instructions").GetString();
+        Assert.Equal(enabled, instructions?.Contains("catalog planning", StringComparison.Ordinal));
+        Assert.DoesNotContain("Plan mode is active", instructions);
+        var last = ObjectForTurn(id);
+        last["collaborationMode"] = JsonNode.Parse("""{"mode":"default","settings":{"model":"worker"}}""");
+        await host.InvokeAsync("turn/start", Args(last), ct);
+        await WaitForQueueDrain(f, id, 3);
+        Assert.DoesNotContain("<collaboration_mode>", f.Provider.Requests.Last().GetProperty("instructions").GetString());
     }
 
     [Fact]
