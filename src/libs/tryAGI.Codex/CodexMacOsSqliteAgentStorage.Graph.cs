@@ -117,7 +117,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage
             identity.RootThreadId, identity.ThreadId);
         if (mailbox.Revision != 1 || mailbox.Claim is not null || mailbox.Receipts.Count != 0 ||
             mailbox.Pending.Count != 1 || mailbox.Pending[0] is not { Mode: CodexAgentMailMode.Followup } mail ||
-            mail.Id != origin.InitialMessageId || mail.SenderThreadId != parent ||
+            mail.FollowupOrigin is not null || mail.Id != origin.InitialMessageId || mail.SenderThreadId != parent ||
             string.IsNullOrWhiteSpace(mail.Content) ||
             CodexThreadStore.AgentMailFingerprint(mail) != origin.InitialMessageFingerprint)
             throw new ArgumentException("Named spawn requires its exact initial follow-up.", nameof(plan));

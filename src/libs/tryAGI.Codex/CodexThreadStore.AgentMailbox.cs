@@ -116,6 +116,8 @@ public sealed partial class CodexThreadStore
         long expectedRevision, CodexAgentMail mail, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(mail);
+        if (mail.StopResult is not null && storage is not ICodexAgentStopStorage)
+            throw new InvalidOperationException("Storage cannot verify agent stops.");
         if (mail.FollowupOrigin is not null && storage is not ICodexAgentFollowupStorage)
             throw new InvalidOperationException("Storage cannot fence follow-up dispatches.");
         if (!ValidAgentMail(mail, rootThreadId, recipientThreadId))
@@ -293,6 +295,10 @@ public sealed partial class CodexThreadStore
                mail.SenderThreadId == task.ThreadId && ValidFollowup(task)) &&
            mail.Content is { Length: <= MaximumAgentMailBytes } &&
            (mail.Content.Length > 0 || mail.CompletedResult is not null) &&
+           (mail.StopResult is not { } stop || mail.Mode == CodexAgentMailMode.Result && !mail.IsEncrypted &&
+               mail.CompletedResult is null && stop.RootTurnId != Guid.Empty && stop.TurnId != Guid.Empty &&
+               stop.Kind is CodexAgentStopKind.Failed or CodexAgentStopKind.GuardianDenied or CodexAgentStopKind.Shutdown &&
+               mail.Id == CodexAgentCompletedResult.DeliveryId(mail.SenderThreadId, stop.TurnId)) &&
            (mail.CompletedResult is not { } result || mail.Mode == CodexAgentMailMode.Result && !mail.IsEncrypted &&
                result.IsValid && mail.Id == CodexAgentCompletedResult.DeliveryId(mail.SenderThreadId, result.TurnId)) &&
            ValidAgentMailText(mail.Content);
@@ -319,12 +325,16 @@ public sealed partial class CodexThreadStore
             hash.AppendData(SHA256.HashData(AgentMailEncoding.GetBytes(task.DispatchId)));
             hash.AppendData(Encoding.ASCII.GetBytes(task.RequestSha256));
         }
+        if (mail.StopResult is { } stop)
+            hash.AppendData(Encoding.ASCII.GetBytes($"agent-stop-v1:{stop.TurnId:N}:{stop.RootTurnId:N}:{stop.Kind}:"));
         if (mail.CompletedResult is { } result)
         {
             // Separate the new bound domain from all legacy mail fingerprints.
             var binding = string.Concat("bound-result-v1:", result.TurnId.ToString("N"), result.RootTurnId.ToString("N"),
                 result.OutputSha256, result.ResponseId.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), ":", result.ResponseId);
             hash.AppendData(Encoding.ASCII.GetBytes(binding));
+            if (result.DirectToolCallId is { } tool)
+                hash.AppendData(Encoding.ASCII.GetBytes("direct-tool:" + tool));
         }
         hash.AppendData(Encoding.ASCII.GetBytes(prefix));
         hash.AppendData(AgentMailEncoding.GetBytes(mail.Content));

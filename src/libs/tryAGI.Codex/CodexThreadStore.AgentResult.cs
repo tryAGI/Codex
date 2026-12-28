@@ -5,6 +5,23 @@ namespace tryAGI.Codex;
 
 public sealed partial class CodexThreadStore
 {
+    /// <summary>Queue a verified stop for the recorded immediate parent. Returns null for an
+    /// ordinary interruption. No model, tool dispatch or successful completion activity is produced.</summary>
+    public async Task<CodexAgentMailbox?> DeliverNamedAgentStopAsync(Guid rootThreadId, Guid childThreadId,
+        Guid childTurnId, long expectedChildRevision, long expectedParentMailboxRevision,
+        CancellationToken cancellationToken = default)
+    {
+        var directory = await ReadAgentIdentitiesAsync(rootThreadId, cancellationToken).ConfigureAwait(false);
+        if (directory.GetRecorded(childThreadId).ParentThreadId is not { } parent)
+            throw new InvalidOperationException("Root has no parent.");
+        var thread = await CurrentAsync(childThreadId, expectedChildRevision, cancellationToken).ConfigureAwait(false);
+        var turn = thread.Turns.SingleOrDefault(item => item.Id == childTurnId)
+            ?? throw new KeyNotFoundException("Child turn not found.");
+        var mail = CodexAgentStop.FromStoppedTurn(childThreadId, turn);
+        return mail is null ? null : await EnqueueAgentMailAsync(rootThreadId, parent,
+            expectedParentMailboxRevision, mail, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Queue a successful child's exact durable result for its immediate parent.
     /// Repeated delivery at an observed mailbox revision is idempotent, including after consumption.
     /// This never starts a parent turn or calls a model. The same adapter must verify the bound

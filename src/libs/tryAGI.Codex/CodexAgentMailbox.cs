@@ -25,6 +25,9 @@ public sealed record CodexAgentMail(Guid Id, Guid SenderThreadId, CodexAgentMail
 
     /// <summary>Exact durable child terminal response, when this is a native bound result.</summary>
     public CodexAgentCompletedResult? CompletedResult { get; init; }
+
+    /// <summary>Verified failure or shutdown notice, never a successful response.</summary>
+    public CodexAgentStopResult? StopResult { get; init; }
 }
 
 /// <summary>Immutable identity of the task issuer and the admitted send operation.</summary>
@@ -141,3 +144,7 @@ public interface ICodexAgentMailboxStorage : ICodexThreadStorage
     Task<bool> CompareExchangeAgentMailboxAsync(long expectedRevision, CodexAgentMailbox next,
         CodexAgentMailboxOperation operation, CancellationToken cancellationToken);
 }
+
+/// <summary>Verifies stop notices against the original child with CodexAgentStop.FromStoppedTurn
+/// in the same transaction as mailbox acceptance.</summary>
+public interface ICodexAgentStopStorage : ICodexAgentMailboxStorage { }

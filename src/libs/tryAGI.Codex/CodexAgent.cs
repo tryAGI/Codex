@@ -22,6 +22,7 @@ public sealed record CodexAgentResult(string Text, IReadOnlyList<JsonElement> Hi
 {
     /// <summary>The run ended from a known tool result or native terminal policy without a final model request.</summary>
     public bool CompletedDirectly { get; init; }
+    internal string? DirectNarrationCallId { get; init; }
     /// <summary>The exact host-confirmed terminal action call ID, or null for other completion modes.</summary>
     public string? TerminalActionCallId { get; init; }
     /// <summary>Call IDs fenced against replay, including validated calls skipped after a confirmed terminal effect.</summary>
@@ -343,7 +344,7 @@ public sealed class CodexAgent(CodexClient client)
                     using var answer = JsonDocument.Parse(new JsonObject { ["role"] = "assistant", ["content"] = direct }.ToJsonString());
                     input.Add(answer.RootElement.Clone());
                 }
-                return new(direct, input, request, calls) { CompletedDirectly = true, ExecutedCallIds = seen.Order(StringComparer.Ordinal).ToArray() };
+                return new(direct, input, request, calls) { CompletedDirectly = true, DirectNarrationCallId = validated[0].Id, ExecutedCallIds = seen.Order(StringComparer.Ordinal).ToArray() };
             }
         }
         throw new CodexProtocolException("Native agent reached its bounded request limit.");

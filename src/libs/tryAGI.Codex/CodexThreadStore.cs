@@ -274,30 +274,54 @@ public sealed partial class CodexThreadStore
         string ownerId, string status, IReadOnlyList<JsonElement> output, CancellationToken cancellationToken = default)
         => CompleteWithContextAsync(threadId, expectedRevision, turnId, ownerId, status, output, null, cancellationToken);
 
+    /// <summary>Record a host-observed agent stop under the active turn owner. Only supply
+    /// a public, model-visible diagnostic. Never pass private exception details.</summary>
+    public Task<CodexThreadDocument> StopNamedAgentTurnAsync(Guid threadId, long expectedRevision,
+        Guid turnId, string ownerId, CodexAgentStop stop, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stop);
+        if (!stop.Valid) throw new ArgumentException("Invalid agent stop evidence.", nameof(stop));
+        return ChangeAsync(threadId, expectedRevision, document =>
+        {
+            var turn = Active(document, turnId, ownerId);
+            if (turn.Dispatches.Any(d => d.State == "dispatching"))
+                throw new InvalidOperationException("Settle active dispatches before stopping an agent.");
+            var output = RecoverGoalToolOutputs(turn, CodexInferenceRecovery.RecoverOutput(turn));
+            return CompleteCore(document, turn, stop.Status, output, null, false, null, stop, null);
+        }, cancellationToken);
+    }
+
     // The optional provider observation and the ordinary terminal transition share one CAS.
     internal Task<CodexThreadDocument> CompleteWithContextAsync(Guid threadId, long expectedRevision, Guid turnId,
         string ownerId, string status, IReadOnlyList<JsonElement> output, CodexStoredContextWindowObservation? context,
         CancellationToken cancellationToken, bool usageLimited = false,
-        CodexStoredRetainedContextMetadata[]? retention = null)
+        CodexStoredRetainedContextMetadata[]? retention = null, string? directToolCallId = null, CodexAgentStop? observedStop = null)
         => ChangeAsync(threadId, expectedRevision, document =>
+            CompleteCore(document, Active(document, turnId, ownerId), status, output, context, usageLimited,
+                retention, observedStop, directToolCallId), cancellationToken);
+
+    private CodexThreadDocument CompleteCore(CodexThreadDocument document, CodexStoredTurn turn,
+        string status, IReadOnlyList<JsonElement> output, CodexStoredContextWindowObservation? context,
+        bool usageLimited, CodexStoredRetainedContextMetadata[]? retention, CodexAgentStop? stop, string? directToolCallId)
+    {
+        var turnId = turn.Id;
+        if (usageLimited && status != "failed") throw new ArgumentException("Usage-limit evidence requires a failed turn.");
+        if (status is not ("completed" or "failed" or "interrupted")) throw new ArgumentException("Invalid terminal turn status.", nameof(status));
+        if (turn.Dispatches.Any(d => d.State == "dispatching") ||
+            status == "completed" && turn.Dispatches.Any(d => d.State == "unknown"))
+            throw new InvalidOperationException("Unsettled dispatches prevent this terminal transition.");
+        var updated = turn with
         {
-            var turn = Active(document, turnId, ownerId);
-            if (usageLimited && status != "failed") throw new ArgumentException("Usage-limit evidence requires a failed turn.");
-            if (status is not ("completed" or "failed" or "interrupted")) throw new ArgumentException("Invalid terminal turn status.", nameof(status));
-            if (turn.Dispatches.Any(d => d.State == "dispatching") ||
-                status == "completed" && turn.Dispatches.Any(d => d.State == "unknown"))
-                throw new InvalidOperationException("Unsettled dispatches prevent this terminal transition.");
-            var updated = turn with
-            {
-                Status = status, Output = Items(output), CompletedAt = time.GetUtcNow(),
-                ContextWindowObservation = context,
-                RetainedContextMetadata = retention,
-            };
-            if (context is not null) CodexContextWindow.Validate(updated, context);
-            document = ObserveGoalExecutionTime(document, turnId, true) with { GoalExecutionClock = null };
-            var next = ApplyGoalTerminal(Replace(document, updated), updated, usageLimited);
-            return PublishTerminalReadAttention(PromoteRealtimeArtifacts(next, turn, updated), updated);
-        }, cancellationToken);
+            Status = status, Output = Items(output), CompletedAt = time.GetUtcNow(),
+            ContextWindowObservation = context,
+            AgentStop = stop, DirectToolCallId = directToolCallId,
+            RetainedContextMetadata = retention,
+        };
+        if (context is not null) CodexContextWindow.Validate(updated, context);
+        document = ObserveGoalExecutionTime(document, turnId, true) with { GoalExecutionClock = null };
+        var next = ApplyGoalTerminal(Replace(document, updated), updated, usageLimited);
+        return PublishTerminalReadAttention(PromoteRealtimeArtifacts(next, turn, updated), updated);
+    }
 
     /// <summary>Call only after the host proves the recorded execution owner is lost. A read alone
     /// is not that proof. Preserve known results and mark unobserved dispatches unknown; never replay.</summary>
@@ -508,6 +532,9 @@ public sealed partial class CodexThreadStore
         foreach (var turn in value.Turns)
         {
             if (turn is null || active || turn.Id == Guid.Empty || turn.RootTurnId == Guid.Empty || !turnIds.Add(turn.Id) ||
+                turn.AgentStop is { } stop && (!stop.Valid || stop.Status != turn.Status) ||
+                turn.DirectToolCallId is { } terminal && (turn.Status != "completed" ||
+                    turn.Dispatches is null || !turn.Dispatches.Any(d => d is { Kind: "tool", State: "succeeded", Result: not null } && d.CallId == terminal)) ||
                 !ValidToken(turn.OwnerId) || turn.Status is not ("inProgress" or "completed" or "failed" or "interrupted") ||
                 turn.StartedAt == default || (turn.Status == "inProgress") != (turn.CompletedAt is null) ||
                 turn.Input is null || turn.Output is null || turn.Dispatches is null || turn.Dispatches.Length > MaximumItems)

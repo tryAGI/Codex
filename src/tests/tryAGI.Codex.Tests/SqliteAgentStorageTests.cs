@@ -268,6 +268,96 @@ public sealed class SqliteAgentStorageTests
     }
 
     [Fact]
+    public void DirectResultRequiresConfirmedDispatchAndFinalInference()
+    {
+        var seed = new CodexStoredTurn(Turn, RootTurn, ChildOwner, "completed", DateTimeOffset.UnixEpoch,
+            [], [], [], DateTimeOffset.UnixEpoch);
+        var response = Json("""{"id":"response","output":[{"type":"function_call","call_id":"action"}]}""");
+        var call = response.GetProperty("output")[0];
+        var inference = new CodexStoredDispatch("request", "inference", new string('a', 64), "succeeded", response)
+            { InferenceCompletion = CodexInferenceRecovery.Capture(seed, "response", response, [call]) };
+        var result = Json("""{"type":"function_call_output","call_id":"action","output":"private"}""");
+        var tool = new CodexStoredDispatch("action", "tool", new string('b', 64), "succeeded", result);
+        var terminal = seed with { Output = [call, result], Dispatches = [inference, tool], DirectToolCallId = "action" };
+        var mail = CodexAgentCompletedResult.FromCompletedTurn(Child, terminal);
+        Assert.Equal("action", mail.CompletedResult?.DirectToolCallId);
+        Assert.Empty(mail.Content);
+        Assert.Throws<InvalidOperationException>(() =>
+            CodexAgentCompletedResult.FromCompletedTurn(Child, terminal with { DirectToolCallId = null }));
+        Assert.Throws<InvalidDataException>(() => CodexAgentCompletedResult.FromCompletedTurn(Child,
+            terminal with { Dispatches = [inference, tool with { State = "unknown" }] }));
+        Assert.Throws<InvalidDataException>(() => CodexAgentCompletedResult.FromCompletedTurn(Child,
+            terminal with { Dispatches = [inference, tool with { Result = Json("{}") }] }));
+        var narration = Json("""{"role":"assistant","content":"confirmed"}""");
+        Assert.Equal("confirmed", CodexAgentCompletedResult.FromCompletedTurn(Child,
+            terminal with { Output = [call, result, narration] }).Content);
+    }
+
+    [Theory]
+    [InlineData(CodexAgentStopKind.Failed, "Agent errored: ")]
+    [InlineData(CodexAgentStopKind.GuardianDenied, "Agent interrupted by Guardian: ")]
+    [InlineData(CodexAgentStopKind.Shutdown, "Agent shut down.")]
+    [InlineData(CodexAgentStopKind.Interrupted, null)]
+    public async Task StoppedTurnUsesOnlyDurableOwnerEvidence(CodexAgentStopKind kind, string? prefix)
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        long revision;
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            await store.SpawnNamedAgentAsync(await Prepare(store), Ct);
+            Assert.True(await db.AuthorizeWakeAsync(Root, Child, Claim, Turn, ChildOwner, Ct));
+            var (box, input) = await Reserve(db, Claim, Turn);
+            var active = await store.StartTurnAsync(Child, 1, Turn, ChildOwner, input, RootTurn, Ct,
+                turnTrigger: CodexAgentMailWakeAdmission.TurnTrigger(Claim));
+            Assert.True(await store.ReconcileAgentMailboxWakeAsync(Root, Child, box.Revision, Claim, ChildOwner, Ct));
+            var stop = new CodexAgentStop(kind, kind is CodexAgentStopKind.Failed or CodexAgentStopKind.GuardianDenied
+                ? new string('x', 3604) : null);
+            revision = (await store.StopNamedAgentTurnAsync(Child, active.Revision, Turn, ChildOwner, stop, Ct)).Revision;
+        }
+        await using (var db = await fixture.Open())
+        {
+            var store = Store(db);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                store.DeliverNamedAgentCompletedResultAsync(Root, Child, Turn, revision, 0, Ct));
+            if (prefix is not null)
+            {
+                var turn = Assert.Single((await store.ReadAsync(Child, Ct)).Turns);
+                Assert.Equal(kind is CodexAgentStopKind.Failed or CodexAgentStopKind.GuardianDenied
+                    ? "failed" : "interrupted", turn.Status);
+                var original = CodexAgentStop.FromStoppedTurn(Child, turn);
+                Assert.NotNull(original);
+                await Assert.ThrowsAsync<CodexThreadConflictException>(() =>
+                    store.EnqueueAgentMailAsync(Root, Root, 0, original with { Content = "forged" }, Ct));
+            }
+            var result = await store.DeliverNamedAgentStopAsync(Root, Child, Turn, revision, 0, Ct);
+            if (prefix is null)
+            {
+                Assert.Null(result);
+                Assert.Empty((await store.ReadAgentMailboxAsync(Root, Root, Ct)).Pending);
+                return;
+            }
+            Assert.NotNull(result);
+            var notice = Assert.Single(result.Pending);
+            Assert.Equal(kind, notice.StopResult?.Kind);
+            Assert.Null(notice.CompletedResult);
+            Assert.StartsWith(prefix, notice.Content, StringComparison.Ordinal);
+            if (kind != CodexAgentStopKind.Shutdown)
+                Assert.Contains("…1 tokens truncated…", notice.Content, StringComparison.Ordinal);
+        }
+        await using (var db = await fixture.Open())
+        {
+            var store = Store(db);
+            var box = await store.ReadAgentMailboxAsync(Root, Root, Ct);
+            var retry = await store.DeliverNamedAgentStopAsync(Root, Child, Turn, revision, box.Revision, Ct);
+            Assert.NotNull(retry);
+            Assert.Equal(box.Revision, retry.Revision);
+            Assert.Single(retry.Pending);
+        }
+    }
+
+    [Fact]
     public async Task ReopenAfterJournalAdmissionSettlesExistingClaimWithoutDispatch()
     {
         RequireMac();

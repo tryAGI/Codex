@@ -14,7 +14,7 @@ public enum CodexAgentWakeGrantState
     Consumed = 2,
 }
 
-public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacityStorage, ICodexActiveMailStorage, ICodexAgentFollowupStorage
+public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacityStorage, ICodexActiveMailStorage, ICodexAgentFollowupStorage, ICodexAgentStopStorage
 {
     private sealed record WakeGrant(Guid ClaimId, Guid Recipient, Guid TurnId, string Owner, long State);
 
@@ -145,6 +145,13 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
                     if (mail.Mode == CodexAgentMailMode.Result)
                     {
                         if (Edge(sql, mail.SenderThreadId)?.Edge.ParentThreadId != recipient) return false;
+                        if (mail.StopResult is { } stop)
+                        {
+                            var source = ReadDocument(sql, mail.SenderThreadId);
+                            var turn = source.Turns.SingleOrDefault(item => item.Id == stop.TurnId);
+                            if (turn?.AgentStop is null || CodexAgentStop.FromStoppedTurn(mail.SenderThreadId, turn) != mail)
+                                return false;
+                        }
                         if (mail.CompletedResult is { } result)
                         {
                             var source = ReadDocument(sql, mail.SenderThreadId);

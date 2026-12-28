@@ -103,6 +103,12 @@ public sealed record CodexStoredTurn(
     /// <summary>Commit order of public timeline sources. Absent on legacy turns and inherited fork prefixes.</summary>
     public CodexTurnCommitOrder? CommitOrder { get; init; }
 
+    /// <summary>Observed non-success outcome supplied by the execution owner.</summary>
+    public CodexAgentStop? AgentStop { get; init; }
+
+    /// <summary>Successful tool that ended this turn without another inference.</summary>
+    public string? DirectToolCallId { get; init; }
+
     /// <summary>Host-authorized automatic goal continuation, not a user-originated message.</summary>
     public CodexGoalContinuationBinding? GoalContinuation { get; init; }
 

@@ -276,7 +276,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                     await execution.ObserveArtifactPreviewAsync(item, ct).ConfigureAwait(false);
                     if (observeAsync is not null) await observeAsync(item, ct).ConfigureAwait(false);
                 }).ConfigureAwait(false);
-            await execution.FinishAsync(result.History, cancellationToken).ConfigureAwait(false);
+            await execution.FinishAsync(result, cancellationToken).ConfigureAwait(false);
             if (!cancellationToken.IsCancellationRequested && historyTurnLimit is null && journalProjection is null &&
                 BackgroundCompactions is { } background &&
                 (execution.LastEffectiveSettings ?? options).AutomaticCompaction?.BackgroundTokenThreshold is not null)
@@ -1172,12 +1172,12 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             pendingMode = null;
             pendingGoalContext = null;
         }
-        internal async Task FinishAsync(IReadOnlyList<JsonElement> history, CancellationToken ct)
+        internal async Task FinishAsync(CodexAgentResult result, CancellationToken ct)
         {
             await gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                var output = history.Skip(Seed.Count).ToArray();
+                var output = result.History.Skip(Seed.Count).ToArray();
                 await SynchronizeAsync(output, ct).ConfigureAwait(false);
                 await RecordCapturedClientsAsync(ct).ConfigureAwait(false);
                 CodexStoredContextWindowObservation? snapshot = null;
@@ -1191,7 +1191,9 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                     snapshot = ContextWindow.Observation;
                 }
                 await JournalAsync(doc => store.CompleteWithContextAsync(doc.Id, doc.Revision, turnId, owner,
-                    "completed", Turn.Output, snapshot, ct, retention: control?.RetentionForCompletion(Seed.Count)), ct).ConfigureAwait(false);
+                    "completed", Turn.Output, snapshot, ct, retention: control?.RetentionForCompletion(Seed.Count),
+                    directToolCallId: projection is null && result.CompletedDirectly
+                        ? result.TerminalActionCallId ?? result.DirectNarrationCallId : null), ct).ConfigureAwait(false);
             }
             finally { gate.Release(); }
         }
@@ -1203,9 +1205,16 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             if (Turn.Status != "inProgress") return;
             foreach (var id in Turn.Dispatches.Where(d => d.State is "dispatching" or "unknown").Select(d => d.CallId).ToArray())
                 await SettleAsync(id, false, timeout.Token).ConfigureAwait(false);
+            var stop = error switch
+            {
+                CodexAgentStoppedException observed when projection is null => observed.Stop,
+                OperationCanceledException => new CodexAgentStop(CodexAgentStopKind.Interrupted),
+                _ => null,
+            };
             await JournalAsync(doc => store.CompleteWithContextAsync(doc.Id, doc.Revision, turnId, owner,
-                error is OperationCanceledException ? "interrupted" : "failed", CodexThreadStore.RecoverGoalToolOutputs(Turn, CodexInferenceRecovery.RecoverOutput(Turn)),
-                null, timeout.Token, usageLimited: error is CodexUsageLimitException), timeout.Token).ConfigureAwait(false);
+                stop?.Status ?? "failed", CodexThreadStore.RecoverGoalToolOutputs(Turn, CodexInferenceRecovery.RecoverOutput(Turn)),
+                null, timeout.Token, usageLimited: error is CodexUsageLimitException, observedStop: stop),
+                timeout.Token).ConfigureAwait(false);
         }
         public void Dispose() => gate.Dispose();
     }
