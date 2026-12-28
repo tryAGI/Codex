@@ -13,7 +13,15 @@ public sealed partial class CodexThreadStore
         return ChangeAsync(threadId, expectedRevision, thread => RequireUnarchived(thread) with { Name = normalized }, cancellationToken);
     }
 
-    internal Task<CodexThreadDocument> UpdateMetadataAsync(Guid id, long revision, JsonElement? git, bool? daybreakEnabled, CancellationToken ct)
+    internal async Task RequireProjectAsync(string projectId, CancellationToken ct)
+    {
+        if (storage is not ICodexThreadProjectStorage projects)
+            throw new CodexThreadRpcException(-32601, "Project membership requires the native project storage contract.");
+        if (projectId.Length != 0 && !await projects.CanAssignProjectAsync(accountId, projectId, ct).ConfigureAwait(false))
+            throw new ArgumentException("Project not found.");
+    }
+
+    internal Task<CodexThreadDocument> UpdateMetadataAsync(Guid id, long revision, JsonElement? git, bool? daybreakEnabled, CancellationToken ct, string? projectId = null)
         => ChangeAsync(id, revision, thread =>
         {
             if (thread.Settings.TryGetProperty("ephemeral", out var ephemeral) && ephemeral.ValueKind == JsonValueKind.True)
@@ -30,7 +38,11 @@ public sealed partial class CodexThreadStore
                 };
                 if (info.Sha is null && info.Branch is null && info.OriginUrl is null) info = null;
             }
-            return thread with { GitInfo = info, DaybreakEnabled = daybreakEnabled ?? thread.DaybreakEnabled };
+            return thread with
+            {
+                GitInfo = info, DaybreakEnabled = daybreakEnabled ?? thread.DaybreakEnabled,
+                ProjectId = projectId switch { null => thread.ProjectId, "" => null, _ => projectId }
+            };
         }, ct);
 
     private static string? PatchGitField(JsonElement patch, string field, string? previous)

@@ -5,6 +5,9 @@ public sealed partial record CodexThreadDocument
     /// <summary>Explicit display name, independent of the first user message.</summary>
     public string? Name { get; init; }
 
+    /// <summary>Account-scoped project membership. Does not confer permissions.</summary>
+    public string? ProjectId { get; init; }
+
     /// <summary>Stored Git metadata, independent of model settings.</summary>
     public CodexStoredGitInfo? GitInfo { get; init; }
 
@@ -25,4 +28,15 @@ public sealed record CodexStoredGitInfo
     private string? originUrl;
     /// <summary>Sanitized remote, preserving the Git path spelling.</summary>
     public string? OriginUrl { get => originUrl; init => originUrl = value is null ? null : CodexGitRemote.Sanitize(value); }
+}
+
+/// <summary>Optional host capability for account-scoped project membership.
+/// Every write (including creation and mutation snapshots) must atomically check any
+/// assigned project against the authenticated account in the thread transaction.
+/// Reject deleted or invisible projects without writing. Deletion must clear membership
+/// and advance affected thread versions in the same transaction.</summary>
+public interface ICodexThreadProjectStorage : ICodexThreadStorage
+{
+    /// <summary>Preflight only. Does not replace the mandatory check at commit.</summary>
+    Task<bool> CanAssignProjectAsync(string accountId, string projectId, CancellationToken cancellationToken);
 }

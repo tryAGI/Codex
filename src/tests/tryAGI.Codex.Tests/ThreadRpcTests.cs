@@ -92,7 +92,7 @@ public sealed class ThreadRpcTests
             Assert.True(value.TryGetProperty(name.GetString() ?? throw new InvalidDataException(), out _), type + " missing " + name.GetString());
     }
 
-    private sealed class Storage : ICodexThreadStorage
+    private sealed class Storage : ICodexThreadProjectStorage
     {
         private readonly object gate = new();
         internal readonly Dictionary<Guid, JsonElement> Rows = [];
@@ -102,6 +102,18 @@ public sealed class ThreadRpcTests
         internal Action? AfterGoalToolSettlement;
         internal Func<Guid, JsonElement, Task<bool>>? AcknowledgeCommit;
         internal int Reads;
+        internal string? Project;
+        internal bool DeleteAfterPreflight;
+        public Task<bool> CanAssignProjectAsync(string accountId, string projectId, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            lock (gate)
+            {
+                var allowed = accountId == "account" && projectId == Project;
+                if (DeleteAfterPreflight) Project = null;
+                return Task.FromResult(allowed);
+            }
+        }
         public Task<JsonElement?> ReadAsync(Guid id, CancellationToken ct)
         { ct.ThrowIfCancellationRequested(); Interlocked.Increment(ref Reads); lock (gate) return Task.FromResult(Rows.TryGetValue(id, out var row) ? (JsonElement?)row.Clone() : null); }
         public Task<bool> CompareExchangeAsync(Guid id, long? revision, JsonElement next, CancellationToken ct)
@@ -111,6 +123,9 @@ public sealed class ThreadRpcTests
             {
                 long? actual = Rows.TryGetValue(id, out var row) ? row.GetProperty("revision").GetInt64() : null;
                 if (actual != revision) return Task.FromResult(false);
+                if (next.TryGetProperty("projectId", out var project) && project.ValueKind != JsonValueKind.Null &&
+                    (project.GetString() != Project || next.GetProperty("accountId").GetString() != "account"))
+                    throw new ArgumentException("Project not found.");
                 Rows[id] = next.Clone();
                 if (AfterQueueAdmission is { } queueHook && next.GetProperty("turns").EnumerateArray().Any(turn =>
                     turn.TryGetProperty("turnTrigger", out var trigger) && trigger.GetString() == "native:queued"))
@@ -197,6 +212,7 @@ public sealed class ThreadRpcTests
                 {
                     "thread/queue/changed" => "ThreadQueueChangedNotification",
                     "thread/goal/updated" => "ThreadGoalUpdatedNotification", "thread/goal/cleared" => "ThreadGoalClearedNotification",
+                    "thread/project/updated" => "ThreadProjectUpdatedNotification",
                     "thread/name/updated" => "ThreadNameUpdatedNotification", "thread/reverted" => "ThreadRevertedNotification",
                     "thread/archived" => "ThreadArchivedNotification", "thread/unarchived" => "ThreadUnarchivedNotification",
                     "turn/started" => "TurnStartedNotification", "turn/completed" => "TurnCompletedNotification",
@@ -2469,6 +2485,63 @@ public sealed class ThreadRpcTests
         Assert.NotNull(saved.ArchivedAt);
         Assert.Equal("interrupted", Assert.Single(saved.Turns).Status);
         Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        f.Storage.Project = "owned";
+        var host = f.Host();
+        var id = await Create(host);
+        Task<JsonElement> Set(Guid thread, string? project) => host.InvokeAsync("thread/metadata/update",
+            Args(new JsonObject { ["threadId"] = thread.ToString(), ["projectId"] = project, ["daybreakEnabled"] = false }), ct);
+        var initial = await f.Store.ReadAsync(id, ct);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Set(id, "foreign"));
+        Assert.Equal(initial.Revision, (await f.Store.ReadAsync(id, ct)).Revision);
+        var assigned = await Set(id, "owned");
+        Assert.Equal("owned", assigned.GetProperty("thread").GetProperty("projectId").GetString());
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() =>
+            f.Store.UpdateMetadataAsync(id, initial.Revision, null, true, ct, ""));
+        await Set(id, "owned");
+        await Set(id, null);
+        var cold = new Fixture(f.Storage);
+        var saved = await cold.Store.ReadAsync(id, ct);
+        Assert.Equal("owned", saved.ProjectId);
+        Assert.False(saved.DaybreakEnabled);
+        var fork = await cold.Host().InvokeAsync("thread/fork", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        Assert.Equal("owned", fork.GetProperty("thread").GetProperty("projectId").GetString());
+        await host.InvokeAsync("thread/archive", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        await Set(id, "");
+        var archived = await cold.Store.ReadAsync(id, ct);
+        Assert.NotNull(archived.ArchivedAt);
+        Assert.Null(archived.ProjectId);
+        var ephemeral = await f.Store.CreateAsync(Guid.NewGuid(), Json("""{"ephemeral":true}"""), ct);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Set(ephemeral.Id, "owned"));
+        Assert.Collection(f.Events.Where(e => e.Method == "thread/project/updated"),
+            e => Assert.Equal("owned", e.Params.GetProperty("projectId").GetString()),
+            e => Assert.Equal(JsonValueKind.Null, e.Params.GetProperty("projectId").ValueKind));
+        Assert.Equal(0, host.NotificationFailures);
+    }
+
+    [Fact]
+    public async Task ProjectDeletionBetweenValidationAndCommitRejectsEntirePatch()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        var initial = await f.Store.ReadAsync(id, ct);
+        f.Storage.Project = "removed";
+        f.Storage.DeleteAfterPreflight = true;
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/metadata/update",
+            Args(new JsonObject { ["threadId"] = id.ToString(), ["projectId"] = "removed", ["daybreakEnabled"] = true }), ct));
+        var current = await f.Store.ReadAsync(id, ct);
+        Assert.Equal(initial.Revision, current.Revision);
+        Assert.Null(current.ProjectId);
+        Assert.Equal(initial.DaybreakEnabled, current.DaybreakEnabled);
+        Assert.DoesNotContain(f.Events, e => e.Method == "thread/project/updated");
     }
 
     [Fact]

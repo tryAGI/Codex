@@ -416,6 +416,8 @@ public sealed partial class CodexThreadStore
                 return next;
             }
         }
+        if (value.ProjectId is not null && storage is not ICodexThreadProjectStorage)
+            throw new InvalidOperationException("Storage cannot verify project membership.");
         if (expected is not null && storage is ICodexThreadMutationStorage && snapshot is null)
             throw new CodexThreadConflictException();
         var committed = snapshot is null
@@ -451,6 +453,7 @@ public sealed partial class CodexThreadStore
         var value = body.Deserialize(CodexThreadJson.Default.CodexThreadDocument)
             ?? throw new InvalidDataException("Native thread journal is missing.");
         if (value.Format is not (1 or 2) || value.Id == Guid.Empty || value.AccountId != accountId || value.Revision < 1 ||
+            value.ProjectId is { Length: 0 } ||
             value.Settings.ValueKind != JsonValueKind.Object || value.Turns is null || value.Turns.Length > MaximumTurns ||
             value.CreatedAt == default || value.UpdatedAt == default ||
             (value.ForkedFromId is null) != (value.ForkedFromRevision is null) || value.ForkedFromRevision is < 1)
