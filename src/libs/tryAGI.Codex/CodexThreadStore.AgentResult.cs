@@ -73,6 +73,39 @@ public sealed partial class CodexThreadStore
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Recover completed activity independently of result mail. The task initiator
+    /// owns the activity while result mail still goes to the original parent. No model replay.</summary>
+    public async Task<CodexThreadAdmission> ObserveNamedAgentFollowupCompletionAsync(Guid rootThreadId,
+        Guid childThreadId, Guid childTurnId, long expectedChildRevision, long expectedInitiatorRevision,
+        CancellationToken cancellationToken = default)
+    {
+        var directory = await ReadAgentIdentitiesAsync(rootThreadId, cancellationToken).ConfigureAwait(false);
+        var child = directory.GetRecorded(childThreadId);
+        var thread = await CurrentAsync(childThreadId, expectedChildRevision, cancellationToken).ConfigureAwait(false);
+        var turn = thread.Turns.SingleOrDefault(t => t.Id == childTurnId)
+            ?? throw new KeyNotFoundException("Missing follow-up turn.");
+        var mailbox = await ReadAgentMailboxAsync(rootThreadId, childThreadId, cancellationToken).ConfigureAwait(false);
+        var receipt = mailbox.Receipts.SingleOrDefault(r => r.Steering is null && r.Followup?.TargetTurnId == childTurnId);
+        if (receipt?.Followup is not { } binding || turn.RootTurnId != binding.Origin.RootTurnId ||
+            turn.TurnTrigger != CodexAgentMailWakeAdmission.TurnTrigger(binding.ClaimId))
+            throw new InvalidOperationException("Missing exact initiating dispatch for this wake.");
+        var origin = binding.Origin;
+        var issuer = directory.GetRecorded(origin.ThreadId);
+        if (turn.Input.Count(item => CodexNativeMailSampling.IsMail(item) &&
+                CodexRealtimeProtocol.Text(item, "id") == "amsg_" + receipt.Id.ToString("D") &&
+                CodexRealtimeProtocol.Text(item, "author") == issuer.Path &&
+                CodexRealtimeProtocol.Text(item, "recipient") == child.Path) != 1)
+            throw new InvalidDataException("Follow-up input disagrees with the admitted message.");
+        _ = CodexAgentCompletedResult.FromCompletedTurn(childThreadId, turn);
+        var source = await CurrentAsync(origin.ThreadId, expectedInitiatorRevision, cancellationToken).ConfigureAwait(false);
+        if (!source.Turns.Any(t => origin.Matches(t, requirePending: false)))
+            throw new InvalidOperationException("Initiating tool dispatch no longer matches.");
+        return await ObserveNativeBackingArtifactAsync(origin.ThreadId, expectedInitiatorRevision, origin.TurnId,
+            origin.OwnerId, origin.DispatchId, CodexNativeArtifactStage.Completed,
+            NamedAgentActivityItem(child, "completed", "subagent-completed-" + childTurnId.ToString("D"), null, null),
+            cancellationToken).ConfigureAwait(false);
+    }
+
     private static JsonElement NamedAgentActivityItem(CodexNamedAgentIdentity child, string kind, string id,
         string? model, string? reasoningEffort)
     {

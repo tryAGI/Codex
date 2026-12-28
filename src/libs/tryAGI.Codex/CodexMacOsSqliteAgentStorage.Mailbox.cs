@@ -14,7 +14,7 @@ public enum CodexAgentWakeGrantState
     Consumed = 2,
 }
 
-public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacityStorage, ICodexActiveMailStorage
+public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacityStorage, ICodexActiveMailStorage, ICodexAgentFollowupStorage
 {
     private sealed record WakeGrant(Guid ClaimId, Guid Recipient, Guid TurnId, string Owner, long State);
 
@@ -139,6 +139,9 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
                         recipient != root && Edge(sql, recipient)?.Identity is null ||
                         mail.Mode != CodexAgentMailMode.Result && !OpenPath(sql, root, mail.SenderThreadId))
                         return false;
+                    if (mail.FollowupOrigin is { } origin &&
+                        (ReadDocument(sql, mail.SenderThreadId).Turns.LastOrDefault() is not { } issuing ||
+                         !origin.Matches(issuing, requirePending: true))) return false;
                     if (mail.Mode == CodexAgentMailMode.Result)
                     {
                         if (Edge(sql, mail.SenderThreadId)?.Edge.ParentThreadId != recipient) return false;
@@ -182,7 +185,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
                         proposed.Claim is not null || !GrantMatches(sql, recipient, outstanding, 0) ||
                         !proposed.Pending.SequenceEqual(before.Pending.Skip(outstanding.MessageCount)) ||
                         !proposed.Receipts.SequenceEqual(before.Receipts.Concat(before.Pending.Take(outstanding.MessageCount)
-                            .Select(item => new CodexAgentMailReceipt(item.Id, CodexThreadStore.AgentMailFingerprint(item))))))
+                            .Select(item => CodexThreadStore.ConsumedMail(item, outstanding)))))
                         return false;
                     var admitted = ReadDocument(sql, recipient).Turns.SingleOrDefault(turn => turn.Id == outstanding.TurnId);
                     if (admitted is null || !admission.Matches(outstanding, admitted)) return false;
@@ -217,7 +220,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
                 != binding.InputFingerprint) continue;
             var start = i;
             var receipts = box.Pending.Take(claim.MessageCount).Select((mail, index) =>
-                new CodexAgentMailReceipt(mail.Id, CodexThreadStore.AgentMailFingerprint(mail))
+                CodexThreadStore.ConsumedMail(mail, claim) with
                 {
                     Steering = new(claim.Id, turn.Id, turn.OwnerId, mail.SenderThreadId, mail.IsEncrypted, start + index),
                 });
@@ -267,6 +270,8 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
             Revision(RequireRoot(sql, root)) != binding.GraphRevision || !binding.Matches(claim, turn) ||
             turn.Input.Length != claim.MessageCount)
             return false;
+        if (mailbox.Pending[claim.MessageCount - 1].FollowupOrigin is { } task &&
+            task.RootTurnId != turn.RootTurnId) return false;
         // The initial child's root correlation is part of the atomic journal admission.
         if (child.SpawnOrigin is { } origin &&
             mailbox.Pending.Take(claim.MessageCount).Any(mail => mail.Id == origin.InitialMessageId) &&

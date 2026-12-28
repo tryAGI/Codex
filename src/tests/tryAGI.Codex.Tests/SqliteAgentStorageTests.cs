@@ -156,6 +156,85 @@ public sealed class SqliteAgentStorageTests
     }
 
     [Fact]
+    public async Task LaterTaskReportsActivityToSiblingAndQueuesResultOnlyForParentAfterRestart()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var target = Id(80);
+        var followup = Id(81);
+        var requests = new List<JsonElement>();
+        long targetRevision;
+        long issuerRevision;
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            var first = await Prepare(store);
+            await store.SpawnNamedAgentAsync(first, Ct);
+            var source = await store.AdmitAsync(Root, first.ExpectedParentRevision, ParentTurn, Owner,
+                "spawn-second", "tool", Json("{}"), Ct);
+            await store.SpawnNamedAgentAsync(first with
+            {
+                ChildThreadId = target, TaskName = "second", SourceDispatchId = "spawn-second",
+                ExpectedGraphRevision = (await store.ReadSpawnGraphAsync(Root, Ct)).Revision,
+                ExpectedParentRevision = source.Thread.Revision, InitialMessage = first.InitialMessage with { Id = Id(82) },
+            }, Ct);
+            Assert.True(await db.AuthorizeWakeAsync(Root, Child, Claim, Turn, ChildOwner, Ct));
+            var (pending, input) = await Reserve(db, Claim, Turn);
+            var active = await store.StartTurnAsync(Child, 1, Turn, ChildOwner, input, RootTurn, Ct,
+                turnTrigger: CodexAgentMailWakeAdmission.TurnTrigger(Claim));
+            Assert.True(await store.ReconcileAgentMailboxWakeAsync(Root, Child, pending.Revision, Claim, ChildOwner, Ct));
+            var dispatch = await store.AdmitAsync(Child, active.Revision, Turn, ChildOwner, "send-task",
+                "tool", Json("""{"target":"second"}"""), Ct);
+            issuerRevision = dispatch.Thread.Revision;
+            var runner = new CodexThreadAgent(store, new Credentials(), new Budget(),
+                clientFactory: (credentials, usage) => new CodexClient(credentials, handler: new Handler(requests),
+                    usageObserver: usage));
+            Task<CodexThreadAgentResult?> Run(Guid claim, Guid turn, Guid parentTurn, long mailbox, long revision)
+                => store.RunAgentMailboxWakeAsync(runner, Root, target, mailbox, revision, claim, turn, ChildOwner,
+                    new CodexResponseOptions("child", "instructions")
+                    {
+                        Identity = new("session", target.ToString(), turn.ToString())
+                        {
+                            ParentThreadId = Root.ToString(), ParentTurnId = parentTurn.ToString(),
+                            RootTurnId = RootTurn.ToString(),
+                        },
+                    }, (_, _) => throw new InvalidOperationException("No tools."), cancellationToken: Ct);
+            Assert.True(await db.AuthorizeWakeAsync(Root, target, Id(83), Id(84), ChildOwner, Ct));
+            var previous = Assert.IsType<CodexThreadAgentResult>(await Run(Id(83), Id(84), ParentTurn, 1, 1));
+            var mailbox = await store.ReadAgentMailboxAsync(Root, target, Ct);
+            var task = new CodexAgentMail(Id(85), Child, CodexAgentMailMode.Followup, "later");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => store.EnqueueNamedAgentFollowupAsync(
+                Root, target, mailbox.Revision, task, Turn, ChildOwner, "wrong", Ct));
+            mailbox = await store.EnqueueNamedAgentFollowupAsync(Root, target, mailbox.Revision, task,
+                Turn, ChildOwner, "send-task", Ct);
+            Assert.True(await db.AuthorizeWakeAsync(Root, target, Id(86), followup, ChildOwner, Ct));
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                Run(Id(86), followup, ParentTurn, mailbox.Revision, previous.Thread.Revision));
+            var result = Assert.IsType<CodexThreadAgentResult>(await Run(Id(86), followup, Turn,
+                mailbox.Revision, previous.Thread.Revision));
+            targetRevision = result.Thread.Revision;
+            var delivery = await store.DeliverNamedAgentCompletedResultAsync(Root, target, followup,
+                targetRevision, 0, Ct);
+            Assert.False(delivery.HasWakeRequest);
+            Assert.Equal(target, Assert.Single(delivery.Pending).SenderThreadId);
+        }
+        await using var reopened = await fixture.Open();
+        var cold = Store(reopened);
+        var activity = await cold.ObserveNamedAgentFollowupCompletionAsync(Root, target, followup,
+            targetRevision, issuerRevision, Ct);
+        Assert.Equal(Child, activity.Thread.Id);
+        var artifact = Assert.Single(Assert.Single(activity.Thread.Turns).NativeBackingArtifacts ?? []);
+        Assert.Equal("send-task", artifact.SourceDispatchId);
+        Assert.Equal("subagent-completed-" + followup.ToString("D"), artifact.ItemId);
+        var duplicate = await cold.ObserveNamedAgentFollowupCompletionAsync(Root, target, followup,
+            targetRevision, activity.Thread.Revision, Ct);
+        Assert.False(duplicate.Admitted);
+        Assert.Empty((await cold.ReadAgentMailboxAsync(Root, Child, Ct)).Pending);
+        Assert.Single((await cold.ReadAgentMailboxAsync(Root, Root, Ct)).Pending);
+        Assert.Equal(2, requests.Count);
+    }
+
+    [Fact]
     public async Task IndependentConnectionsRaceForExactlyOneSpawnAndWakeGrant()
     {
         RequireMac();

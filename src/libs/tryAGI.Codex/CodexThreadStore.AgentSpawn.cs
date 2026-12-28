@@ -191,7 +191,7 @@ public sealed partial class CodexThreadStore
         _ = CodexAgentPath.Join(CodexAgentPath.Root, request.TaskName);
         if (!ValidAgentMail(request.InitialMessage, request.RootThreadId, request.ChildThreadId) ||
             request.InitialMessage.SenderThreadId != request.ParentThreadId ||
-            request.InitialMessage.Mode != CodexAgentMailMode.Followup ||
+            request.InitialMessage.Mode != CodexAgentMailMode.Followup || request.InitialMessage.FollowupOrigin is not null ||
             string.IsNullOrWhiteSpace(request.InitialMessage.Content))
             throw new ArgumentException("Named agent spawn requires nonempty attributed initial follow-up mail.", nameof(request));
     }

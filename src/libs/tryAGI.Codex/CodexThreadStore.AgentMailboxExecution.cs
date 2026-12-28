@@ -101,6 +101,10 @@ public sealed partial class CodexThreadStore
             identity.QueuedTurn || identity.GoalTurn)
             throw new ArgumentException("Wake requires exact host-owned recipient, turn and parent identities.", nameof(options));
         identity.Validate();
+        if (prefix[^1].FollowupOrigin is { } task &&
+            (!Guid.TryParse(identity.ParentTurnId, out var issuingTurn) || issuingTurn != task.TurnId ||
+             !Guid.TryParse(identity.RootTurnId, out var issuingRoot) || issuingRoot != task.RootTurnId))
+            throw new ArgumentException("Follow-up requires the initiating turn and its root.", nameof(options));
         if (recipient.SpawnOrigin is { } origin && prefix.Any(mail => mail.Id == origin.InitialMessageId) &&
             (!Guid.TryParse(identity.ParentTurnId, out var spawningTurn) || spawningTurn != origin.ParentTurnId ||
              !Guid.TryParse(identity.RootTurnId, out var rootTurn) || rootTurn != origin.RootTurnId ||

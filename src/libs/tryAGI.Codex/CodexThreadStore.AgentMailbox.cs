@@ -53,6 +53,10 @@ public sealed partial class CodexThreadStore
 
         foreach (var receipt in receipts)
             if (receipt is null || receipt.Id == Guid.Empty || !identities.Add(receipt.Id) ||
+                receipt.Followup is { } task && (!ValidFollowup(task.Origin) || task.ClaimId == Guid.Empty ||
+                    task.TargetTurnId == Guid.Empty || receipt.Steering is { } linked &&
+                    (linked.ClaimId != task.ClaimId || linked.TurnId != task.TargetTurnId ||
+                     linked.SenderThreadId != task.Origin.ThreadId)) ||
                 receipt.Steering is { } steering && (steering.ClaimId == Guid.Empty || steering.TurnId == Guid.Empty ||
                     steering.SenderThreadId == Guid.Empty || !ValidToken(steering.OwnerId) || steering.OutputIndex < 0) ||
                 receipt.Fingerprint is not { Length: 64 } ||
@@ -74,6 +78,37 @@ public sealed partial class CodexThreadStore
         return mailbox with { Pending = Array.AsReadOnly(pending), Receipts = Array.AsReadOnly(receipts) };
     }
 
+    /// <summary>Enqueue a later task from an admitted send dispatch. The stable message ID is
+    /// chosen before sending. After a lost reply inspect pending mail and receipts by that ID.</summary>
+    public async Task<CodexAgentMailbox> EnqueueNamedAgentFollowupAsync(Guid rootThreadId, Guid recipientThreadId,
+        long expectedMailboxRevision, CodexAgentMail mail, Guid initiatingTurnId, string ownerId, string dispatchId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mail);
+        if (mail.Mode != CodexAgentMailMode.Followup || mail.FollowupOrigin is not null)
+            throw new ArgumentException("Expected a fresh follow-up message.", nameof(mail));
+        var source = await ReadAsync(mail.SenderThreadId, cancellationToken).ConfigureAwait(false);
+        var turn = Active(source, initiatingTurnId, ownerId);
+        var dispatch = turn.Dispatches.SingleOrDefault(d => d.CallId == dispatchId);
+        if (dispatch is not { Kind: "tool", State: "dispatching" })
+            throw new InvalidOperationException("Follow-up requires the admitted initiating dispatch.");
+        var origin = new CodexAgentFollowupOrigin(source.Id, turn.Id, turn.RootTurnId, ownerId, dispatchId,
+            dispatch.RequestSha256);
+        return await EnqueueAgentMailAsync(rootThreadId, recipientThreadId, expectedMailboxRevision,
+            mail with { FollowupOrigin = origin }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool ValidFollowup(CodexAgentFollowupOrigin? origin)
+        => origin is not null && origin.ThreadId != Guid.Empty && origin.TurnId != Guid.Empty &&
+           origin.RootTurnId != Guid.Empty && ValidToken(origin.OwnerId) && ValidToken(origin.DispatchId) &&
+           origin.RequestSha256 is { Length: 64 } && origin.RequestSha256.All(Uri.IsHexDigit);
+
+    internal static CodexAgentMailReceipt ConsumedMail(CodexAgentMail mail, CodexAgentMailClaim claim)
+        => new(mail.Id, AgentMailFingerprint(mail))
+        {
+            Followup = mail.FollowupOrigin is { } origin ? new(origin, claim.Id, claim.TurnId) : null,
+        };
+
     /// <summary>Durably append an attributed delivery. Identical retries at the currently observed
     /// revision are no-ops, including after consumption; reusing an ID with different content fails.
     /// This method never wakes a recipient or calls a model.</summary>
@@ -81,6 +116,8 @@ public sealed partial class CodexThreadStore
         long expectedRevision, CodexAgentMail mail, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(mail);
+        if (mail.FollowupOrigin is not null && storage is not ICodexAgentFollowupStorage)
+            throw new InvalidOperationException("Storage cannot fence follow-up dispatches.");
         if (!ValidAgentMail(mail, rootThreadId, recipientThreadId))
             throw new ArgumentException("Invalid agent mail identity, content or delivery intent.", nameof(mail));
         var before = await ReadExpectedAgentMailboxAsync(rootThreadId, recipientThreadId, expectedRevision,
@@ -171,7 +208,7 @@ public sealed partial class CodexThreadStore
             {
                 Pending = Array.AsReadOnly(before.Pending.Skip(claim.MessageCount).ToArray()),
                 Receipts = Array.AsReadOnly(before.Receipts.Concat(before.Pending.Take(claim.MessageCount)
-                    .Select(mail => new CodexAgentMailReceipt(mail.Id, AgentMailFingerprint(mail)))).ToArray()),
+                    .Select(mail => ConsumedMail(mail, claim))).ToArray()),
             };
         }
         return await WriteAgentMailboxAsync(before, next, acknowledge ? CodexAgentMailboxOperation.Acknowledge :
@@ -252,6 +289,8 @@ public sealed partial class CodexThreadStore
         => mail is not null && mail.Id != Guid.Empty && mail.SenderThreadId != Guid.Empty &&
            Enum.IsDefined(mail.Mode) && (mail.Mode != CodexAgentMailMode.Result || mail.SenderThreadId != recipient) &&
            (mail.Mode != CodexAgentMailMode.Followup || root != recipient) &&
+           (mail.FollowupOrigin is not { } task || mail.Mode == CodexAgentMailMode.Followup &&
+               mail.SenderThreadId == task.ThreadId && ValidFollowup(task)) &&
            mail.Content is { Length: <= MaximumAgentMailBytes } &&
            (mail.Content.Length > 0 || mail.CompletedResult is not null) &&
            (mail.CompletedResult is not { } result || mail.Mode == CodexAgentMailMode.Result && !mail.IsEncrypted &&
@@ -271,6 +310,15 @@ public sealed partial class CodexThreadStore
             mail.IsEncrypted ? "1" : "0");
         // Strict UTF-8 rejects unpaired surrogates instead of silently replacing them.
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        if (mail.FollowupOrigin is { } task)
+        {
+            hash.AppendData(Encoding.ASCII.GetBytes("bound-followup-v1:"));
+            hash.AppendData(task.TurnId.ToByteArray());
+            hash.AppendData(task.RootTurnId.ToByteArray());
+            hash.AppendData(SHA256.HashData(AgentMailEncoding.GetBytes(task.OwnerId)));
+            hash.AppendData(SHA256.HashData(AgentMailEncoding.GetBytes(task.DispatchId)));
+            hash.AppendData(Encoding.ASCII.GetBytes(task.RequestSha256));
+        }
         if (mail.CompletedResult is { } result)
         {
             // Separate the new bound domain from all legacy mail fingerprints.

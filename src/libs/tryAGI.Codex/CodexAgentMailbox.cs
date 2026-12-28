@@ -20,15 +20,41 @@ public enum CodexAgentMailMode
 public sealed record CodexAgentMail(Guid Id, Guid SenderThreadId, CodexAgentMailMode Mode,
     string Content, bool IsEncrypted = false)
 {
+    /// <summary>Authenticated initiating dispatch for a later task, independent of the spawn parent.</summary>
+    public CodexAgentFollowupOrigin? FollowupOrigin { get; init; }
+
     /// <summary>Exact durable child terminal response, when this is a native bound result.</summary>
     public CodexAgentCompletedResult? CompletedResult { get; init; }
 }
+
+/// <summary>Immutable identity of the task issuer and the admitted send operation.</summary>
+public sealed record CodexAgentFollowupOrigin(Guid ThreadId, Guid TurnId, Guid RootTurnId,
+    string OwnerId, string DispatchId, string RequestSha256)
+{
+    internal bool Matches(CodexStoredTurn turn, bool requirePending) =>
+        turn.Id == TurnId && turn.OwnerId == OwnerId && turn.RootTurnId == RootTurnId &&
+        (!requirePending || turn.Status == "inProgress") &&
+        turn.Dispatches.Any(d => d.CallId == DispatchId && d.Kind == "tool" &&
+            d.RequestSha256 == RequestSha256 && (!requirePending || d.State == "dispatching"));
+}
+
+/// <summary>Storage verifies follow-up origins against the live source journal atomically on enqueue,
+/// and retains the exact origin, claim and target turn on consumption.</summary>
+public interface ICodexAgentFollowupStorage : ICodexAgentMailboxExecutionStorage
+{
+}
+
+/// <summary>Recorded initiating dispatch and exact target wake or steering claim.</summary>
+public sealed record CodexAgentFollowupReceipt(CodexAgentFollowupOrigin Origin, Guid ClaimId, Guid TargetTurnId);
 
 /// <summary>Deduplication receipt for consumed mail, without retaining its content.</summary>
 /// <param name="Id">Original delivery identity.</param>
 /// <param name="Fingerprint">Canonical SHA-256 of sender, intent, encryption flag and content.</param>
 public sealed record CodexAgentMailReceipt(Guid Id, string Fingerprint)
 {
+    /// <summary>Present only for an admission with a bound initiating tool dispatch.</summary>
+    public CodexAgentFollowupReceipt? Followup { get; init; }
+
     /// <summary>Exact durable steering admission when delivered during an active turn.</summary>
     public CodexAgentSteeringReceipt? Steering { get; init; }
 }
