@@ -62,3 +62,53 @@ public interface ICodexProjectCatalogStorage : ICodexThreadProjectStorage
     Task<IReadOnlyList<Guid>> DeleteProjectAsync(string accountId, string projectId,
         Func<Guid, System.Text.Json.JsonElement, System.Text.Json.JsonElement> clear, CancellationToken cancellationToken);
 }
+
+/// <summary>Storage sort values retain millisecond precision even though the RPC returns seconds.</summary>
+public sealed record CodexProjectRow(CodexStoredProject Project, long Position, long? RecencyMilliseconds);
+
+/// <summary>Exclusive seek in a single account. A null anchor ID starts at the beginning.
+/// Null recency sorts last in both directions. IDs break ties in the requested direction.</summary>
+public sealed record CodexProjectQuery(bool ByRecency, bool Descending, int Take, string? AnchorId, long? AnchorValue)
+{
+    /// <summary>Returns the exact sort value for a row.</summary>
+    public long? Value(CodexProjectRow row) => ByRecency ? row.RecencyMilliseconds : row.Position;
+
+    /// <summary>Compares a row with another row or the exclusive cursor.</summary>
+    public int Compare(CodexProjectRow row, long? value, string id)
+    {
+        var current = Value(row);
+        if (current.HasValue != value.HasValue) return current.HasValue ? -1 : 1;
+        var order = Nullable.Compare(current, value);
+        if (order == 0) order = string.CompareOrdinal(row.Project.Id, id);
+        return Descending ? -order : order;
+    }
+
+    /// <summary>Applies the server ordering to a small authorized snapshot. Database hosts
+    /// can perform the same seek and limit directly in their index.</summary>
+    public IReadOnlyList<CodexProjectRow> SelectPage(IEnumerable<CodexProjectRow> rows)
+        => rows.Where(row => AnchorId is null || Compare(row, AnchorValue, AnchorId) > 0)
+            .Order(Comparer<CodexProjectRow>.Create((left, right) => Compare(left, Value(right), right.Project.Id)))
+            .Take(Take).ToArray();
+}
+
+/// <summary>Optional authorized directory operations on the same project and thread store.
+/// Resolve IDs only within the authenticated account. Reject unknown IDs with ArgumentException.
+/// Check roots in the host's authorized filesystem before applying a patch.</summary>
+public interface ICodexProjectDirectoryStorage : ICodexProjectCatalogStorage
+{
+    /// <summary>Read a single visible project.</summary>
+    Task<CodexStoredProject> ReadProjectAsync(string accountId, string id, CancellationToken cancellationToken);
+
+    /// <summary>Read at most query.Take ordered rows including one lookahead row.</summary>
+    Task<IReadOnlyList<CodexProjectRow>> ListProjectsAsync(string accountId, CodexProjectQuery query,
+        CancellationToken cancellationToken);
+
+    /// <summary>Apply the transform to the locked current project. A reference-identical
+    /// result means no write. Return the committed row and whether it changed.</summary>
+    Task<(CodexStoredProject Project, bool Changed)> UpdateProjectAsync(string accountId, string id,
+        Func<CodexStoredProject, CodexStoredProject> update, CancellationToken cancellationToken);
+
+    /// <summary>Move before an existing target, or append if null. Return false on unchanged
+    /// order. Do not update metadata timestamps when reordering projects.</summary>
+    Task<bool> MoveProjectAsync(string accountId, string id, string? beforeId, CancellationToken cancellationToken);
+}

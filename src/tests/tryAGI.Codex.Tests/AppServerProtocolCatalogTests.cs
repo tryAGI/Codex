@@ -39,8 +39,8 @@ public sealed class AppServerProtocolCatalogTests
     {
         // Counting through the predicates keeps one source of truth: a method removed or renamed
         // upstream drops the count and fails the drift pull request instead of merging it.
-        Assert.Equal(43, CodexAppServerProtocol.ClientRequests.Count(CodexThreadRpc.Handles));
-        foreach (var method in new[] { "project/create", "project/import", "project/delete" })
+        Assert.Equal(47, CodexAppServerProtocol.ClientRequests.Count(CodexThreadRpc.Handles));
+        foreach (var method in new[] { "project/create", "project/import", "project/delete", "project/list", "project/read", "project/update", "project/move" })
         {
             Assert.Contains(method, CodexAppServerProtocol.ClientRequests);
             Assert.True(CodexThreadRpc.Handles(method));

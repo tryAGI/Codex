@@ -92,7 +92,7 @@ public sealed class ThreadRpcTests
             Assert.True(value.TryGetProperty(name.GetString() ?? throw new InvalidDataException(), out _), type + " missing " + name.GetString());
     }
 
-    private sealed class Storage : ICodexProjectCatalogStorage
+    private sealed class Storage : ICodexProjectDirectoryStorage
     {
         private readonly object gate = new();
         internal readonly Dictionary<Guid, JsonElement> Rows = [];
@@ -101,6 +101,51 @@ public sealed class ThreadRpcTests
         internal Action? AfterGoalAdmission;
         internal Action? AfterGoalToolSettlement;
         internal Func<Guid, JsonElement, Task<bool>>? AcknowledgeCommit;
+        private readonly List<string> order = [];
+        internal Dictionary<string, long> Times { get; } = [];
+        private CodexStoredProject Find(string accountId, string id)
+            => accountId == "account" && imports.Values.FirstOrDefault(x => x.Id == id) is { } project
+                ? project : throw new ArgumentException("Unknown project.");
+
+        public Task<CodexStoredProject> ReadProjectAsync(string accountId, string id, CancellationToken cancellationToken)
+        {
+            lock (gate) return Task.FromResult(Find(accountId, id));
+        }
+
+        public Task<IReadOnlyList<CodexProjectRow>> ListProjectsAsync(string accountId, CodexProjectQuery query,
+            CancellationToken cancellationToken)
+        {
+            lock (gate) return Task.FromResult(query.SelectPage(order.Select((id, position) =>
+                new CodexProjectRow(Find(accountId, id), position, Times.TryGetValue(id, out var ms) ? ms : null))));
+        }
+
+        public Task<(CodexStoredProject Project, bool Changed)> UpdateProjectAsync(string accountId, string id,
+            Func<CodexStoredProject, CodexStoredProject> update, CancellationToken cancellationToken)
+        {
+            lock (gate)
+            {
+                var prior = Find(accountId, id);
+                var next = update(prior);
+                if (ReferenceEquals(prior, next)) return Task.FromResult((prior, false));
+                imports[imports.Single(p => p.Value.Id == id).Key] = next;
+                return Task.FromResult((next, true));
+            }
+        }
+
+        public Task<bool> MoveProjectAsync(string accountId, string id, string? beforeId, CancellationToken cancellationToken)
+        {
+            lock (gate)
+            {
+                _ = Find(accountId, id);
+                if (beforeId is not null) _ = Find(accountId, beforeId);
+                var old = order.IndexOf(id);
+                order.RemoveAt(old);
+                var index = beforeId is null ? order.Count : order.IndexOf(beforeId);
+                order.Insert(index, id);
+                return Task.FromResult(old != index);
+            }
+        }
+
         private readonly Dictionary<string, CodexStoredProject> imports = [];
         public Task<(CodexStoredProject Project, bool Created)> ImportProjectAsync(string accountId, string key,
             CodexStoredProject proposed, IReadOnlyList<Guid> threads, Func<Guid, JsonElement, JsonElement> assign,
@@ -115,6 +160,7 @@ public sealed class ThreadRpcTests
                 cancellationToken.ThrowIfCancellationRequested();
                 foreach (var pair in writes) Rows[pair.Key] = pair.Value;
                 Project = proposed.Id;
+                order.Add(proposed.Id);
                 imports.Add(key, proposed);
                 return Task.FromResult((proposed, true));
             }
@@ -124,12 +170,13 @@ public sealed class ThreadRpcTests
         {
             lock (gate)
             {
-                if (accountId != "account" || Project != projectId) throw new ArgumentException();
+                if (accountId != "account" || !order.Contains(projectId)) throw new ArgumentException();
                 var writes = Rows.Where(p => p.Value.TryGetProperty("projectId", out var project) &&
                     project.GetString() == projectId).ToDictionary(p => p.Key, p => clear(p.Key, p.Value));
                 cancellationToken.ThrowIfCancellationRequested();
                 foreach (var pair in writes) Rows[pair.Key] = pair.Value;
-                Project = null;
+                order.Remove(projectId);
+                if (Project == projectId) Project = null;
                 foreach (var key in imports.Where(p => p.Value.Id == projectId).Select(p => p.Key).ToArray())
                     imports.Remove(key);
                 return Task.FromResult<IReadOnlyList<Guid>>(writes.Keys.ToArray());
@@ -143,7 +190,7 @@ public sealed class ThreadRpcTests
             cancellationToken.ThrowIfCancellationRequested();
             lock (gate)
             {
-                var allowed = accountId == "account" && projectId == Project;
+                var allowed = accountId == "account" && (projectId == Project || order.Contains(projectId));
                 if (DeleteAfterPreflight) Project = null;
                 return Task.FromResult(allowed);
             }
@@ -158,7 +205,7 @@ public sealed class ThreadRpcTests
                 long? actual = Rows.TryGetValue(id, out var row) ? row.GetProperty("revision").GetInt64() : null;
                 if (actual != revision) return Task.FromResult(false);
                 if (next.TryGetProperty("projectId", out var project) && project.ValueKind != JsonValueKind.Null &&
-                    (project.GetString() != Project || next.GetProperty("accountId").GetString() != "account"))
+                    (project.GetString() != Project && !order.Contains(project.GetString() ?? "") || next.GetProperty("accountId").GetString() != "account"))
                     throw new ArgumentException("Project not found.");
                 Rows[id] = next.Clone();
                 if (AfterQueueAdmission is { } queueHook && next.GetProperty("turns").EnumerateArray().Any(turn =>
@@ -2520,6 +2567,66 @@ public sealed class ThreadRpcTests
         Assert.NotNull(saved.ArchivedAt);
         Assert.Equal("interrupted", Assert.Single(saved.Turns).Status);
         Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var rpc = new CodexNativeRpcDispatcher(f.Host());
+        Task<JsonElement> Call(string method, JsonObject args) => rpc.InvokeAsync("project/" + method, Args(args), ct);
+        async Task<string> Add(string name)
+        {
+            var result = await Call("create", new JsonObject
+            {
+                ["name"] = name, ["roots"] = new JsonArray(), ["idempotencyKey"] = name
+            });
+            return result.GetProperty("project").GetProperty("id").GetString() ?? throw new InvalidDataException();
+        }
+        var a = await Add("a");
+        var b = await Add("b");
+        var c = await Add("c");
+        f.Storage.Times[a] = 1001;
+        f.Storage.Times[b] = 1002;
+        async Task<string?> Page(string expected, string? key, string? dir, string? cursor = null)
+        {
+            var result = await Call("list", new JsonObject
+            {
+                ["sortKey"] = key, ["sortDirection"] = dir, ["cursor"] = cursor, ["limit"] = 1
+            });
+            var project = Assert.Single(result.GetProperty("data").EnumerateArray());
+            Assert.Equal(expected, project.GetProperty("id").GetString());
+            return result.GetProperty("nextCursor").GetString();
+        }
+        var first = await Page(a, null, null);
+        Assert.Equal("0|" + a, first);
+        Assert.Equal("1|" + b, await Page(b, null, null, first));
+        var recent = await Page(b, "recencyAt", null);
+        Assert.Equal("v1|recencyAt|desc|1002|" + b, recent);
+        var next = await Page(a, "recencyAt", null, recent);
+        Assert.Null(await Page(c, "recencyAt", null, next));
+        Assert.Equal("v1|recencyAt|asc|1001|" + a, await Page(a, "recencyAt", "asc"));
+        Assert.Equal("v1|position|desc|2|" + c, await Page(c, "position", "desc"));
+        foreach (var invalid in new[] { recent, "00|" + a, "-1|" + a, "0|bad", "v1|position|desc|1|" + b })
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => Call("list", new JsonObject { ["cursor"] = invalid }));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Call("list", new JsonObject { ["sortDirection"] = "asc" }));
+        var move = new JsonObject { ["projectId"] = c, ["beforeProjectId"] = a };
+        await Call("move", move);
+        await Call("move", move);
+        Assert.Equal("0|" + c, await Page(c, null, null));
+        move["beforeProjectId"] = c;
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Call("move", move));
+        move["beforeProjectId"] = "missing";
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Call("move", move));
+        var patch = new JsonObject { ["projectId"] = c, ["name"] = "  replacement ", ["metadata"] = new JsonObject { ["color"] = "blue" } };
+        await Call("update", patch);
+        await Call("update", patch);
+        var cold = new Fixture(f.Storage).Host();
+        var read = await cold.InvokeAsync("project/read", Args(new JsonObject { ["projectId"] = c }), ct);
+        Assert.Equal("replacement", read.GetProperty("project").GetProperty("name").GetString());
+        Assert.Equal("blue", read.GetProperty("project").GetProperty("metadata").GetProperty("color").GetString());
+        Assert.Equal(2, f.Events.Count(e => e.Method == "project/changed" && e.Params.GetProperty("changeType").GetString() == "updated"));
     }
 
     [Fact]

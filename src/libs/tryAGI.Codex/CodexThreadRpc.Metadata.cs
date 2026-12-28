@@ -25,27 +25,8 @@ public sealed partial class CodexThreadRpc
         var name = Text(p, "name")?.Trim();
         if (string.IsNullOrWhiteSpace(key) || System.Text.Encoding.UTF8.GetByteCount(key) > 512 ||
             string.IsNullOrEmpty(name)) throw Invalid("Invalid project name or idempotency key.");
-        if (!p.TryGetProperty("roots", out var paths) || paths.ValueKind != JsonValueKind.Array)
-            throw Invalid("Project roots are required.");
-        var roots = new List<string>();
-        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        foreach (var root in paths.EnumerateArray())
-        {
-            if (root.ValueKind != JsonValueKind.Object) throw Invalid("Invalid project root.");
-            ValidateFields(root, ["path"]);
-            var path = Text(root, "path");
-            if (path is null || !Path.IsPathFullyQualified(path) || !seen.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))))
-                throw Invalid("Invalid or duplicate project root.");
-            roots.Add(path);
-        }
-        var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (p.TryGetProperty("metadata", out var map) && map.ValueKind != JsonValueKind.Null)
-        {
-            if (map.ValueKind != JsonValueKind.Object) throw Invalid("Invalid project metadata.");
-            foreach (var field in map.EnumerateObject())
-                if (field.Value.ValueKind != JsonValueKind.String || !metadata.TryAdd(field.Name, field.Value.GetString() ?? ""))
-                    throw Invalid("Invalid project metadata field.");
-        }
+        var roots = ProjectRoots(p) ?? throw Invalid("Project roots are required.");
+        var metadata = ProjectMetadata(p) ?? new Dictionary<string, string>(StringComparer.Ordinal);
         var ids = new List<Guid>();
         if (p.TryGetProperty("threads", out var members) && members.ValueKind != JsonValueKind.Null)
         {
@@ -58,16 +39,143 @@ public sealed partial class CodexThreadRpc
                 ids.Add(id);
             }
         }
-        var (project, created) = await store.ImportProjectAsync(key, name, [.. roots], metadata, [.. ids], ct).ConfigureAwait(false);
+        var (project, created) = await store.ImportProjectAsync(key, name, roots, metadata, [.. ids], ct).ConfigureAwait(false);
         if (created) await NotifyProjectAsync(project.Id, "created", ids).ConfigureAwait(false);
+        return ProjectResult(project);
+    }
+
+    private static string[]? ProjectRoots(JsonElement p)
+    {
+        if (!p.TryGetProperty("roots", out var paths) || paths.ValueKind == JsonValueKind.Null) return null;
+        if (paths.ValueKind != JsonValueKind.Array)
+            throw Invalid("Project roots are required.");
+        var roots = new List<string>();
+        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var root in paths.EnumerateArray())
+        {
+            if (root.ValueKind != JsonValueKind.Object) throw Invalid("Invalid project root.");
+            ValidateFields(root, ["path"]);
+            var path = Text(root, "path");
+            if (path is null || !Path.IsPathFullyQualified(path) || !seen.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))))
+                throw Invalid("Invalid or duplicate project root.");
+            roots.Add(path);
+        }
+        return [.. roots];
+    }
+
+    private static Dictionary<string, string>? ProjectMetadata(JsonElement p)
+    {
+        if (!p.TryGetProperty("metadata", out var map) || map.ValueKind == JsonValueKind.Null) return null;
+        var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (map.ValueKind != JsonValueKind.Object) throw Invalid("Invalid project metadata.");
+        foreach (var field in map.EnumerateObject())
+            if (field.Value.ValueKind != JsonValueKind.String || !metadata.TryAdd(field.Name, field.Value.GetString() ?? ""))
+                throw Invalid("Invalid project metadata field.");
+        return metadata;
+    }
+
+    private async Task<JsonElement> ProjectDirectoryAsync(string method, JsonElement p, CancellationToken ct)
+    {
+        if (method == "project/list") return await ProjectListAsync(p, ct).ConfigureAwait(false);
+        var id = Text(p, "projectId");
+        if (string.IsNullOrWhiteSpace(id)) throw Invalid("Project ID is required.");
+        if (method == "project/read")
+        {
+            ValidateFields(p, ["projectId"]);
+            return ProjectResult(await store.ReadProjectAsync(id, ct).ConfigureAwait(false));
+        }
+        if (method == "project/move")
+        {
+            ValidateFields(p, ["projectId", "beforeProjectId"]);
+            var before = Text(p, "beforeProjectId");
+            if (before == id || before == "") throw Invalid("Invalid project move target.");
+            if (await store.MoveProjectAsync(id, before, ct).ConfigureAwait(false))
+                await NotifyProjectAsync(id, "updated", []).ConfigureAwait(false);
+            return Json("{}");
+        }
+        ValidateFields(p, ["projectId", "name", "roots", "metadata"]);
+        var name = Text(p, "name")?.Trim();
+        if (name == "") throw Invalid("Project name must not be empty.");
+        var (project, changed) = await store.UpdateProjectAsync(id, name, ProjectRoots(p), ProjectMetadata(p), ct)
+            .ConfigureAwait(false);
+        if (changed) await NotifyProjectAsync(id, "updated", []).ConfigureAwait(false);
+        return ProjectResult(project);
+    }
+
+    private static CodexProjectQuery ProjectQuery(JsonElement p)
+    {
+        ValidateFields(p, ["cursor", "limit", "sortKey", "sortDirection"]);
+        var key = Text(p, "sortKey");
+        var direction = Text(p, "sortDirection");
+        if (key is null && direction is not null) throw Invalid("sortDirection requires sortKey.");
+        key ??= "position";
+        direction ??= key == "position" ? "asc" : "desc";
+        if (key is not ("position" or "recencyAt") || direction is not ("asc" or "desc"))
+            throw Invalid("Invalid project ordering.");
+        uint limit = 25;
+        if (p.TryGetProperty("limit", out var count) && count.ValueKind != JsonValueKind.Null &&
+            (count.ValueKind != JsonValueKind.Number || !count.TryGetUInt32(out limit))) throw Invalid("Invalid project limit.");
+        var query = new CodexProjectQuery(key == "recencyAt", direction == "desc",
+            (int)Math.Clamp(limit, 1u, 100u) + 1, null, null);
+        if (Text(p, "cursor") is not { } cursor) return query;
+        if (System.Text.Encoding.UTF8.GetByteCount(cursor) > 128) throw Invalid("Oversized project cursor.");
+        var parts = cursor.Split('|');
+        if (!(parts.Length == 2 && !query.ByRecency && !query.Descending) &&
+            !(parts.Length == 5 && parts[0] == "v1" && parts[1] == key && parts[2] == direction))
+            throw Invalid("Mismatched project cursor.");
+        if (!Guid.TryParseExact(parts[^1], "D", out var id) || id.ToString() != parts[^1])
+            throw Invalid("Invalid project cursor ID.");
+        long? value = null;
+        if (parts[^2] != "null" || !query.ByRecency)
+        {
+            if (!long.TryParse(parts[^2], System.Globalization.CultureInfo.InvariantCulture, out var parsed) ||
+                parsed.ToString(System.Globalization.CultureInfo.InvariantCulture) != parts[^2] || !query.ByRecency && parsed < 0)
+                throw Invalid("Invalid project cursor value.");
+            value = parsed;
+        }
+        return query with { AnchorId = parts[^1], AnchorValue = value };
+    }
+
+    private async Task<JsonElement> ProjectListAsync(JsonElement p, CancellationToken ct)
+    {
+        var query = ProjectQuery(p);
+        var rows = await store.ListProjectsAsync(query, ct).ConfigureAwait(false);
+        if (rows.Count > query.Take) throw new InvalidOperationException("Project page exceeded its bound.");
+        var data = new JsonArray();
+        var lastId = query.AnchorId;
+        var lastValue = query.AnchorValue;
+        string? cursor = null;
+        foreach (var row in rows)
+        {
+            if (lastId is not null && query.Compare(row, lastValue, lastId) <= 0)
+                throw new InvalidOperationException("Project page did not advance.");
+            if (data.Count == query.Take - 1)
+            {
+                var prefix = query.ByRecency ? (query.Descending ? "v1|recencyAt|desc|" : "v1|recencyAt|asc|")
+                    : query.Descending ? "v1|position|desc|" : "";
+                cursor = prefix + (lastValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null") + "|" + lastId;
+                break;
+            }
+            data.Add((JsonNode)ProjectNode(row.Project with { RecencyAt = row.RecencyMilliseconds / 1000 }));
+            lastId = row.Project.Id;
+            lastValue = query.Value(row);
+        }
+        return Element(new JsonObject { ["data"] = data, ["nextCursor"] = cursor });
+    }
+
+    private static JsonElement ProjectResult(CodexStoredProject project)
+        => Element(new JsonObject { ["project"] = ProjectNode(project) });
+
+    private static JsonObject ProjectNode(CodexStoredProject project)
+    {
         var fields = new JsonObject();
         foreach (var pair in project.Metadata) fields[pair.Key] = pair.Value;
-        return Element(new JsonObject { ["project"] = new JsonObject
+        return new JsonObject
         {
             ["id"] = project.Id, ["name"] = project.Name, ["metadata"] = fields,
             ["roots"] = new JsonArray(project.Roots.Select(path => (JsonNode)new JsonObject { ["path"] = path }).ToArray()),
             ["createdAt"] = project.CreatedAt, ["updatedAt"] = project.UpdatedAt, ["recencyAt"] = project.RecencyAt
-        } });
+        };
     }
 
     private async Task NotifyProjectAsync(string projectId, string action, IEnumerable<Guid> threads)

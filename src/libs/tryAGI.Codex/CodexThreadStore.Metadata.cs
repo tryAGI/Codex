@@ -13,6 +13,34 @@ public sealed partial class CodexThreadStore
         return ChangeAsync(threadId, expectedRevision, thread => RequireUnarchived(thread) with { Name = normalized }, cancellationToken);
     }
 
+    private ICodexProjectDirectoryStorage ProjectDirectory => storage as ICodexProjectDirectoryStorage
+        ?? throw new CodexThreadRpcException(-32601, "Project directory storage is not configured.");
+
+    internal Task<CodexStoredProject> ReadProjectAsync(string id, CancellationToken ct)
+        => ProjectDirectory.ReadProjectAsync(accountId, id, ct);
+
+    internal Task<IReadOnlyList<CodexProjectRow>> ListProjectsAsync(CodexProjectQuery query, CancellationToken ct)
+        => ProjectDirectory.ListProjectsAsync(accountId, query, ct);
+
+    internal Task<bool> MoveProjectAsync(string id, string? before, CancellationToken ct)
+        => ProjectDirectory.MoveProjectAsync(accountId, id, before, ct);
+
+    internal Task<(CodexStoredProject Project, bool Changed)> UpdateProjectAsync(string id, string? name,
+        string[]? roots, Dictionary<string, string>? metadata, CancellationToken ct)
+        => ProjectDirectory.UpdateProjectAsync(accountId, id, current =>
+        {
+            if ((name is null || name == current.Name) &&
+                (roots is null || roots.SequenceEqual(current.Roots, StringComparer.Ordinal)) &&
+                (metadata is null || metadata.Count == current.Metadata.Count &&
+                    current.Metadata.All(p => metadata.TryGetValue(p.Key, out var value) && value == p.Value)))
+                return current;
+            return current with
+            {
+                Name = name ?? current.Name, Roots = roots ?? current.Roots,
+                Metadata = metadata ?? current.Metadata, UpdatedAt = time.GetUtcNow().ToUnixTimeSeconds()
+            };
+        }, ct);
+
     private ICodexProjectCatalogStorage ProjectCatalog => storage as ICodexProjectCatalogStorage
         ?? throw new CodexThreadRpcException(-32601, "Atomic project storage is not configured.");
 
