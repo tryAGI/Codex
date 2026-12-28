@@ -1427,6 +1427,34 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task SearchPagesExcludeForeignAccountsBeforeRankingAndBindTheQuery()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        await host.InvokeAsync("turn/start", Input(id, "needle"), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var row = await f.Store.ReadAsync(id, ct);
+        var sibling = row with { Id = Guid.NewGuid(), CreatedAt = row.CreatedAt.AddSeconds(-1) };
+        var foreign = row with { Id = Guid.NewGuid(), AccountId = "other", CreatedAt = row.CreatedAt.AddSeconds(1) };
+        var reader = new CodexThreadRpc(f.Store,
+            _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([foreign, row, sibling]),
+            Defaults, (_, _, _) => throw new InvalidOperationException(), (_, _) => Task.CompletedTask);
+        Task<JsonElement> Search(string term, string? cursor = null) => reader.InvokeAsync("thread/search",
+            Args(new JsonObject { ["searchTerm"] = term, ["limit"] = 1, ["cursor"] = cursor, ["currentAccountOnly"] = false }), ct);
+        var first = await Search("needle");
+        Assert.Equal(id, Assert.Single(first.GetProperty("data").EnumerateArray()).GetProperty("thread").GetProperty("id").GetGuid());
+        var cursor = first.GetProperty("nextCursor").GetString();
+        Assert.NotNull(cursor);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Search("other", cursor));
+        var next = await Search("needle", cursor);
+        Assert.Equal(sibling.Id, Assert.Single(next.GetProperty("data").EnumerateArray()).GetProperty("thread").GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, next.GetProperty("nextCursor").ValueKind);
+        Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
     public async Task StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod()
     {
         var ct = TestContext.Current.CancellationToken;
