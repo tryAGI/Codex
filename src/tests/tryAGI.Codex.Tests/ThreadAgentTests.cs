@@ -747,6 +747,52 @@ public sealed class ThreadAgentTests
     }
 
     [Fact]
+    public async Task SaturatedAudioObserverStopsAdmissionAndReportsTheRejectedFrame()
+    {
+        var (_, store, thread, auth, budget, server) = await Setup();
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "rtc_call", "v3", "voice-owner", Ct);
+        using var client = new CodexClient(auth);
+        var incoming = Channel.CreateUnbounded<string>();
+        var outgoing = Channel.CreateUnbounded<string>();
+        var controller = new CodexRealtimeSessionController(store, thread.Id, "voice", "voice-owner",
+            (request, ct) => client.AttachExistingRealtimeCallAsync(request.CallId,
+                new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), request.Protocol, request.StartBefore, ct));
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("No reasoning expected."), (_, _) => Task.CompletedTask);
+        await using var coordinator = new CodexRealtimeCoordinator(store, Agent(store, auth, budget, server), rpc, controller,
+            thread.Id, "voice", "voice-owner", "account", _ => Options(thread.Id, Guid.NewGuid()), NoTools);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = deadline.Token;
+        Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(token));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var pump = coordinator.RunRpcAsync((_, _) => Task.CompletedTask, (_, _, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            entered.TrySetResult();
+            return blocked.Task;
+        }, token);
+        try
+        {
+            await coordinator.PumpReady.WaitAsync(token);
+            const string frame = """{"type":"output_audio.delta","audio":"AAAAAA=="}""";
+            await incoming.Writer.WriteAsync(frame, token);
+            await entered.Task.WaitAsync(token);
+            // One in flight, 256 admitted behind it and one refused.
+            for (var i = 0; i < 257; i++) await incoming.Writer.WriteAsync(frame, token);
+            Assert.Equal(CodexRealtimeLifecycleStatus.Fatal, await pump.WaitAsync(token));
+            Assert.Equal(1, Volatile.Read(ref calls));
+            Assert.False(coordinator.TryAppendText("retired"));
+            var report = Assert.Single(coordinator.LastQueueReport, lane => lane.Lane == "audio observer");
+            Assert.Equal(new CodexRealtimeQueueReport("audio observer", 257, 0, 257) { Rejected = 1 }, report);
+            Assert.All(coordinator.LastQueueReport.Where(lane => lane != report), lane => Assert.Equal(0, lane.Rejected));
+        }
+        finally { blocked.TrySetResult(); }
+    }
+
+    [Fact]
     public async Task NativeRpcAudioLaneDoesNotFillSlowGeneralObserverQueue()
     {
         var (_, store, thread, auth, budget, server) = await Setup();

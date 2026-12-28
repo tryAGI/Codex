@@ -34,9 +34,10 @@ public sealed class RealtimeBoundedQueueTests
         Assert.False(reasoning.TryWrite(5, 0));
         Assert.False(audio.TryWrite(43, 0));
         Assert.Equal(3, reasoning.Report.Accepted);
+        Assert.Equal(3, reasoning.Report.Rejected);
         Assert.Equal(3, reasoning.Report.Processed + reasoning.Report.Abandoned);
         Assert.True(reasoning.Report.Abandoned >= 2);
-        Assert.Equal(new CodexRealtimeQueueReport("audio", 1, 1, 0), audio.Report);
+        Assert.Equal(new CodexRealtimeQueueReport("audio", 1, 1, 0) { Rejected = 1 }, audio.Report);
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public sealed class RealtimeBoundedQueueTests
         Assert.Equal(new CodexRealtimeQueueReport("audio", 2, 0, 2), queue.Report);
         Assert.False(queue.TryWrite(3, 0));
         await queue.RunAsync((_, _) => throw new InvalidOperationException("Retired input was replayed"), ct);
-        Assert.Equal(new CodexRealtimeQueueReport("audio", 2, 0, 2), queue.Report);
+        Assert.Equal(new CodexRealtimeQueueReport("audio", 2, 0, 2) { Rejected = 1 }, queue.Report);
     }
 
     [Fact]
@@ -85,6 +86,6 @@ public sealed class RealtimeBoundedQueueTests
         Assert.Equal(new CodexRealtimeQueueReport("reasoning", 3, 1, 2), queue.Report);
         Assert.False(queue.TryWrite(4, 0));
         await queue.RunAsync((_, _) => throw new InvalidOperationException("Abandoned item was replayed"), ct);
-        Assert.Equal(new CodexRealtimeQueueReport("reasoning", 3, 1, 2), queue.Report);
+        Assert.Equal(new CodexRealtimeQueueReport("reasoning", 3, 1, 2) { Rejected = 1 }, queue.Report);
     }
 }

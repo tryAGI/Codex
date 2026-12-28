@@ -187,6 +187,18 @@ Read sideband events promptly, dispatch delegations separately, deduplicate dele
 durably before acting, and keep every response output item in history. A failed call creation
 can be ambiguous and is never retried automatically.
 
+For an account-bound thread, `CodexRealtimeCoordinator` separates direct audio, control,
+handoffs, reasoning feedback and observers. Each audio or observer queue holds at most
+256 entries and 8 MiB. Handoffs allow 64 entries and 4 MiB, control and feedback each
+64 entries and 1 MiB. These byte limits bound queued payloads, excluding one in-flight
+callback per lane. A public all-event observer also sees audio. The native RPC adapter
+routes decoded audio exclusively to its audio observer.
+
+Check the return value of each `TryAppend` call. A full inbound observer queue ends the
+pump with a fatal status. Inspect `LastQueueReport` after shutdown for per-lane refusals
+(`Rejected`) and accepted work (`Processed` plus `Abandoned`). Completion counts callback
+returns, not playback. Retired queues never replay pending frames on another attachment.
+
 ### Optional: drive an installed App Server
 
 ```csharp

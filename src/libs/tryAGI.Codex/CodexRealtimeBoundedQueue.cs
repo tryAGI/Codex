@@ -12,7 +12,12 @@ public sealed class CodexRealtimeQueueOverflowException(string lane)
 /// <param name="Accepted">Items admitted to the queue.</param>
 /// <param name="Processed">Consumer callbacks that returned normally.</param>
 /// <param name="Abandoned">Failed, cancelled, or unprocessed admitted items.</param>
-public sealed record CodexRealtimeQueueReport(string Lane, long Accepted, long Processed, long Abandoned);
+public sealed record CodexRealtimeQueueReport(string Lane, long Accepted, long Processed, long Abandoned)
+{
+    /// <summary>Writes refused before admission due to size, capacity or a closed lane.
+    /// These attempts are not included in Accepted or Abandoned.</summary>
+    public long Rejected { get; init; }
+}
 
 internal sealed class CodexRealtimeBoundedQueue<T>(int count, int maximumBytes, string name)
 {
@@ -23,18 +28,22 @@ internal sealed class CodexRealtimeBoundedQueue<T>(int count, int maximumBytes, 
     private long accepted;
     private long processed;
     private long abandoned;
+    private long rejected;
 
     internal CodexRealtimeQueueReport Report
     {
-        get { lock (gate) return new(name, accepted, processed, abandoned); }
+        get { lock (gate) return new(name, accepted, processed, abandoned) { Rejected = rejected }; }
     }
 
     internal bool TryWrite(T item, int size)
     {
-        if (size < 0 || size > maximumBytes) return false;
         lock (gate)
         {
-            if (size > maximumBytes - bytes || !channel.Writer.TryWrite((item, size))) return false;
+            if (size < 0 || size > maximumBytes - bytes || !channel.Writer.TryWrite((item, size)))
+            {
+                rejected++;
+                return false;
+            }
             bytes += size;
             accepted++;
             return true;
