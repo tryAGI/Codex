@@ -2272,6 +2272,102 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task QueuedMediaResolvesFromThreadDirectoryOnlyThroughCurrentHostAuthority()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        host.EnableThreadQueue();
+        var id = await Create(host);
+        var path = Path.Combine(Defaults.GetProperty("cwd").GetString() ?? throw new InvalidDataException(), "sample.png");
+        var args = new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["clientUserMessageId"] = "media",
+            ["input"] = new JsonArray(
+                new JsonObject { ["type"] = "localImage", ["path"] = "sample.png", ["detail"] = "low" },
+                new JsonObject { ["type"] = "localImage", ["path"] = path, ["detail"] = "low" },
+                new JsonObject { ["type"] = "localAudio", ["path"] = "sample.wav" })
+        };
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/queue/add", Args(args), ct));
+        host.EnableQueuedMedia((_, _) => Task.FromResult<CodexQueuedMedia?>(null));
+        var queued = (await host.InvokeAsync("thread/queue/add", Args(args), ct)).GetProperty("queuedSubmission");
+        var submission = queued.GetProperty("id").GetGuid();
+        Assert.True(JsonElement.DeepEquals(queued.GetProperty("input")[0], queued.GetProperty("input")[1]));
+        args.Remove("clientUserMessageId");
+        args["queuedSubmissionId"] = submission.ToString();
+        var updated = await host.InvokeAsync("thread/queue/update", Args(args), ct);
+        Assert.True(JsonElement.DeepEquals(queued.GetProperty("input"), updated.GetProperty("queuedSubmission").GetProperty("input")));
+        var start = QueueStartArgs(id, submission.ToString());
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/queue/start", start, ct));
+        var retained = await f.Store.ReadAsync(id, ct);
+        Assert.Single(retained.QueuedSubmissions ?? []);
+        Assert.Empty(f.Provider.Requests);
+        var cold = f.Host();
+        cold.EnableThreadQueue();
+        await cold.InvokeAsync("thread/resume", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        var requests = new List<CodexQueuedMediaRequest>();
+        cold.EnableQueuedMedia((request, _) =>
+        {
+            requests.Add(request);
+            return Task.FromResult<CodexQueuedMedia?>(new(request.Kind == "localAudio" ? "audio/wav" : "image/png",
+                new byte[] { 1, 2, 3 }));
+        });
+        await cold.InvokeAsync("thread/queue/start", start, ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        Assert.Equal(3, requests.Count);
+        Assert.All(requests, request =>
+        {
+            Assert.Equal("account", request.AccountId);
+            Assert.Equal(id, request.ThreadId);
+            Assert.Equal(submission, request.SubmissionId);
+            Assert.Equal(retained.Revision, request.ExpectedRevision);
+        });
+        Assert.Equal(path, requests[0].Path);
+        var body = Assert.Single(f.Provider.Requests).GetRawText();
+        Assert.DoesNotContain("sample.png", body, StringComparison.Ordinal);
+        Assert.Contains("data:image/png;base64,AQID", body, StringComparison.Ordinal);
+        Assert.Contains("data:audio/wav;base64,AQID", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CompetingQueuedStartsAcrossHostsRunTheProviderOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var one = f.Host();
+        one.EnableThreadQueue();
+        var id = await Create(one);
+        var queued = await AddQueue(one, id, "client", "once", new JsonObject { ["client_type"] = "test" });
+        var two = f.Host();
+        two.EnableThreadQueue();
+        await two.InvokeAsync("thread/resume", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        var entered = Signal();
+        var release = Signal();
+        one.EnableQueuedProviderMetadata(async (request, token) =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(Timeout, token);
+            return request.Metadata;
+        });
+        two.EnableQueuedProviderMetadata((request, _) => Task.FromResult<JsonElement?>(request.Metadata));
+        var start = QueueStartArgs(id, queued.GetProperty("id").GetString());
+        var stalled = one.InvokeAsync("thread/queue/start", start, ct);
+        await entered.Task.WaitAsync(Timeout, ct);
+        try
+        {
+            await two.InvokeAsync("thread/queue/start", start, ct);
+            await f.Completed.Task.WaitAsync(Timeout, ct);
+        }
+        finally { release.TrySetResult(); }
+        var conflict = await Assert.ThrowsAsync<CodexThreadRpcException>(() => stalled);
+        Assert.Equal(-32009, conflict.Code);
+        var result = await f.Store.ReadAsync(id, ct);
+        Assert.Equal(queued.GetProperty("id").GetGuid(), Assert.Single(result.Turns).Id);
+        Assert.Empty(result.QueuedSubmissions ?? []);
+        Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
     public async Task QueueAuthorizedProviderMetadataIsNestedAndCannotOverrideCoreIdentity()
     {
         var ct = TestContext.Current.CancellationToken;

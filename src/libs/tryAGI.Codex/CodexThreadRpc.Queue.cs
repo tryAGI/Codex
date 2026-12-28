@@ -4,8 +4,112 @@ using System.Text.Json.Nodes;
 
 namespace tryAGI.Codex;
 
+/// <summary>Authorization context for one local media item in an observed queued submission.</summary>
+public sealed record CodexQueuedMediaRequest(string AccountId, Guid ThreadId, Guid SubmissionId,
+    long ExpectedRevision, int Index, string Kind, string Path);
+
+/// <summary>Media approved by the host for this submission only.</summary>
+public sealed record CodexQueuedMedia(string MediaType, ReadOnlyMemory<byte> Content);
+
 public sealed partial class CodexThreadRpc
 {
+    private Func<CodexQueuedMediaRequest, CancellationToken, Task<CodexQueuedMedia?>>? queuedMediaResolver;
+
+    /// <summary>Install an account-aware reader for queued local images and audio. The host
+    /// must authorize the exact file and submission at dispatch, enforce filesystem boundaries
+    /// and size limits, and return null to refuse. No SDK filesystem fallback is used.</summary>
+    public void EnableQueuedMedia(Func<CodexQueuedMediaRequest, CancellationToken, Task<CodexQueuedMedia?>> resolver)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        if (Interlocked.CompareExchange(ref queuedMediaResolver, resolver, null) is not null)
+            throw new InvalidOperationException("Queued media resolver is already installed.");
+    }
+
+    private JsonElement PrepareQueuedInput(JsonElement p, CodexThreadDocument thread)
+    {
+        if (!p.TryGetProperty("input", out var input)) throw Invalid("Missing queue input.");
+        CodexThreadStore.ValidateQueueInput(input, QueueMetadata(p));
+        var queued = new List<(int Index, string Path)>();
+        var ordinary = new JsonArray();
+        foreach (var item in input.EnumerateArray())
+        {
+            var type = Text(item, "type");
+            if (type is not ("localImage" or "localAudio"))
+            {
+                ordinary.Add(JsonNode.Parse(item.GetRawText()));
+                continue;
+            }
+            if (Volatile.Read(ref queuedMediaResolver) is null)
+                throw new CodexThreadRpcException(-32601, "Local queue input requires a host media resolver.");
+            ValidateFields(item, type == "localImage" ? ["type", "path", "detail"] : ["type", "path"]);
+            if (Text(item, "detail") is { } detail && detail is not ("auto" or "low" or "high" or "original"))
+                throw Invalid("Invalid image detail.");
+            var path = Text(item, "path");
+            if (string.IsNullOrWhiteSpace(path) || path.Contains('\0')) throw Invalid("Invalid local media path.");
+            if (!Path.IsPathFullyQualified(path))
+            {
+                var cwd = Text(thread.Settings, "cwd");
+                if (Path.IsPathRooted(path) || cwd is null || !Path.IsPathFullyQualified(cwd))
+                    throw Invalid("Cannot resolve media against the thread working directory.");
+                path = Path.Combine(cwd, path);
+            }
+            queued.Add((queued.Count + ordinary.Count, path));
+        }
+        if (queued.Count == 0)
+        {
+            var normalized = Input(p);
+            validateInput?.Invoke(normalized);
+            return input;
+        }
+        // StartAsync validates the complete resolved request before admission.
+        if (ordinary.Count > 0)
+        {
+            var normalized = Input(Element(new JsonObject { ["input"] = ordinary }));
+            validateInput?.Invoke(normalized);
+        }
+        var copy = JsonNode.Parse(input.GetRawText())?.AsArray() ?? throw Invalid("Invalid queue input.");
+        foreach (var (index, path) in queued)
+        {
+            var target = copy[index]?.AsObject() ?? throw Invalid("Invalid local media item.");
+            target["path"] = path;
+        }
+        return Element(copy);
+    }
+
+    private async Task<JsonNode> ResolveQueuedInputAsync(CodexThreadDocument thread, CodexStoredQueuedSubmission submission,
+        CancellationToken ct)
+    {
+        var items = JsonNode.Parse(submission.Input.GetRawText())?.AsArray() ?? throw Invalid("Invalid queue input.");
+        var remaining = 1_048_576;
+        for (var index = 0; index < items.Count; index++)
+        {
+            var item = items[index]?.AsObject() ?? throw Invalid("Invalid queue item.");
+            var type = item["type"]?.GetValue<string>();
+            if (type is not ("localImage" or "localAudio")) continue;
+            var resolver = Volatile.Read(ref queuedMediaResolver)
+                ?? throw new CodexThreadRpcException(-32601, "Local queue input requires a host media resolver.");
+            var path = item["path"]?.GetValue<string>();
+            if (path is null || !Path.IsPathFullyQualified(path)) throw Invalid("Unresolved local media path.");
+            ct.ThrowIfCancellationRequested();
+            var media = await resolver(new(thread.AccountId, thread.Id, submission.Id, thread.Revision, index, type, path), ct)
+                .ConfigureAwait(false);
+            if (media is null) throw new CodexThreadRpcException(-32000, "Local media access denied.");
+            var image = type == "localImage";
+            if (media.Content.IsEmpty || media.Content.Length > remaining / 4 * 3 ||
+                string.IsNullOrEmpty(media.MediaType) || media.MediaType.Length > 100 ||
+                !media.MediaType.StartsWith(image ? "image/" : "audio/", StringComparison.Ordinal) ||
+                media.MediaType.Length == 6 ||
+                media.MediaType.AsSpan(6).ContainsAnyExcept("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+-_".AsSpan()))
+                throw Invalid("Invalid or oversized local media.");
+            var url = "data:" + media.MediaType + ";base64," + Convert.ToBase64String(media.Content.Span);
+            remaining -= url.Length;
+            item.Remove("path");
+            item["type"] = image ? "image" : "audio";
+            item["url"] = url;
+        }
+        return items;
+    }
+
     private int queueEnabled;
     private Func<CodexQueuedMetadataContext, CancellationToken, Task<JsonElement?>>? queuedMetadataResolver;
 
@@ -50,10 +154,10 @@ public sealed partial class CodexThreadRpc
                 var offset = 0;
                 if (cursor is not null && (!int.TryParse(cursor, NumberStyles.None, CultureInfo.InvariantCulture, out offset) || offset < 0))
                     throw Invalid("Invalid queue pagination cursor.");
-                var limit = 50;
+                var limit = 25;
                 if (p.TryGetProperty("limit", out var value) && value.ValueKind != JsonValueKind.Null)
                 {
-                    if (!value.TryGetUInt32(out var requested)) throw Invalid("Invalid queue page limit.");
+                    if (value.ValueKind != JsonValueKind.Number || !value.TryGetUInt32(out var requested)) throw Invalid("Invalid queue page limit.");
                     limit = (int)Math.Clamp(requested, 1u, 100u);
                 }
                 var queue = thread.QueuedSubmissions ?? [];
@@ -88,9 +192,7 @@ public sealed partial class CodexThreadRpc
                     var adding = method == "thread/queue/add";
                     ValidateFields(p, adding ? ["threadId", "input", "clientUserMessageId", "responsesapiClientMetadata"]
                         : ["threadId", "input", "queuedSubmissionId", "responsesapiClientMetadata"]);
-                    var normalized = Input(p);
-                    validateInput?.Invoke(normalized);
-                    var raw = p.GetProperty("input");
+                    var raw = PrepareQueuedInput(p, before);
                     var metadata = QueueMetadata(p);
                     change = adding
                         ? await store.AddQueuedSubmissionAsync(id, before.Revision,
@@ -141,7 +243,7 @@ public sealed partial class CodexThreadRpc
         }
         return await StartAsync(Element(new JsonObject
         {
-            ["threadId"] = thread.Id.ToString(), ["input"] = JsonNode.Parse(selected.Input.GetRawText()),
+            ["threadId"] = thread.Id.ToString(), ["input"] = await ResolveQueuedInputAsync(thread, selected, ct).ConfigureAwait(false),
             ["clientUserMessageId"] = selected.ClientUserMessageId
         }), ct, selected.Id, thread.Revision, approvedMetadata).ConfigureAwait(false);
     }
