@@ -6,7 +6,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/archive": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "b3f92295a73bc8f3a028a5bf17d11aff84f1e250",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -17,11 +17,23 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadArchiveParams\", sent: True)",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadArchiveResponse\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. The linked offline tests verify the typed wire contract. Independent Rust runtime coverage remains unverified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadArchiveResponse\", sent: False)",
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadArchiveParams\", sent: True)",
+            "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleRequestsUseExactWireNamesAndRetainExtensionData"
+          ]
+        }
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -37,13 +49,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
         ],
-        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: True)"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/unarchive": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "b3f92295a73bc8f3a028a5bf17d11aff84f1e250",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -54,11 +78,23 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadUnarchiveParams\", sent: True)",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadUnarchiveResponse\", definition: \"ThreadUnarchiveResponse\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. The linked offline tests verify the typed wire contract. Independent Rust runtime coverage remains unverified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadUnarchiveParams\", sent: True)",
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadUnarchiveResponse\", definition: \"ThreadUnarchiveResponse\", sent: False)",
+            "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleRequestsUseExactWireNamesAndRetainExtensionData"
+          ]
+        }
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -74,13 +110,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
         ],
-        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: True)"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/name/set": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "b3f92295a73bc8f3a028a5bf17d11aff84f1e250",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -91,11 +139,23 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSetNameParams\", definition: \"ThreadSetNameParams\", sent: True)",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadSetNameResponse\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. The linked offline tests verify the typed wire contract. Independent Rust runtime coverage remains unverified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadSetNameResponse\", sent: False)",
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSetNameParams\", definition: \"ThreadSetNameParams\", sent: True)",
+            "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleRequestsUseExactWireNamesAndRetainExtensionData"
+          ]
+        }
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -109,13 +169,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_loaded_threads",
           "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_not_loaded_threads"
         ],
-        "rationale": "Durable names and loaded or unloaded two-consumer delivery are exercised via a host callback. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Durable names and loaded or unloaded two-consumer delivery are exercised via a host callback. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: True)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.NamedEmptyPaginatedThreadResumesImmediatelyAndExecutesAfterRestart"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/archived": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "b3f92295a73bc8f3a028a5bf17d11aff84f1e250",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -125,11 +197,22 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadArchivedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. The linked offline tests verify the typed wire contract. Independent Rust runtime coverage remains unverified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadArchivedNotification\", sent: False)",
+            "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
+          ]
+        }
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -145,13 +228,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
         ],
-        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: True)"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/unarchived": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "b3f92295a73bc8f3a028a5bf17d11aff84f1e250",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -161,11 +256,22 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadUnarchivedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. The linked offline tests verify the typed wire contract. Independent Rust runtime coverage remains unverified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadUnarchivedNotification\", sent: False)",
+            "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
+          ]
+        }
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -181,13 +287,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
           "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
         ],
-        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: True)"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/closed": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "b3f92295a73bc8f3a028a5bf17d11aff84f1e250",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -197,13 +315,24 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadClosedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. The linked offline tests verify the typed wire contract. Independent Rust runtime coverage remains unverified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadClosedNotification\", sent: False)",
+            "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/name/updated": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "b3f92295a73bc8f3a028a5bf17d11aff84f1e250",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -213,11 +342,22 @@
           "src/tests/tryAGI.Codex.Tests/AppServerThreadLifecycleContractTests.cs::AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNameNotification\", definition: \"ThreadNameUpdatedNotification\", sent: False)"
         ],
-        "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+        "rationale": "Typed method name present in the 0.180.0 export. The linked offline tests verify the typed wire contract. Independent Rust runtime coverage remains unverified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNameNotification\", definition: \"ThreadNameUpdatedNotification\", sent: False)",
+            "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
+          ]
+        }
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -231,13 +371,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_loaded_threads",
           "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_not_loaded_threads"
         ],
-        "rationale": "Durable names and loaded or unloaded two-consumer delivery are exercised via a host callback. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Durable names and loaded or unloaded two-consumer delivery are exercised via a host callback. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: True)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.NamedEmptyPaginatedThreadResumesImmediatelyAndExecutesAfterRestart"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/read": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -249,13 +401,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
         ],
-        "rationale": "Reads the visible project by ID. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Reads the visible project by ID. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -267,13 +429,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::projects_list_by_recency_and_preserve_metadata_timestamps"
         ],
-        "rationale": "Position and recency cursors preserve nulls and millisecond anchors. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Position and recency cursors preserve nulls and millisecond anchors. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -285,13 +457,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
         ],
-        "rationale": "Omitted fields survive. Unchanged metadata suppresses notifications. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Omitted fields survive. Unchanged metadata suppresses notifications. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/move": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -303,13 +485,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
         ],
-        "rationale": "Supports before-ID placement and append, rejects self and unknown targets. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Supports before-ID placement and append, rejects self and unknown targets. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/create": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -321,13 +513,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::deleted_project_is_dropped_before_first_durable_thread_persistence"
         ],
-        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -339,13 +541,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::deleted_project_is_dropped_before_first_durable_thread_persistence"
         ],
-        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/import": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -357,13 +569,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::project_import_is_atomic_and_notifies_after_commit_in_order"
         ],
-        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:project/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -375,13 +597,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::project_import_is_atomic_and_notifies_after_commit_in_order"
         ],
-        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/project/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -393,13 +625,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
         ],
-        "rationale": "Membership changes notify after a successful commit. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Membership changes notify after a successful commit. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -411,13 +653,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_sections.rs::custom_sections_remain_discoverable_across_ordered_updates_and_restart"
         ],
-        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/create": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -429,13 +681,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_sections.rs::custom_sections_remain_discoverable_across_ordered_updates_and_restart"
         ],
-        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -447,13 +709,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_sections.rs::custom_sections_remain_discoverable_across_ordered_updates_and_restart"
         ],
-        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -465,13 +737,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_sections.rs::deleting_custom_sections_unassigns_active_and_archived_members"
         ],
-        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/section/move": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -483,13 +765,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_sections.rs::thread_section_moves_notify_other_clients"
         ],
-        "rationale": "The native handler emits the committed destination ID including null on removal. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "The native handler emits the committed destination ID including null on removal. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/section/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -501,13 +793,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_sections.rs::thread_section_moves_notify_other_clients"
         ],
-        "rationale": "The native handler emits the committed destination ID including null on removal. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "The native handler emits the committed destination ID including null on removal. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/add": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -519,13 +821,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
         ],
-        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -537,13 +849,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
         ],
-        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/remove": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -555,13 +877,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::attachment_removal_is_idempotent_and_allows_reattachment"
         ],
-        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/attachment/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -573,13 +905,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
         ],
-        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachmentOwner/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -591,13 +933,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
         ],
-        "rationale": "Owner discovery checks account visibility before paging. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+        "rationale": "Owner discovery checks account visibility before paging. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.AttachmentDefaultPagesAndOwnerDiscoveryAreAccountScoped"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -613,13 +965,26 @@
           "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_preflights_external_fork_references_for_spawned_subtrees",
           "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_removes_persisted_boards_even_with_agent_feature_disabled"
         ],
-        "rationale": "Destructive authorization and revalidation precede child-first deletion. Board cleanup belongs to the same host transaction. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Destructive authorization and revalidation precede child-first deletion. Board cleanup belongs to the same host transaction. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember",
+            "tryAGI.Codex.Tests.ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization",
+            "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay(nonIoFailure: False)",
+            "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay(nonIoFailure: True)"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/deleted": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -635,13 +1000,26 @@
           "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_preflights_external_fork_references_for_spawned_subtrees",
           "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_removes_persisted_boards_even_with_agent_feature_disabled"
         ],
-        "rationale": "Destructive authorization and revalidation precede child-first deletion. Board cleanup belongs to the same host transaction. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Destructive authorization and revalidation precede child-first deletion. Board cleanup belongs to the same host transaction. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember",
+            "tryAGI.Codex.Tests.ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization",
+            "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay(nonIoFailure: False)",
+            "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay(nonIoFailure: True)"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/metadata/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -655,13 +1033,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_metadata_update.rs::thread_metadata_update_patches_git_branch_and_returns_updated_thread",
           "codex-rs/app-server/tests/suite/v2/thread_metadata_update.rs::thread_metadata_update_can_clear_stored_git_fields"
         ],
-        "rationale": "Patch presence, explicit clearing and account ownership are covered. This does not test Rust SQLite index repair. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Patch presence, explicit clearing and account ownership are covered. This does not test Rust SQLite index repair. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataPatchesPreserveOmittedFieldsAndClearExplicitNulls",
+            "tryAGI.Codex.Tests.ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/readState/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -675,13 +1064,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_methods_require_experimental_capability",
           "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_tracks_terminal_activity_and_reverted_history"
         ],
-        "rationale": "Capability checks, revision-bound updates and terminal notifications are covered. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Capability checks, revision-bound updates and terminal notifications are covered. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead",
+            "tryAGI.Codex.Tests.ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/readState/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -695,13 +1095,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_methods_require_experimental_capability",
           "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_tracks_terminal_activity_and_reverted_history"
         ],
-        "rationale": "Capability checks, revision-bound updates and terminal notifications are covered. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Capability checks, revision-bound updates and terminal notifications are covered. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead",
+            "tryAGI.Codex.Tests.ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/revert": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -714,13 +1125,24 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_revert.rs::thread_revert_replaces_paginated_history_before_turn"
         ],
-        "rationale": "Revert validates the cutoff, retains history and emits after commit. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Revert validates the cutoff, retains history and emits after commit. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable",
+            "tryAGI.Codex.Tests.ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/reverted": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -733,13 +1155,24 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_revert.rs::thread_revert_replaces_paginated_history_before_turn"
         ],
-        "rationale": "Revert validates the cutoff, retains history and emits after commit. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Revert validates the cutoff, retains history and emits after commit. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable",
+            "tryAGI.Codex.Tests.ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -751,13 +1184,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_search_streaming_tests.rs::streaming_search_is_incremental_filtered_and_matches_final_response"
         ],
-        "rationale": "Account-scoped native messages, source and attachment filters and paging. Rust rollout file indexing is outside this scope. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Account-scoped native messages, source and attachment filters and paging. Rust rollout file indexing is outside this scope. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search/stream": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -769,13 +1212,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_search_streaming_tests.rs::streaming_search_is_incremental_filtered_and_matches_final_response"
         ],
-        "rationale": "Negotiated streaming correlates bounded partial results by request ID before the final page. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Negotiated streaming correlates bounded partial results by request ID before the final page. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/search/partial": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -787,13 +1240,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_search_streaming_tests.rs::streaming_search_is_incremental_filtered_and_matches_final_response"
         ],
-        "rationale": "Negotiated streaming correlates bounded partial results by request ID before the final page. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Negotiated streaming correlates bounded partial results by request ID before the final page. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search/cancel": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -805,13 +1268,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_search_streaming_tests.rs::search_cancel_and_disconnect_stop_only_the_owning_search"
         ],
-        "rationale": "Cancellation keys include dispatcher, delivery mode and typed request ID. The host supplies disconnect cancellation. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Cancellation keys include dispatcher, delivery mode and typed request ID. The host supplies disconnect cancellation. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search/stream/cancel": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -823,13 +1296,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_search_streaming_tests.rs::search_cancel_and_disconnect_stop_only_the_owning_search"
         ],
-        "rationale": "Cancellation keys include dispatcher, delivery mode and typed request ID. The host supplies disconnect cancellation. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Cancellation keys include dispatcher, delivery mode and typed request ID. The host supplies disconnect cancellation. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/searchOccurrences": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -842,13 +1325,24 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_read.rs::thread_search_occurrences_reads_paginated_projection"
         ],
-        "rationale": "Covers UTF-16 offsets, inline link labels, expansion and continuation. Not an exhaustive Unicode or Markdown conformance claim. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Covers UTF-16 offsets, inline link labels, expansion and continuation. Not an exhaustive Unicode or Markdown conformance claim. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor",
+            "tryAGI.Codex.Tests.ThreadRpcTests.SearchUsesOriginalOffsetsForUnicodeExpansionsAndRenderedAgentText"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/timeline/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -860,13 +1354,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_timeline.rs::timeline_pages_mix_items_and_resolve_the_opening_realtime_session"
         ],
-        "rationale": "Journal revisions merge voice and turn events. Unordered legacy mixed history cannot establish authentic cross-stream order. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Journal revisions merge voice and turn events. Unordered legacy mixed history cannot establish authentic cross-stream order. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.TimelineRecoversOpeningVoiceStateAndPagesOldestFirstWithinNewestPage"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/turns/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -878,13 +1382,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_read.rs::thread_turns_list_can_page_backward_and_forward"
         ],
-        "rationale": "Turn pages use a query-scoped inclusive reverse anchor. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Turn pages use a query-scoped inclusive reverse anchor. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/items/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -896,13 +1410,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_read.rs::thread_items_list_and_read_defer_requested_outputs_and_images"
         ],
-        "rationale": "Turn and thread scopes have independent cursors and canonical item projections. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Turn and thread scopes have independent cursors and canonical item projections. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ItemHistorySupportsThreadWideAscendingPagesAndExclusiveTurnAnchors"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/items/read": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -914,13 +1438,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_read.rs::thread_items_read_validates_ids_before_history_access"
         ],
-        "rationale": "Read deduplicates requested identities and returns stored order without tool execution. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Read deduplicates requested identities and returns stored order without tool execution. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.ItemReadReturnsCanonicalStoredOrderWithoutReplayOrMissingItems"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/metadata/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "507c3e5b8abef9698070783fdf3f0509068c1def",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -932,13 +1466,23 @@
         "upstreamTests": [
           "codex-rs/app-server/src/turn_metadata/cache_tests.rs::reader_recovers_after_cache_creation_and_stays_available_during_writes"
         ],
-        "rationale": "Verified host index required for records. Missing data yields unavailable turn IDs. Does not test Rust SQLite cache generation. Local dispatch only. This review does not assert differential results or transport equivalence."
+        "rationale": "Verified host index required for records. Missing data yields unavailable turn IDs. Does not test Rust SQLite cache generation. Local dispatch only. This review does not assert differential results or transport equivalence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.MetadataPaginationIsScopedAndDistinguishesUnavailableFromEmpty"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/add": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -952,13 +1496,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
         ],
-        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -972,13 +1527,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
         ],
-        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -992,13 +1558,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
         ],
-        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/reorder": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1012,13 +1589,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
         ],
-        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/queue/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1032,13 +1620,24 @@
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
         ],
-        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1050,13 +1649,23 @@
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_list_returns_ordered_pages_and_lightweight_notifications"
         ],
-        "rationale": "Read-only queue pages follow submission order after durable edits. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Read-only queue pages follow submission order after durable edits. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/start": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1074,13 +1683,27 @@
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::cold_thread_resume_dispatches_a_persisted_queued_submission",
           "codex-rs/app-server/tests/suite/v2/thread_queue.rs::idle_queue_warns_once_and_retains_messages_until_the_model_supports_daybreak"
         ],
-        "rationale": "Explicit and idle admission share revision and identity checks. Host authorization determines access to local media and program eligibility. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Explicit and idle admission share revision and identity checks. Host authorization determines access to local media and program eligibility. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.CompetingQueuedStartsAcrossHostsRunTheProviderOnce",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueAdmissionLostAcknowledgmentDoesNotReplayProviderOrConsumeAnotherSubmission",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueAutomaticWakeRemainsPausedAfterInterruptAcrossAddAndColdResume",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueueColdResumeWakesPersistedInputButMetadataReadsNeverExecute",
+            "tryAGI.Codex.Tests.ThreadRpcTests.QueuePreservesProgramChoiceAndWarnsOnceUntilAuthorized"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/set": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1097,13 +1720,27 @@
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_preserves_budget_limited_same_objective",
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_edits_objective_without_resetting_usage"
         ],
-        "rationale": "Authorized goal changes preserve generation-bound usage. Plan and failed compaction have distinct accounting paths. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Authorized goal changes preserve generation-bound usage. Plan and failed compaction have distinct accounting paths. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: False)",
+            "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: True)",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+            "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderUsageIsCommittedByRealThreadRunnerBeforeTerminalReadState",
+            "tryAGI.Codex.Tests.ThreadRpcTests.PlanModeLeavesGoalRunningWithoutChargingItOrSkippingProviderAdmission"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/goal/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1120,13 +1757,27 @@
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_preserves_budget_limited_same_objective",
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_edits_objective_without_resetting_usage"
         ],
-        "rationale": "Authorized goal changes preserve generation-bound usage. Plan and failed compaction have distinct accounting paths. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Authorized goal changes preserve generation-bound usage. Plan and failed compaction have distinct accounting paths. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: False)",
+            "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: True)",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+            "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderUsageIsCommittedByRealThreadRunnerBeforeTerminalReadState",
+            "tryAGI.Codex.Tests.ThreadRpcTests.PlanModeLeavesGoalRunningWithoutChargingItOrSkippingProviderAdmission"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/clear": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1141,13 +1792,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_lifecycle_emits_analytics_and_clear_deletes_goal",
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::unloaded_thread_goal_mutations_respect_parent_ownership"
         ],
-        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/goal/cleared": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1162,13 +1825,25 @@
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_lifecycle_emits_analytics_and_clear_deletes_goal",
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::unloaded_thread_goal_mutations_respect_parent_ownership"
         ],
-        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/get": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "reviewedCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -1183,7 +1858,19 @@
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_lifecycle_emits_analytics_and_clear_deletes_goal",
           "codex-rs/app-server/tests/suite/v2/thread_resume.rs::unloaded_thread_goal_mutations_respect_parent_ownership"
         ],
-        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "fadbe97ac2ec10bb01c3e707536e88a7f891c1a6",
+          "receipt": "docs/global-parity-evidence/fadbe97ac2ec10bb01c3e707536e88a7f891c1a6-thread-contracts.json",
+          "receiptSha256": "6ac55d3261d86663f5bd5cb209aee5a2292f078f26b078593eda629c9cf0ec62",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+            "tryAGI.Codex.Tests.ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent"
+          ]
+        }
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:collaborationMode/list": {
