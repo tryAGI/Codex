@@ -27,7 +27,25 @@ public sealed record CodexAgentMail(Guid Id, Guid SenderThreadId, CodexAgentMail
 /// <summary>Deduplication receipt for consumed mail, without retaining its content.</summary>
 /// <param name="Id">Original delivery identity.</param>
 /// <param name="Fingerprint">Canonical SHA-256 of sender, intent, encryption flag and content.</param>
-public sealed record CodexAgentMailReceipt(Guid Id, string Fingerprint);
+public sealed record CodexAgentMailReceipt(Guid Id, string Fingerprint)
+{
+    /// <summary>Exact durable steering admission when delivered during an active turn.</summary>
+    public CodexAgentSteeringReceipt? Steering { get; init; }
+}
+
+/// <summary>Journal position and immutable sender binding. This does not prove provider sampling.</summary>
+public sealed record CodexAgentSteeringReceipt(Guid ClaimId, Guid TurnId, string OwnerId,
+    Guid SenderThreadId, bool IsEncrypted, int OutputIndex);
+
+/// <summary>Bounded active steering reservation against a specific graph and output prefix.</summary>
+public sealed record CodexAgentSteeringBinding(string GraphRevision, int OutputStart, string InputFingerprint);
+
+/// <summary>Storage must verify active owner and exact projected prefix during reservation.
+/// In the journal CAS transaction acknowledge only a matching newly captured batch.
+/// Release unobserved mail only when the same owner and turn are durably terminal.</summary>
+public interface ICodexActiveMailStorage : ICodexAgentMailboxExecutionStorage
+{
+}
 
 /// <summary>A durable ordered-prefix reservation; it is not evidence of turn admission.</summary>
 /// <param name="Id">Caller-retained reservation identity.</param>
@@ -39,6 +57,9 @@ public sealed record CodexAgentMailClaim(Guid Id, string OwnerId, Guid TurnId, i
 {
     /// <summary>Exact model-input and graph binding for a native runner wake, if present.</summary>
     public CodexAgentMailWakeAdmission? WakeAdmission { get; init; }
+
+    /// <summary>Present only for an active-turn reservation, never an idle wake.</summary>
+    public CodexAgentSteeringBinding? Steering { get; init; }
 }
 
 /// <summary>Recipient-scoped durable mailbox. Its revision is independent of turn journal writes.</summary>

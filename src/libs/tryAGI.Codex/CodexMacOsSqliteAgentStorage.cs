@@ -11,7 +11,7 @@ namespace tryAGI.Codex;
 /// untrusted writers, links and database replacement, supply required encryption at rest,
 /// authorize ordinary journal/tool operations and explicitly grant wake admissions.
 /// Supports named spawn and bound idle wake. Permanent deletion requires explicit
-/// creation of a separate self-contained format-2 store. Active-turn mail is unsupported. Do not restore older snapshots while the store is in use.</summary>
+/// creation of a separate self-contained format-2 store. Active steering is settled with the journal update. Do not restore older snapshots while the store is in use.</summary>
 public sealed partial class CodexMacOsSqliteAgentStorage : ICodexNamedAgentLifecycleStorage, IAsyncDisposable
 {
     private readonly CodexMacOsAgentSqlite database;
@@ -112,6 +112,8 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexNamedAgentLifec
                 }
                 else if (IsMailTrigger(last.TurnTrigger)) return false;
             }
+            if (previous.Active && edge?.Identity is not null &&
+                !SettleSteering(sql, edge.Root, threadId, last)) return false;
             if (!previous.Archived && next.ArchivedAt is not null)
             {
                 var root = edge?.Root ?? threadId;

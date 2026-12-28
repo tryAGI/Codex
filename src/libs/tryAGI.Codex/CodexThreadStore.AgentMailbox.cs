@@ -53,6 +53,8 @@ public sealed partial class CodexThreadStore
 
         foreach (var receipt in receipts)
             if (receipt is null || receipt.Id == Guid.Empty || !identities.Add(receipt.Id) ||
+                receipt.Steering is { } steering && (steering.ClaimId == Guid.Empty || steering.TurnId == Guid.Empty ||
+                    steering.SenderThreadId == Guid.Empty || !ValidToken(steering.OwnerId) || steering.OutputIndex < 0) ||
                 receipt.Fingerprint is not { Length: 64 } ||
                 !receipt.Fingerprint.All(c => c is >= '0' and <= '9' or >= 'A' and <= 'F'))
                 throw new InvalidDataException("Invalid or duplicate agent mail receipt.");
@@ -60,6 +62,10 @@ public sealed partial class CodexThreadStore
         if (mailbox.Claim is { } claim &&
             (claim.Id == Guid.Empty || claim.TurnId == Guid.Empty || !ValidToken(claim.OwnerId) ||
              claim.MessageCount < 1 || claim.MessageCount > pending.Length ||
+             claim.Steering is { } active && (claim.IsWake || claim.WakeAdmission is not null ||
+                active.OutputStart < 0 || claim.MessageCount > 128 ||
+                !new CodexAgentMailWakeAdmission(active.GraphRevision, active.InputFingerprint).IsValid ||
+                receipts.Any(receipt => receipt.Steering?.ClaimId == claim.Id)) ||
              claim.WakeAdmission is { } binding && (!claim.IsWake || !binding.IsValid) ||
              pending.Take(claim.MessageCount - 1).Any(mail => mail.Mode == CodexAgentMailMode.Followup) ||
              claim.IsWake && pending[claim.MessageCount - 1].Mode != CodexAgentMailMode.Followup))
@@ -170,6 +176,41 @@ public sealed partial class CodexThreadStore
         }
         return await WriteAgentMailboxAsync(before, next, acknowledge ? CodexAgentMailboxOperation.Acknowledge :
             CodexAgentMailboxOperation.Release, ct).ConfigureAwait(false);
+    }
+
+    internal async Task<CodexAgentMailbox> ReserveSteeringAsync(Guid root, Guid recipient, long revision,
+        Guid claimId, Guid turnId, string owner, CodexAgentControl control, CancellationToken ct)
+    {
+        if (storage is not ICodexActiveMailStorage)
+            throw new InvalidOperationException("Storage cannot settle active mail with the journal.");
+        Id(claimId);
+        var box = await ReadExpectedAgentMailboxAsync(root, recipient, revision, ct).ConfigureAwait(false);
+        if (box.Claim is not null) throw new InvalidOperationException("Agent mail already reserved.");
+        if (box.Pending.Count == 0) return box;
+        var directory = await ReadAgentIdentitiesAsync(root, ct).ConfigureAwait(false);
+        var target = directory.GetActive(recipient);
+        var turn = Active(await ReadAsync(recipient, ct).ConfigureAwait(false), turnId, owner);
+        var input = new List<System.Text.Json.JsonElement>();
+        var bytes = 0;
+        foreach (var mail in box.Pending.Take(128))
+        {
+            var item = CodexAgentMailWakeAdmission.Project(directory.GetRecorded(mail.SenderThreadId), target, mail);
+            bytes += Encoding.UTF8.GetByteCount(item.GetRawText());
+            if (bytes > 1_048_576) break;
+            input.Add(item);
+            if (mail.Mode == CodexAgentMailMode.Followup) break;
+        }
+        if (input.Count == 0) throw new InvalidOperationException("Mail exceeds the steering limit.");
+        var claim = new CodexAgentMailClaim(claimId, owner, turnId, input.Count, false)
+        {
+            Steering = new(directory.Graph.Revision, turn.Output.Length, CodexAgentMailWakeAdmission.Fingerprint(input)),
+        };
+        var reserved = await WriteAgentMailboxAsync(box, box with { Claim = claim }, CodexAgentMailboxOperation.Claim, ct)
+            .ConfigureAwait(false);
+        // No cancellation gap after durable reservation. If the control has already sealed,
+        // terminal journal settlement retains the unobserved messages for the next owner.
+        control.Steer(input);
+        return reserved;
     }
 
     private ICodexAgentMailboxStorage RequireAgentMailboxStorage()

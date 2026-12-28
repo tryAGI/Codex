@@ -14,7 +14,7 @@ public enum CodexAgentWakeGrantState
     Consumed = 2,
 }
 
-public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacityStorage
+public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacityStorage, ICodexActiveMailStorage
 {
     private sealed record WakeGrant(Guid ClaimId, Guid Recipient, Guid TurnId, string Owner, long State);
 
@@ -151,8 +151,20 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
                     }
                     break;
                 case CodexAgentMailboxOperation.Claim:
-                    // Active-turn and unbound claims deliberately fail closed. Their
-                    // separate durable steering admission is not implemented here.
+                    if (proposed.Claim is { Steering: { } steering } active)
+                    {
+                        if (before.Claim is not null || !proposed.Pending.SequenceEqual(before.Pending) ||
+                            !proposed.Receipts.SequenceEqual(before.Receipts) || recipient == root ||
+                            Revision(RequireRoot(sql, root)) != steering.GraphRevision ||
+                            Edge(sql, recipient)?.Identity is not { } target ||
+                            ReadDocument(sql, recipient).Turns.LastOrDefault() is not { Status: "inProgress" } running ||
+                            running.OwnerId != active.OwnerId || running.Id != active.TurnId ||
+                            running.Output.Length != steering.OutputStart) return false;
+                        var items = before.Pending.Take(active.MessageCount).Select(item =>
+                            CodexAgentMailWakeAdmission.Project(Identity(sql, root, item.SenderThreadId), target, item));
+                        if (CodexAgentMailWakeAdmission.Fingerprint(items) != steering.InputFingerprint) return false;
+                        break;
+                    }
                     if (before.Claim is not null || proposed.Claim is not { IsWake: true, WakeAdmission: { } binding } claim ||
                         !proposed.Pending.SequenceEqual(before.Pending) || !proposed.Receipts.SequenceEqual(before.Receipts) ||
                         recipient == root || Header(sql, recipient) is not { Active: false, Archived: false } ||
@@ -177,7 +189,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
                     ExpectOne(sql.Change("UPDATE agent_grants SET state=2 WHERE claim=?1 AND state=0;", outstanding.Id));
                     break;
                 case CodexAgentMailboxOperation.Release:
-                    if (before.Claim is not { } reserved || proposed.Claim is not null ||
+                    if (before.Claim is not { Steering: null } reserved || proposed.Claim is not null ||
                         !GrantMatches(sql, recipient, reserved, 1) ||
                         !proposed.Pending.SequenceEqual(before.Pending) || !proposed.Receipts.SequenceEqual(before.Receipts) ||
                         ReadDocument(sql, recipient).Turns.Any(turn => turn.Id == reserved.TurnId))
@@ -189,6 +201,36 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacitySt
             WriteMailbox(sql, proposed, expectedRevision);
             return true;
         }, cancellationToken);
+    }
+
+    private bool SettleSteering(Sql sql, Guid root, Guid recipient, CodexStoredTurn? turn)
+    {
+        var box = ReadMailbox(sql, root, recipient);
+        if (box.Claim is not { Steering: { } binding } claim) return true;
+        if (turn is null || turn.Id != claim.TurnId || turn.OwnerId != claim.OwnerId ||
+            turn.Output.Length < binding.OutputStart) return false;
+        var next = box with { Revision = checked(box.Revision + 1), Claim = null };
+        for (var i = binding.OutputStart; i <= turn.Output.Length - claim.MessageCount; i++)
+        {
+            if (!CodexNativeMailSampling.IsMail(turn.Output[i])) continue;
+            if (CodexAgentMailWakeAdmission.Fingerprint(turn.Output.AsSpan(i, claim.MessageCount).ToArray())
+                != binding.InputFingerprint) continue;
+            var start = i;
+            var receipts = box.Pending.Take(claim.MessageCount).Select((mail, index) =>
+                new CodexAgentMailReceipt(mail.Id, CodexThreadStore.AgentMailFingerprint(mail))
+                {
+                    Steering = new(claim.Id, turn.Id, turn.OwnerId, mail.SenderThreadId, mail.IsEncrypted, start + index),
+                });
+            next = next with
+            {
+                Receipts = box.Receipts.Concat(receipts).ToArray(),
+                Pending = box.Pending.Skip(claim.MessageCount).ToArray(),
+            };
+            WriteMailbox(sql, next, box.Revision);
+            return true;
+        }
+        if (turn.Status != "inProgress") WriteMailbox(sql, next, box.Revision);
+        return true;
     }
 
     private CodexAgentMailbox ReadMailbox(Sql sql, Guid root, Guid recipient)

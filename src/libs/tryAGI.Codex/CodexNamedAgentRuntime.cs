@@ -140,6 +140,20 @@ public sealed class CodexNamedAgentRuntime
         }
     }
 
+    /// <summary>Reserve the ordered mail prefix through the first follow-up for an existing local
+    /// turn. Never starts an idle runner. A reservation is not admission. After any uncertain
+    /// outcome inspect the original mailbox claim and receipts before taking further action.</summary>
+    public async Task<CodexAgentMailbox> SteerMailboxAsync(Guid threadId, Guid turnId, Guid claimId,
+        long expectedMailboxRevision, CancellationToken cancellationToken = default)
+    {
+        var invocation = Find(threadId, turnId);
+        if (invocation?.Current is not { IsLocal: true, Status: CodexNamedAgentExecutionStatus.Running,
+                OwnerId: { } owner })
+            throw new InvalidOperationException("No matching local active invocation.");
+        return await store.ReserveSteeringAsync(root, threadId, expectedMailboxRevision, claimId, turnId,
+            owner, invocation.Control, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Observe one exact turn. A nonlocal running observation is not a proof of
     /// residency or a reason to recover a lost owner.</summary>
     public async Task<CodexNamedAgentExecutionSnapshot> InspectAsync(Guid callerThreadId, Guid threadId,

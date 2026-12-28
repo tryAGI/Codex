@@ -192,6 +192,81 @@ public sealed class NamedAgentRuntimeTests
         finally { provider.Release.TrySetResult(); }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SteeringSettlesOnlyJournaledMailAndSurvivesReopen(bool interrupt)
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        await using (var db = await fixture.OpenAsync(create: true))
+        {
+            var store = Store(db);
+            await PrepareAsync(store);
+            var runtime = new CodexNamedAgentRuntime(store, Root, 1);
+            using var provider = new Provider();
+            var run = runtime.RunWakeAsync(Request(Child, Turn, Claim), Agent(store, provider), NoTools, Ct);
+            try
+            {
+                await provider.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+                var box = await store.ReadAgentMailboxAsync(Root, Child, Ct);
+                box = await store.EnqueueAgentMailAsync(Root, Child, box.Revision,
+                    new(Id(70), Root, CodexAgentMailMode.QueueOnly, "opaque", true), Ct);
+                box = await store.EnqueueAgentMailAsync(Root, Child, box.Revision,
+                    new(Id(71), Root, CodexAgentMailMode.Followup, "updated task"), Ct);
+                box = await store.EnqueueAgentMailAsync(Root, Child, box.Revision,
+                    new(Id(72), Root, CodexAgentMailMode.QueueOnly, "later"), Ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    runtime.SteerMailboxAsync(Child, Id(99), Id(73), box.Revision, Ct));
+                var held = await runtime.SteerMailboxAsync(Child, Turn, Id(73), box.Revision, Ct);
+                Assert.Equal(2, held.Claim?.MessageCount);
+                Assert.Equal(3, held.Pending.Count);
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    runtime.SteerMailboxAsync(Child, Turn, Id(74), held.Revision, Ct));
+                if (interrupt)
+                {
+                    Assert.True((await runtime.InterruptAsync(Root, Child, Turn, Ct)).Requested);
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+                    Assert.Equal(1, provider.Requests);
+                }
+                else
+                {
+                    provider.Release.TrySetResult();
+                    Assert.IsType<CodexThreadAgentResult>(await run);
+                    Assert.Equal(2, provider.Requests);
+                }
+            }
+            finally { provider.Release.TrySetResult(); }
+        }
+        await using var reopened = await fixture.OpenAsync();
+        var cold = Store(reopened);
+        var after = await cold.ReadAgentMailboxAsync(Root, Child, Ct);
+        Assert.Null(after.Claim);
+        var admitted = after.Receipts.Where(r => r.Steering is not null).ToArray();
+        if (interrupt)
+        {
+            Assert.Empty(admitted);
+            Assert.Equal(new[] { Id(70), Id(71), Id(72) }, after.Pending.Select(m => m.Id));
+            return;
+        }
+        Assert.Equal(Id(72), Assert.Single(after.Pending).Id);
+        Assert.Equal(new[] { Id(70), Id(71) }, admitted.Select(r => r.Id));
+        var turn = Assert.Single((await cold.ReadAsync(Child, Ct)).Turns);
+        foreach (var receipt in admitted)
+        {
+            var evidence = Assert.IsType<CodexAgentSteeringReceipt>(receipt.Steering);
+            Assert.Equal(Turn, evidence.TurnId);
+            Assert.Equal(ChildOwner, evidence.OwnerId);
+            Assert.Equal(Id(73), evidence.ClaimId);
+            Assert.Equal(Root, evidence.SenderThreadId);
+            var item = turn.Output[evidence.OutputIndex];
+            Assert.Equal("amsg_" + receipt.Id.ToString("D"), item.GetProperty("id").GetString());
+            Assert.Equal(receipt.Id == Id(70), evidence.IsEncrypted);
+            if (evidence.IsEncrypted)
+                Assert.Equal("opaque", item.GetProperty("content")[1].GetProperty("encrypted_content").GetString());
+        }
+    }
+
     [Fact]
     public async Task InterruptTargetsOnlyExactLocalInvocationAndReportsDurableInterruption()
     {
