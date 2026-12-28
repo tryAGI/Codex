@@ -1338,6 +1338,61 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task TimelineRecoversOpeningVoiceStateAndPagesOldestFirstWithinNewestPage()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var id = await Create(f.Host());
+        var thread = await f.Store.ReadAsync(id, ct);
+        thread = await f.Store.CreateDirectRealtimeSessionAsync(id, thread.Revision, "voice", "v3", "owner", ct);
+        var turn = Guid.NewGuid();
+        thread = await f.Store.StartTurnAsync(id, thread.Revision, turn, "owner",
+            [Json("""{"role":"user","content":"test"}""")], cancellationToken: ct);
+        thread = await f.Store.CompleteAsync(id, thread.Revision, turn, "owner", "completed",
+            [Json("""{"role":"assistant","content":"reply"}""")], ct);
+        var cold = new Fixture(f.Storage).Host();
+        Task<JsonElement> Page(string? cursor = null) => cold.InvokeAsync("thread/timeline/list", Args(new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["limit"] = 3, ["cursor"] = cursor
+        }), ct);
+        var latest = await Page();
+        Assert.Equal("voice", latest.GetProperty("activeRealtimeSessionAtPageStart").GetString());
+        var rows = latest.GetProperty("data");
+        Assert.Equal(new[] { "item", "item", "turnCompleted" }, rows.EnumerateArray().Select(r => r.GetProperty("type").GetString()));
+        Assert.Equal(new[] { 2, 3, 4 }, rows.EnumerateArray().Select(r => r.GetProperty("position").GetInt32()));
+        var next = latest.GetProperty("nextCursor").GetString();
+        Assert.NotNull(next);
+        var older = await Page(next);
+        Assert.Equal(JsonValueKind.Null, older.GetProperty("activeRealtimeSessionAtPageStart").ValueKind);
+        Assert.Equal(JsonValueKind.Null, older.GetProperty("nextCursor").ValueKind);
+        Assert.Equal(new[] { "realtime", "turnStarted" }, older.GetProperty("data").EnumerateArray().Select(r => r.GetProperty("type").GetString()));
+        Assert.Equal(thread.Revision, (await f.Store.ReadAsync(id, ct)).Revision);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Page("invalid"));
+    }
+
+    [Fact]
+    public async Task SearchUsesOriginalOffsetsForUnicodeExpansionsAndRenderedAgentText()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        f.Provider.Reply = (_, _) => Task.FromResult("""{"type":"message","role":"assistant","id":"final","content":[{"type":"output_text","text":"😀 **Final**  \nneedle"}]}""");
+        var host = f.Host();
+        var id = await Create(host);
+        await host.InvokeAsync("turn/start", Input(id, "😀 ΟΣ ß partial ꟒"), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        foreach (var (term, start, end) in new[] { ("partial", 8, 15), ("ος", 3, 5), ("ss", 6, 7), ("ꟓ", 16, 17), ("needle", 9, 15) })
+        {
+            var result = await host.InvokeAsync("thread/searchOccurrences", Args(new JsonObject
+            {
+                ["threadId"] = id.ToString(), ["searchTerm"] = term
+            }), ct);
+            var hit = Assert.Single(result.GetProperty("data").EnumerateArray());
+            Assert.Equal(start, hit.GetProperty("snippetMatchRange").GetProperty("start").GetInt32());
+            Assert.Equal(end, hit.GetProperty("snippetMatchRange").GetProperty("end").GetInt32());
+        }
+    }
+
+    [Fact]
     public async Task OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor()
     {
         var ct = TestContext.Current.CancellationToken;

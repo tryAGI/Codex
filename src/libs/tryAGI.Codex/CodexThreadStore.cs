@@ -335,7 +335,7 @@ public sealed partial class CodexThreadStore
             if (index < 0) throw new KeyNotFoundException("Fork cutoff turn not found.");
             count = index + (lastTurnId is not null ? 1 : 0);
         }
-        var selected = source.Turns.Take(count).Select(turn => turn with { ContextWindowObservation = null }).ToArray();
+        var selected = source.Turns.Take(count).Select(turn => turn with { ContextWindowObservation = null, CommitOrder = null }).ToArray();
         if (selected.Any(t => t.Status == "inProgress")) throw new InvalidOperationException("Cannot fork an active turn.");
         var now = time.GetUtcNow();
         return await PublishAsync(null, source with { Id = destinationId, Revision = 1, CreatedAt = now, UpdatedAt = now,
@@ -411,6 +411,28 @@ public sealed partial class CodexThreadStore
         if (value.Revision != checked((expected ?? 0) + 1)) throw new InvalidOperationException("Invalid next native thread revision.");
         // Archive is a durable execution fence, including writers entering through other hosts.
         if (value.ArchivedAt is not null) RequireSettledArchiveWriter(value);
+        if (before is not null && value.Turns.LastOrDefault() is { } latest)
+        {
+            var prior = before.Turns.LastOrDefault();
+            if (prior?.Id != latest.Id && value.Turns.Length > before.Turns.Length ||
+                prior?.Id == latest.Id && prior.Status == "inProgress" && prior.CommitOrder is not null)
+            {
+                var old = prior?.Id == latest.Id ? prior.CommitOrder : null;
+                long[] Extend(long[]? revisions, int count)
+                {
+                    if (revisions is not null && revisions.Length == count) return revisions;
+                    var result = new long[count];
+                    Array.Fill(result, value.Revision);
+                    if (revisions is not null) Array.Copy(revisions, result, Math.Min(count, revisions.Length));
+                    return result;
+                }
+                var order = new CodexTurnCommitOrder(old?.Start ?? value.Revision,
+                    Extend(old?.Input, latest.Input.Length), Extend(old?.Output, latest.Output.Length),
+                    Extend(old?.Artifacts, latest.NativeBackingArtifacts?.Length ?? 0),
+                    latest.Status == "inProgress" ? null : value.Revision);
+                value = Replace(value, latest with { CommitOrder = order });
+            }
+        }
         // Round-trip validation produces an owned copy before handing bytes to storage.
         var body = Encode(value, reserveRealtimeClosure: true); var next = Decode(body);
         if (value.Settings.TryGetProperty("ephemeral", out var transient) && transient.ValueKind == JsonValueKind.True)
@@ -490,6 +512,25 @@ public sealed partial class CodexThreadStore
             active = turn.Status == "inProgress";
             if (active && value.Format == 1 && turn.Output.Length != 0 || turn.CompletedAt == default(DateTimeOffset))
                 throw new InvalidDataException("Native terminal history is invalid.");
+            if (turn.CommitOrder is { } order)
+            {
+                var end = order.End ?? value.Revision;
+                bool Valid(long[]? stamps, int size)
+                {
+                    if (stamps is null || stamps.Length != size) return false;
+                    var previous = order.Start;
+                    foreach (var stamp in stamps)
+                    {
+                        if (stamp < previous || stamp > end) return false;
+                        previous = stamp;
+                    }
+                    return true;
+                }
+                if (order.Start < 1 || order.Start > end || end > value.Revision || active != (order.End is null) ||
+                    !Valid(order.Input, turn.Input.Length) || !Valid(order.Output, turn.Output.Length) ||
+                    !Valid(order.Artifacts, turn.NativeBackingArtifacts?.Length ?? 0))
+                    throw new InvalidDataException("Invalid native turn commit order.");
+            }
             _ = Items(turn.Input); _ = Items(turn.Output);
             ValidateRealtimeModeTransitions(turn);
             ValidateGoalContinuation(turn);

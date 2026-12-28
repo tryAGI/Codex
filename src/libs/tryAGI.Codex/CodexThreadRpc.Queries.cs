@@ -136,7 +136,48 @@ public sealed partial class CodexThreadRpc
             }
             text = result.Append(text, copy, text.Length - copy).ToString();
         }
-        return kind == "agentMessage" ? string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) : text;
+        if (kind != "agentMessage") return text;
+        foreach (var marker in new[] { "**", "__", "`" })
+        {
+            var result = new StringBuilder();
+            var at = 0;
+            while (text.IndexOf(marker, at, StringComparison.Ordinal) is var begin && begin >= 0)
+            {
+                var end = text.IndexOf(marker, begin + marker.Length, StringComparison.Ordinal);
+                if (end < 0) break;
+                result.Append(text, at, begin - at).Append(text, begin + marker.Length, end - begin - marker.Length);
+                at = end + marker.Length;
+            }
+            if (at > 0) text = result.Append(text, at, text.Length - at).ToString();
+        }
+        return string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static string FoldSearch(string text, List<int>? positions)
+    {
+        var result = new StringBuilder(text.Length);
+        var offset = 0;
+        foreach (var scalar in text.EnumerateRunes())
+        {
+            var start = result.Length;
+            switch (scalar.Value)
+            {
+                case 0xDF or 0x1E9E: result.Append("ss"); break;
+                case 0x130: result.Append("i\u0307"); break;
+                case 0x3C2: result.Append('σ'); break;
+                case 0xA7D2: result.Append('ꟓ'); break;
+                default:
+                    var lower = Rune.ToLowerInvariant(scalar);
+                    if (lower.IsBmp) result.Append((char)lower.Value);
+                    else result.Append(lower.ToString());
+                    break;
+            }
+            if (positions is not null)
+                for (var i = start; i < result.Length; i++) positions.Add(offset);
+            offset += scalar.Utf16SequenceLength;
+        }
+        positions?.Add(offset);
+        return result.ToString();
     }
 
     private static (string Text, int Start, int End) Snippet(string text, int start, int end)
@@ -158,20 +199,24 @@ public sealed partial class CodexThreadRpc
     private static IEnumerable<(Guid Turn, string Item, string Text, int Start, int End)> Matches(
         CodexThreadDocument thread, string term, CancellationToken ct)
     {
+        var needle = FoldSearch(term, null);
         foreach (var turn in thread.Turns)
         {
             ct.ThrowIfCancellationRequested();
             foreach (var item in Items(turn))
             {
                 var text = VisibleSearchText(item);
+                var positions = new List<int>(text.Length + 1);
+                var folded = FoldSearch(text, positions);
                 var offset = 0;
-                while (offset < text.Length)
+                while (offset < folded.Length)
                 {
                     ct.ThrowIfCancellationRequested();
-                    var start = text.IndexOf(term, offset, StringComparison.OrdinalIgnoreCase);
+                    var start = folded.IndexOf(needle, offset, StringComparison.Ordinal);
                     if (start < 0) break;
-                    offset = start + term.Length;
-                    var hit = Snippet(text, start, offset);
+                    offset = start + needle.Length;
+                    while (offset < positions.Count - 1 && positions[offset] == positions[offset - 1]) offset++;
+                    var hit = Snippet(text, positions[start], positions[offset]);
                     yield return (turn.Id, item["id"]?.GetValue<string>() ?? throw Invalid("Missing source item."),
                         hit.Text, hit.Start, hit.End);
                 }
@@ -517,7 +562,77 @@ public sealed partial class CodexThreadRpc
         return entry;
     }
 
-    private static JsonObject[] Items(CodexStoredTurn turn)
+    private async Task<JsonElement> TimelineAsync(JsonElement p, CancellationToken ct)
+    {
+        ValidateFields(p, ["threadId", "cursor", "limit"]);
+        var thread = await store.ReadAsync(Id(p, "threadId"), ct).ConfigureAwait(false);
+        CodexThreadStore.RequireDurableThread(thread);
+        var limit = SearchLimit(p, 25, 100);
+        var entries = new List<(long Revision, JsonObject Entry)>();
+        var voice = CodexThreadStore.ProjectRealtimeTimeline(thread, store);
+        foreach (var turn in thread.Turns)
+        {
+            ct.ThrowIfCancellationRequested();
+            var order = turn.CommitOrder;
+            if (order is null && voice.Count > 0 && thread.ForkedFromId is null)
+                throw new CodexThreadRpcException(-32010, "Legacy mixed history lacks a verified commit order.");
+            entries.Add((order?.Start ?? 0, new JsonObject
+            {
+                ["type"] = "turnStarted", ["turnId"] = turn.Id.ToString(), ["startedAt"] = turn.StartedAt.ToUnixTimeSeconds()
+            }));
+            var revisions = new List<long>();
+            var items = Items(turn, revisions);
+            for (var i = 0; i < items.Length; i++)
+            {
+                var item = items[i];
+                var observed = turn.NativeBackingArtifacts?.SingleOrDefault(a => a.ItemId == (string?)item["id"]);
+                item["startedAtMs"] = observed?.StartedAtMs;
+                item["completedAtMs"] = observed?.CompletedAtMs;
+                entries.Add((revisions[i], new JsonObject
+                {
+                    ["type"] = "item", ["turnId"] = turn.Id.ToString(), ["item"] = item
+                }));
+            }
+            if (turn.CompletedAt is { } end)
+                entries.Add((order?.End ?? 0, new JsonObject
+                {
+                    ["type"] = "turnCompleted", ["turnId"] = turn.Id.ToString(), ["status"] = turn.Status,
+                    ["error"] = null, ["startedAt"] = turn.StartedAt.ToUnixTimeSeconds(),
+                    ["completedAt"] = end.ToUnixTimeSeconds(), ["durationMs"] = (long)(end - turn.StartedAt).TotalMilliseconds
+                }));
+        }
+        foreach (var row in voice.Rows)
+            entries.Add((row.Revision, new JsonObject { ["type"] = "realtime", ["item"] = row.Materialize() }));
+        var sorted = entries.OrderBy(e => e.Revision).ToArray();
+        var scope = FormattableString.Invariant($"timeline:{thread.Id}:{thread.Revision}:");
+        var until = sorted.Length;
+        if (Text(p, "cursor") is { } cursor && (!cursor.StartsWith(scope, StringComparison.Ordinal) ||
+            !int.TryParse(cursor.AsSpan(scope.Length), out until) || until <= 0 || until > sorted.Length))
+            throw Invalid("Invalid or stale timeline cursor.");
+        var start = Math.Max(0, until - limit);
+        string? activeSession = null;
+        for (var i = 0; i < start; i++)
+        {
+            var entry = sorted[i].Entry;
+            if ((string?)entry["type"] != "realtime" || entry["item"] is not JsonObject frame) continue;
+            if ((string?)frame["type"] == "realtimeSessionStarted") activeSession = (string?)frame["realtimeSessionId"];
+            if ((string?)frame["type"] == "realtimeSessionClosed" && (string?)frame["realtimeSessionId"] == activeSession)
+                activeSession = null;
+        }
+        var data = new JsonArray();
+        for (var i = start; i < until; i++)
+        {
+            sorted[i].Entry["position"] = i;
+            data.Add((JsonNode)sorted[i].Entry);
+        }
+        return Element(new JsonObject
+        {
+            ["data"] = data, ["activeRealtimeSessionAtPageStart"] = activeSession,
+            ["nextCursor"] = start == 0 ? null : scope + start.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        });
+    }
+
+    private static JsonObject[] Items(CodexStoredTurn turn, List<long>? revisions = null)
     {
         var result = new List<JsonObject>(); var index = 0; var userIndex = 0;
         var native = turn.NativeBackingArtifacts ?? [];
@@ -525,16 +640,24 @@ public sealed partial class CodexThreadRpc
         var overrides = native.Where(CodexThreadStore.IsNativeMcpArtifact).ToDictionary(a => a.ItemId, StringComparer.Ordinal);
         var initialInputCount = turn.Input.Length - (turn.RealtimeSteeringInputIndices?.Length ?? 0);
         var nativeIndex = 0;
+        var stamps = turn.CommitOrder;
+        var inputStamps = revisions is null || stamps is null ? [] :
+            stamps.Input.Where((_, i) => turn.RealtimeSteeringInputIndices?.Contains(i) != true).ToArray();
+        void AddArtifact(CodexStoredNativeBackingArtifact artifact)
+        {
+            result.Add(CodexThreadStore.NativeArtifactItem(artifact));
+            revisions?.Add(stamps?.Artifacts[Array.IndexOf(native, artifact)] ?? 0);
+        }
         foreach (var item in CodexThreadStore.RealtimeTimeline(turn, true))
         {
             while (nativeIndex < separate.Length && initialInputCount + separate[nativeIndex].OutputBoundary <= index)
-                result.Add(CodexThreadStore.NativeArtifactItem(separate[nativeIndex++]));
+                AddArtifact(separate[nativeIndex++]);
             var id = Text(item, "id") ?? turn.Id + ":" + index; index++;
             // The first input of a durably bound goal turn is host context, not a user message.
             if (index == 1 && turn.GoalContinuation is not null) { userIndex++; continue; }
             if (overrides.TryGetValue(id, out var observed))
             {
-                result.Add(CodexThreadStore.NativeArtifactItem(observed));
+                AddArtifact(observed);
                 continue;
             }
             var type = Text(item, "type"); var role = Text(item, "role");
@@ -545,6 +668,7 @@ public sealed partial class CodexThreadRpc
             if (role == "developer" && (index <= initialInputCount ||
                 turn.RetainedContextMetadata?.Any(m => m.Output && m.Index == index - initialInputCount - 1 &&
                     m.Metadata.TryGetProperty("additional_context_set", out _)) == true)) continue;
+            var previousCount = result.Count;
             if (role == "user")
             {
                 var content = new JsonArray();
@@ -592,8 +716,15 @@ public sealed partial class CodexThreadRpc
                     ["namespace"] = Text(item, "namespace"), ["contentItems"] = ToolContents(receipt) });
             }
             else throw new CodexThreadRpcException(-32601, "Native history variant is not projected; refusing incomplete success.");
+            if (revisions is not null && result.Count > previousCount)
+            {
+                var outputIndex = index - initialInputCount - 1;
+                revisions.Add(stamps is null ? 0 : outputIndex < 0 ? inputStamps[index - 1] :
+                    outputIndex < stamps.Output.Length ? stamps.Output[outputIndex] :
+                    stamps.Input[turn.RealtimeSteeringInputIndices?[outputIndex - stamps.Output.Length] ?? 0]);
+            }
         }
-        while (nativeIndex < separate.Length) result.Add(CodexThreadStore.NativeArtifactItem(separate[nativeIndex++]));
+        while (nativeIndex < separate.Length) AddArtifact(separate[nativeIndex++]);
         return result.ToArray();
     }
 

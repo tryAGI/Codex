@@ -97,6 +97,9 @@ public sealed record CodexStoredTurn(
     [property: JsonRequired] CodexStoredDispatch[] Dispatches,
     DateTimeOffset? CompletedAt = null, string?[]? ClientUserMessageIds = null, string? TurnTrigger = null) : IJsonOnDeserialized
 {
+    /// <summary>Commit order of public timeline sources. Absent on legacy turns and inherited fork prefixes.</summary>
+    public CodexTurnCommitOrder? CommitOrder { get; init; }
+
     /// <summary>Host-authorized automatic goal continuation, not a user-originated message.</summary>
     public CodexGoalContinuationBinding? GoalContinuation { get; init; }
 
@@ -196,3 +199,12 @@ public sealed class CodexThreadConflictException() : InvalidOperationException("
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
 [JsonSerializable(typeof(CodexThreadDocument))]
 public partial class CodexThreadJson : JsonSerializerContext;
+
+
+/// <summary>Journal revisions for merging durable conversation and voice history, never wall-clock estimates.</summary>
+/// <param name="Start">First turn write.</param>
+/// <param name="Input">First write for each input.</param>
+/// <param name="Output">First write for each output.</param>
+/// <param name="Artifacts">First write for each native artifact.</param>
+/// <param name="End">Terminal write, absent while running.</param>
+public sealed record CodexTurnCommitOrder(long Start, long[] Input, long[] Output, long[] Artifacts, long? End);
