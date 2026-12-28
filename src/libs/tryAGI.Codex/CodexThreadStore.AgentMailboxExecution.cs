@@ -7,6 +7,32 @@ public sealed partial class CodexThreadStore
     /// <summary>Whether the storage adapter explicitly supports graph-fenced wake admission.</summary>
     public bool SupportsAgentMailboxExecution => storage is ICodexAgentMailboxExecutionStorage;
 
+    /// <summary>Wait for an unclaimed follow-up on an active named child without starting a model.
+    /// Subscribe before the first read so an arrival cannot race the transition to waiting.
+    /// Returns the complete durable snapshot for the caller's revision-fenced wake decision.
+    /// This subscription covers commits through this store instance. For other processes,
+    /// the host must also consume its durable change feed and re-read after reconnect.</summary>
+    public async Task<CodexAgentMailbox> WaitForAgentMailboxWakeAsync(Guid rootThreadId, Guid recipientThreadId,
+        CancellationToken cancellationToken = default)
+    {
+        if (rootThreadId == recipientThreadId) throw new ArgumentException("The root cannot receive a follow-up.");
+        if (!SupportsAgentMailboxExecution) throw new InvalidOperationException("Mailbox execution unavailable.");
+        cancellationToken.ThrowIfCancellationRequested();
+        using var subscription = SubscribeRuntimeObservations(recipientThreadId, capacity: 1);
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var mailbox = await ReadAgentMailboxAsync(rootThreadId, recipientThreadId, cancellationToken)
+                .ConfigureAwait(false);
+            var directory = await ReadAgentIdentitiesAsync(rootThreadId, cancellationToken).ConfigureAwait(false);
+            _ = directory.GetActive(recipientThreadId);
+            if (mailbox.HasWakeRequest) return mailbox;
+            // Any queued observation is a sufficient hint. Never filter out an earlier
+            // receipt when a later mailbox commit may have coalesced into the same slot.
+            await subscription.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Explicit host-authorized follow-up wake using the existing native thread agent.
     /// Queue-only mail does not start an idle turn. The caller chooses and retains the claim,
     /// turn and owner IDs before invoking. A previously claimed delivery is never re-executed

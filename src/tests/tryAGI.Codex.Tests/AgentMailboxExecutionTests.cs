@@ -295,6 +295,44 @@ public sealed class AgentMailboxExecutionTests
     }
 
     [Fact]
+    public async Task WakeSubscriptionRechecksOrderedMailWithoutStartingAnAgent()
+    {
+        var f = new Fixture();
+        await f.CreateAsync();
+        var waiting = f.Store.WaitForAgentMailboxWakeAsync(Root, Child, Ct);
+        await f.SendAsync(10, "note");
+        Assert.False(waiting.IsCompleted);
+        await f.SendAsync(11, "task", CodexAgentMailMode.Followup);
+        var observed = await waiting.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal(new[] { Id(10), Id(11) }, observed.Pending.Select(m => m.Id));
+        Assert.Null(observed.Claim);
+        var reopened = new CodexThreadStore(f.Storage, "account");
+        var existing = await reopened.WaitForAgentMailboxWakeAsync(Root, Child, Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal(observed.Revision, existing.Revision);
+        Assert.Empty(f.Requests);
+        Assert.Empty((await reopened.ReadAsync(Child, Ct)).Turns);
+        Assert.IsType<CodexThreadAgentResult>(await f.WakeAsync());
+        Assert.Single(f.Requests);
+    }
+
+    [Fact]
+    public async Task CancellingWakeWaitReleasesSubscriptionWithoutConsumingNotes()
+    {
+        var f = new Fixture();
+        await f.CreateAsync();
+        await f.SendAsync(10, "note");
+        for (var i = 0; i < 12; i++)
+        {
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            var waiting = f.Store.WaitForAgentMailboxWakeAsync(Root, Child, cancel.Token);
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+        }
+        Assert.Single((await f.Store.ReadAgentMailboxAsync(Root, Child, Ct)).Pending);
+        Assert.Empty(f.Requests);
+    }
+
+    [Fact]
     public async Task DescendantUsageChargesOriginalRootGoalExactlyOnceThroughMailboxRunner()
     {
         var f = new Fixture();
