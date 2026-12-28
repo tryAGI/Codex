@@ -30,7 +30,7 @@ public sealed partial class CodexThreadStore
     private const int MaximumNativeArtifactsPerTurn = 256;
     private const int MaximumNativeArtifactBytes = 2 * 1024 * 1024;
 
-    /// <summary>Record an actual host-observed image generation, sub-agent activity, or MCP call
+    /// <summary>Record an actual host-observed image generation, sub-agent activity, command, or MCP call
     /// in canonical App Server item form. The trusted host must supply the exact turn owner
     /// and previously admitted source dispatch. This method never generates images, spawns an
     /// agent, invokes an MCP server, or grants execution authority. Repeated observations are
@@ -154,6 +154,21 @@ public sealed partial class CodexThreadStore
             return;
         }
         if (raw.Length != 0) throw new InvalidDataException("Native backing artifact collides with a model item.");
+        if (type == "commandExecution")
+        {
+            if (source.Kind != "tool" || string.IsNullOrEmpty(CodexRealtimeProtocol.Text(item, "command")) ||
+                string.IsNullOrEmpty(CodexRealtimeProtocol.Text(item, "cwd")) ||
+                !item.TryGetProperty("commandActions", out var actions) || actions.ValueKind != JsonValueKind.Array ||
+                (artifact.Stage == CodexNativeArtifactStage.Started ? status != "inProgress" :
+                    status is not ("completed" or "failed" or "declined")) ||
+                status == "completed" && source.State == "failed" ||
+                item.TryGetProperty("exitCode", out var exit) && exit.ValueKind != JsonValueKind.Null &&
+                    (exit.ValueKind != JsonValueKind.Number || !exit.TryGetInt32(out _)) ||
+                item.TryGetProperty("aggregatedOutput", out var output) &&
+                    output.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))
+                throw new InvalidDataException("Command artifact lacks a canonical observed command or tool dispatch.");
+            return;
+        }
         if (type == "imageGeneration")
         {
             var hasFile = CodexRealtimeProtocol.Text(item, "fileId") is { Length: > 0 };
@@ -181,6 +196,8 @@ public sealed partial class CodexThreadStore
                 (first.ValueKind == JsonValueKind.Undefined || JsonElement.DeepEquals(first, second));
         return type switch
         {
+            "commandExecution" => Equal(before, after, "command") && Equal(before, after, "cwd") &&
+                Equal(before, after, "source") && Equal(before, after, "processId"),
             "mcpToolCall" => Equal(before, after, "server") && Equal(before, after, "tool") && Equal(before, after, "arguments"),
             "subAgentActivity" => Equal(before, after, "kind") && Equal(before, after, "agentThreadId") && Equal(before, after, "agentPath"),
             "imageGeneration" => CodexRealtimeProtocol.Text(before, "generationId") is not { } id ||

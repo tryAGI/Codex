@@ -11,6 +11,129 @@ public sealed class NativeBackingArtifactTests
         _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]), Json("{}"),
         (_, _, _) => throw new InvalidOperationException("No execution allowed by artifact reads."),
         (_, _) => Task.CompletedTask);
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task PerTurnOutputProjectionPagesAndRehydratesWithoutChangingHistory(bool commands, bool mcp)
+    {
+        var (storage, store, thread, _) = await RealtimeHistoryTests.Setup();
+        var turn = Guid.NewGuid();
+        thread = await store.StartTurnAsync(thread.Id, thread.Revision, turn, "runner", [], cancellationToken: Ct);
+        var call = Json("""{"type":"function_call","id":"item","call_id":"call","name":"lookup","arguments":"{}"}""");
+        thread = await store.SynchronizeOutputAsync(thread.Id, thread.Revision, turn, "runner", [call], Ct);
+        thread = (await store.AdmitAsync(thread.Id, thread.Revision, turn, "runner", "call", "tool", call, Ct)).Thread;
+        var observed = Json("""{"type":"mcpToolCall","id":"item","server":"test","tool":"lookup","arguments":{},"status":"completed","result":{"content":[{"type":"text","text":"full"}]}}""");
+        thread = (await store.ObserveNativeBackingArtifactAsync(thread.Id, thread.Revision, turn, "runner",
+            "call", CodexNativeArtifactStage.Completed, observed, Ct)).Thread;
+        async Task Command(string id, string status, int code, string text)
+        {
+            var item = Json(new JsonObject
+            {
+                ["type"] = "commandExecution", ["id"] = id, ["command"] = "fixture", ["cwd"] = "/work",
+                ["commandActions"] = new JsonArray(), ["status"] = status, ["exitCode"] = code, ["aggregatedOutput"] = text
+            }.ToJsonString());
+            thread = (await store.ObserveNativeBackingArtifactAsync(thread.Id, thread.Revision, turn, "runner", "call",
+                CodexNativeArtifactStage.Completed, item, Ct)).Thread;
+        }
+        await Command("ok", "completed", 0, "log");
+        await Command("bad", "failed", 1, "failure");
+        await Command("empty", "completed", 0, "");
+        await Command("nonzero", "completed", 2, "diagnostic");
+        var before = await storage.ReadAsync(thread.Id, Ct);
+        var rpc = Rpc(new CodexThreadStore(storage, "account"));
+        var query = new JsonObject
+        {
+            ["threadId"] = thread.Id.ToString(), ["turnId"] = turn.ToString(), ["limit"] = 2,
+            ["deferOutput"] = new JsonObject { ["mcpToolCall"] = mcp, ["commandExecution"] = commands }
+        };
+        var rows = new List<JsonElement>();
+        do
+        {
+            var page = await rpc.InvokeAsync("thread/items/list", Json(query.ToJsonString()), Ct);
+            rows.AddRange(page.GetProperty("data").EnumerateArray());
+            query["cursor"] = page.GetProperty("nextCursor").GetString();
+        } while (query["cursor"] is not null && rows.Count < 6);
+        Assert.Equal(["item", "ok", "bad", "empty", "nonzero"],
+            rows.Select(r => r.GetProperty("item").GetProperty("id").GetString()).ToArray());
+        Assert.Equal([mcp, commands, false, false, false],
+            rows.Select(r => r.TryGetProperty("outputDeferred", out var flag) && flag.GetBoolean()).ToArray());
+        Assert.Equal(mcp ? 0 : 1, rows[0].GetProperty("item").GetProperty("result").GetProperty("content").GetArrayLength());
+        Assert.Equal(commands ? null : "log", rows[1].GetProperty("item").GetProperty("aggregatedOutput").GetString());
+        query.Remove("cursor");
+        query.Remove("turnId");
+        var all = await rpc.InvokeAsync("thread/items/list", Json(query.ToJsonString()), Ct);
+        Assert.All(all.GetProperty("data").EnumerateArray(), row => Assert.False(row.TryGetProperty("outputDeferred", out _)));
+        var read = new JsonObject { ["threadId"] = thread.Id.ToString(), ["turnId"] = turn.ToString(),
+            ["itemIds"] = new JsonArray(JsonValue.Create("ok"), JsonValue.Create("item")) };
+        var full = await rpc.InvokeAsync("thread/items/read", Json(read.ToJsonString()), Ct);
+        Assert.True(JsonElement.DeepEquals(observed, full.GetProperty("data")[0].GetProperty("item")));
+        Assert.Equal("log", full.GetProperty("data")[1].GetProperty("item").GetProperty("aggregatedOutput").GetString());
+        read["deferOutput"] = query["deferOutput"]?.DeepClone();
+        var partial = await rpc.InvokeAsync("thread/items/read", Json(read.ToJsonString()), Ct);
+        Assert.True(JsonElement.DeepEquals(rows[0], partial.GetProperty("data")[0]));
+        Assert.True(JsonElement.DeepEquals(rows[1], partial.GetProperty("data")[1]));
+        Assert.True(JsonElement.DeepEquals(before.GetValueOrDefault(), (await storage.ReadAsync(thread.Id, Ct)).GetValueOrDefault()));
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("error")]
+    [InlineData("failed")]
+    [InlineData("structuredContent")]
+    [InlineData("_meta")]
+    [InlineData("codex_app")]
+    [InlineData("appContext")]
+    [InlineData("mcpAppUi")]
+    [InlineData("mcpAppResourceUri")]
+    [InlineData("mixed")]
+    [InlineData("annotations")]
+    [InlineData(" \uFEFF [1]")]
+    [InlineData(" {network}")]
+    [InlineData("~~~code")]
+    [InlineData("```json")]
+    public async Task RichOrUnsuccessfulMcpOutputIsPreserved(string variant)
+    {
+        var (_, store, thread, _) = await RealtimeHistoryTests.Setup();
+        var turn = Guid.NewGuid();
+        thread = await store.StartTurnAsync(thread.Id, thread.Revision, turn, "runner", [], cancellationToken: Ct);
+        var call = Json("""{"type":"function_call","id":"item","call_id":"call","name":"lookup","arguments":"{}"}""");
+        thread = await store.SynchronizeOutputAsync(thread.Id, thread.Revision, turn, "runner", [call], Ct);
+        thread = (await store.AdmitAsync(thread.Id, thread.Revision, turn, "runner", "call", "tool", call, Ct)).Thread;
+        var block = new JsonObject { ["type"] = "text", ["text"] = variant == "empty" ? "" : variant };
+        var content = new JsonArray(block);
+        var result = new JsonObject { ["content"] = content };
+        var item = new JsonObject
+        {
+            ["type"] = "mcpToolCall", ["id"] = "item", ["server"] = variant == "codex_app" ? variant : "test",
+            ["tool"] = "lookup", ["arguments"] = new JsonObject(), ["status"] = variant == "failed" ? variant : "completed",
+            ["result"] = result
+        };
+        switch (variant)
+        {
+            case "error": item[variant] = new JsonObject { ["message"] = "failure" }; break;
+            case "structuredContent" or "_meta": result[variant] = new JsonObject(); break;
+            case "appContext" or "mcpAppUi": item[variant] = new JsonObject { ["resourceUri"] = "ui://test" }; break;
+            case "mcpAppResourceUri": item[variant] = "ui://test"; break;
+            case "mixed": content.Add((JsonNode)new JsonObject { ["type"] = "image" }); break;
+            case "annotations": block[variant] = new JsonObject(); break;
+        }
+        var original = Json(item.ToJsonString());
+        await store.ObserveNativeBackingArtifactAsync(thread.Id, thread.Revision, turn, "runner", "call",
+            CodexNativeArtifactStage.Completed, original, Ct);
+        var query = new JsonObject
+        {
+            ["threadId"] = thread.Id.ToString(), ["turnId"] = turn.ToString(),
+            ["deferOutput"] = new JsonObject { ["mcpToolCall"] = true }
+        };
+        var page = await Rpc(store).InvokeAsync("thread/items/list", Json(query.ToJsonString()), Ct);
+        var row = Assert.Single(page.GetProperty("data").EnumerateArray());
+        Assert.False(row.TryGetProperty("outputDeferred", out _));
+        Assert.True(JsonElement.DeepEquals(original, row.GetProperty("item")));
+    }
+
     private static JsonObject[] Promotions(CodexThreadDocument document) => CodexThreadStore.ProjectRealtimeItems(document)
         .Where(x => (string?)x["type"] == "bemItemPromoted").ToArray();
 

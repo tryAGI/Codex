@@ -87,17 +87,18 @@ public sealed partial class CodexThreadRpc
 
     private async Task<JsonElement> HistoryAsync(JsonElement p, bool items, CancellationToken ct)
     {
-        ValidateFields(p, items ? ["threadId", "turnId", "cursor", "limit", "sortDirection"] : ["threadId", "cursor", "limit", "sortDirection", "itemsView"]);
+        ValidateFields(p, items ? ["threadId", "turnId", "cursor", "limit", "sortDirection", "deferOutput"] : ["threadId", "cursor", "limit", "sortDirection", "itemsView"]);
         var thread = await store.ReadAsync(Id(p, "threadId"), ct).ConfigureAwait(false);
         if (Flag(thread.Settings, "ephemeral")) throw Invalid("Ephemeral threads do not support persisted history lists.");
         if (items)
         {
             var turnId = OptionalId(p, "turnId");
+            var deferral = Deferral(p);
             if (turnId is { } requested && !thread.Turns.Any(t => t.Id == requested)) throw new KeyNotFoundException();
             var entries = thread.Turns.Where(t => turnId is null || t.Id == turnId).SelectMany(turn => Items(turn).Select(item =>
                 (turn.Id + ":" + (item["id"] is JsonValue identity && identity.TryGetValue<string>(out var text)
                     ? text : throw Invalid("Missing item identity.")),
-                (JsonNode?)ItemEnvelope(turn, item)))).ToArray();
+                (JsonNode?)ItemEnvelope(turn, item, turnId is null ? default : deferral)))).ToArray();
             if (Direction(p, "asc") == "desc") Array.Reverse(entries);
             string? anchor = null;
             if (p.TryGetProperty("cursor", out var cursor) && cursor.ValueKind == JsonValueKind.Object)
@@ -219,14 +220,17 @@ public sealed partial class CodexThreadRpc
             ["durationMs"] = turn.CompletedAt is { } end ? (long?)(end - turn.StartedAt).TotalMilliseconds : null };
     }
 
-    private static JsonObject ItemEnvelope(CodexStoredTurn turn, JsonObject item)
+    private static JsonObject ItemEnvelope(CodexStoredTurn turn, JsonObject item, OutputDeferral deferral)
     {
         var observed = turn.NativeBackingArtifacts?.SingleOrDefault(a => a.ItemId == (string?)item["id"]);
-        return new JsonObject
+        var entry = new JsonObject
         {
             ["turnId"] = turn.Id.ToString(), ["item"] = item,
             ["startedAtMs"] = observed?.StartedAtMs, ["completedAtMs"] = observed?.CompletedAtMs,
         };
+        if (observed?.CompletedAtMs is not null && DeferOutput(item, deferral))
+            entry["outputDeferred"] = true;
+        return entry;
     }
 
     private static JsonObject[] Items(CodexStoredTurn turn)
