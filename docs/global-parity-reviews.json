@@ -1185,6 +1185,75 @@
         ],
         "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:collaborationMode/list": {
+      "native-sdk": {
+        "status": "passed",
+        "reviewedCommit": "27588eda0d01d3639741144c8a6dcb94eb648cab",
+        "rationale": "Native RPC returns ordered Plan and Default masks with explicit nullable fields and no developer text. Compared with the isolated Rust 0.180.0 experimental App Server list result. No inference or storage required.",
+        "ownerIssue": 96,
+        "scope": "native-behavior",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Collaboration.cs::ListCollaborationModes",
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Collaboration.cs::CollaborationModes",
+          "src/libs/tryAGI.Codex/CodexThreadRpc.cs::Handles"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationListMatchesRustPresetOrderAndNullableWireFields"
+        ],
+        "evidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "27588eda0d01d3639741144c8a6dcb94eb648cab",
+          "receipt": "docs/global-parity-evidence/27588eda0d01d3639741144c8a6dcb94eb648cab-collaboration.json",
+          "receiptSha256": "db2ca275087d4ad0a3b04910f4f068aba6b4f90b2859557f34410fb86c76c088",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationListMatchesRustPresetOrderAndNullableWireFields"
+          ]
+        }
+      }
+    },
+    "crate:codex-rs/collaboration-mode-templates/Cargo.toml:codex-collaboration-mode-templates": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "27588eda0d01d3639741144c8a6dcb94eb648cab",
+        "rationale": "Independent guidance covers Plan and Default, alias transitions, model-specific initial and selected guidance, empty catalog overrides, disabled instructions and unset effort through resume. Local Rust 0.180.0 Responses fixture confirmed model and reasoning transitions. This does not certify bundled prompt equivalence or tool-dependent guidance.",
+        "ownerIssue": 96,
+        "scope": "native-behavior",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Collaboration.cs::ResolveCollaboration",
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Collaboration.cs::CollaborationInstructions",
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Configuration.cs::EffectiveEffort",
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Configuration.cs::RecordTurnConfiguration"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches"
+        ],
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "27588eda0d01d3639741144c8a6dcb94eb648cab",
+          "receipt": "docs/global-parity-evidence/27588eda0d01d3639741144c8a6dcb94eb648cab-collaboration.json",
+          "receiptSha256": "db2ca275087d4ad0a3b04910f4f068aba6b4f90b2859557f34410fb86c76c088",
+          "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance(enabled: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance(enabled: True)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"code\")",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"custom\")",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"default\")",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"execute\")",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"pair_programming\")",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements(restricted: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements(restricted: True)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches(mode: \"default\", effort: \"high\", instructions: \"untrusted instructions\")",
+            "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches(mode: \"plan\", effort: \"invalid\", instructions: null)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches(mode: \"unknown\", effort: \"medium\", instructions: null)"
+          ]
+        }
+      }
     }
   }
 }
