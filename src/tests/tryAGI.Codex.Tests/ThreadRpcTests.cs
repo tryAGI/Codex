@@ -488,7 +488,7 @@ public sealed class ThreadRpcTests
                     Terminals.GetOrAdd(value.GetProperty("threadId").GetString() ?? throw new InvalidDataException(), _ => Signal()).TrySetResult();
                 }
                 return brokenNotifications ? Task.FromException(new IOException("subscriber disconnected")) : NotificationHook?.Invoke(method, value) ?? Task.CompletedTask;
-            }, validateOptions: OptionValidator, configurationSource: ConfigurationSource)
+            }, validateOptions: OptionValidator, tools: Tools, configurationSource: ConfigurationSource)
             {
                 CollaborationModel = CollaborationModel,
                 IncludeCollaborationModeInstructions = IncludeGuidance,
@@ -1035,6 +1035,41 @@ public sealed class ThreadRpcTests
             Assert.Equal(profile ?? root, request.GetProperty("instructions").GetString()?.Contains("Plan mode is active", StringComparison.Ordinal));
         }
         finally { home.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(bool checklist, bool questions)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var catalog = CodexClient.ParseModelCatalog(Json("""
+            {"models":[{"slug":"custom","model_messages":{"collaboration_modes":{"plan":"custom update_plan note"}}}]}
+            """));
+        var advertised = new List<JsonElement>();
+        if (checklist) advertised.Add(CodexTurnPlan.Tool);
+        if (questions) advertised.Add(Json("""{"type":"function","name":"request_user_input","parameters":{"type":"object","properties":{}}}"""));
+        var f = new Fixture { Tools = advertised, CollaborationModel = (_, model) => catalog.SingleOrDefault(m => m.Model == model) };
+        var host = f.Host();
+        var id = await Create(host);
+        async Task<string> Run(string mode, string model, int count)
+        {
+            var next = ObjectForTurn(id);
+            next["collaborationMode"] = new JsonObject { ["mode"] = mode, ["settings"] = new JsonObject { ["model"] = model } };
+            await host.InvokeAsync("turn/start", Args(next), ct);
+            await WaitForQueueDrain(f, id, count);
+            return f.Provider.Requests.Last().GetProperty("instructions").GetString() ?? throw new InvalidDataException();
+        }
+        var plan = await Run("plan", "planner", 1);
+        Assert.Contains("<proposed_plan>", plan);
+        Assert.Equal(checklist, plan.Contains("update_plan", StringComparison.Ordinal));
+        Assert.Equal(questions, plan.Contains("request_user_input", StringComparison.Ordinal));
+        var normal = await Run("default", "worker", 2);
+        Assert.Equal(questions, normal.Contains("request_user_input", StringComparison.Ordinal));
+        Assert.DoesNotContain("<proposed_plan>", normal);
+        Assert.EndsWith("<collaboration_mode>\ncustom update_plan note\n</collaboration_mode>", await Run("plan", "custom", 3));
     }
 
     [Fact]

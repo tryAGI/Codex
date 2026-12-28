@@ -102,10 +102,26 @@ public sealed partial class CodexThreadRpc
                 guidance = Text(modes, name);
         }
         // Empty catalog entries intentionally suppress fallback. Initial guidance is catalog-only.
-        var text = guidance ?? (selected ? Text(mode, "developer_instructions") : "") ?? (name == "plan"
-            ? "Plan mode is active. Investigate without making changes. Resolve material uncertainties and present a decision-complete plan inside <proposed_plan> tags. Do not execute the plan."
-            : "Default mode is active. Previous planning constraints have ended. Carry out the requested work within the current permissions. Use request_user_input only when available and needed for clarification.");
+        var text = guidance ?? (selected ? Text(mode, "developer_instructions") : "") ?? BuiltinGuidance(name);
         if (System.Text.Encoding.UTF8.GetByteCount(text) > 65536) throw Invalid("Collaboration guidance exceeds its bound.");
         return text.Length == 0 ? baseline : baseline + "\n<collaboration_mode>\n" + text + "\n</collaboration_mode>";
+    }
+
+    private string BuiltinGuidance(string name)
+    {
+        bool Advertises(string tool) => tools?.Any(item => item.ValueKind == JsonValueKind.Object &&
+            Text(item, "type") == "function" && Text(item, "name") == tool) == true;
+        var questions = Advertises("request_user_input")
+            ? " Ask about important unresolved choices with request_user_input. If unanswered, state reasonable assumptions. Never use it to grant permissions."
+            : " Ask directly only about choices that materially affect the outcome. State any assumptions.";
+        if (name == "default")
+            return "Default mode is active. Previous planning constraints have ended. Carry out the requested work within the current permissions." + questions;
+        var checklist = Advertises(CodexTurnPlan.ToolName)
+            ? " Do not call update_plan here. That checklist does not switch collaboration modes."
+            : string.Empty;
+        return "Plan mode is active. Investigate without making changes. Inspect available evidence before asking questions." +
+            " Clarify the desired result, constraints, approach and acceptance tests. Do not execute the plan." +
+            checklist + questions +
+            " Once decisions are settled, present one complete proposal inside <proposed_plan> tags. Replace it in full when revising.";
     }
 }
