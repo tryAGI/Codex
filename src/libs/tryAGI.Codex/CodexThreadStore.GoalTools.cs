@@ -55,7 +55,7 @@ public sealed partial class CodexThreadStore
             GoalToolResult = new(id, goal?.Id, command.Name, goal?.Status, CodexRetainedJournalMetadata.ItemHash(result))
         };
         var updated = turn with { Dispatches = turn.Dispatches.Select(item => item.CallId == call.Id ? committed : item).ToArray(),
-            GoalLifecycle = turn.GoalLifecycle ?? (turn.GoalContinuation is null && goal is { Status: "active" } ? new(id, goal.Id) : null) };
+            GoalLifecycle = turn.GoalLifecycle ?? (turn.GoalContinuation is null && !PlanMode(before) && goal is { Status: "active" } ? new(id, goal.Id) : null) };
         var next = Replace(before, updated) with
         {
             Revision = checked(before.Revision + 1), UpdatedAt = now, Goal = goal,

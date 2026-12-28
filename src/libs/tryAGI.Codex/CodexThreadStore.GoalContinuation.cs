@@ -11,7 +11,7 @@ public sealed partial class CodexThreadStore
     internal const string GoalTurnTrigger = "native:goal";
 
     internal static bool CanContinueGoal(CodexThreadDocument thread)
-        => ReadStateEligible(thread) && thread.ArchivedAt is null && thread.Goal is { Status: "active" }
+        => !PlanMode(thread) && ReadStateEligible(thread) && thread.ArchivedAt is null && thread.Goal is { Status: "active" }
             && thread.DeferredGoalId is null && thread.QueuedSubmissions is not { Length: > 0 }
             && (thread.Turns.LastOrDefault() is null or { Status: "completed" });
 
@@ -28,7 +28,7 @@ public sealed partial class CodexThreadStore
         return thread with
         {
             DeferredGoalId = null,
-            Goal = thread.Goal is { EmptyContinuationCount: > 0 } goal
+            Goal = !PlanMode(thread) && thread.Goal is { EmptyContinuationCount: > 0 } goal
                 ? goal with { EmptyContinuationCount = null } : thread.Goal
         };
     }

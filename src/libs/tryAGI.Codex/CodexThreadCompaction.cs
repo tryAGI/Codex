@@ -121,7 +121,7 @@ public sealed class CodexThreadCompactionCandidate
         DescendantGoal = descendantGoal ?? (activeBoundary is not null ? document.Turns[^1].DescendantGoal : null);
         if (DescendantGoal is { } attribution && attribution.OriginThreadId != document.Id)
             DescendantGoal = null;
-        CapturedGoalId = DescendantGoal?.GoalId ?? (document.Goal is { Status: "active" } goal ? goal.Id : null);
+        CapturedGoalId = DescendantGoal?.GoalId ?? (!CodexThreadStore.PlanMode(document) && document.Goal is { Status: "active" } goal ? goal.Id : null);
         Revision = document.Revision;
         AccountId = document.AccountId;
         CapturedSettings = document.Settings.Clone();

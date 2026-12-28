@@ -14,7 +14,7 @@ public sealed partial class CodexThreadStore
     private readonly Guid goalClockEpoch = Guid.NewGuid();
 
     private static Guid? ActiveGoalId(CodexThreadDocument thread)
-        => thread.Goal is { Status: "active" } goal ? goal.Id : null;
+        => !PlanMode(thread) && thread.Goal is { Status: "active" } goal ? goal.Id : null;
 
     private CodexThreadDocument BeginGoalExecutionClock(CodexThreadDocument thread, Guid turnId)
         => !ReadStateEligible(thread) ? thread : thread with

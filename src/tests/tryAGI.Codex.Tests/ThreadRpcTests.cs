@@ -2517,6 +2517,43 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task PlanModeLeavesGoalRunningWithoutChargingItOrSkippingProviderAdmission()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        var row = await f.Store.ReadAsync(id, ct);
+        var settings = JsonNode.Parse(row.Settings.GetRawText())?.AsObject() ?? throw new InvalidDataException();
+        settings["collaborationMode"] = new JsonObject { ["mode"] = "plan" };
+        row = await f.Store.UpdateSettingsAsync(id, row.Revision, Args(settings), ct);
+        row = await f.Store.SetGoalAsync(id, row.Revision, "ship", null, true, 3, null, ct);
+        Assert.False(CodexThreadStore.CanContinueGoal(row));
+        await host.InvokeAsync("turn/start", Input(id), ct);
+        var final = await WaitForQueueDrain(f, id, 1);
+        Assert.Equal("active", final.Goal?.Status);
+        Assert.Equal(0L, final.Goal?.TokensUsed);
+        Assert.Equal(0L, final.Goal?.TimeUsedSeconds);
+        Assert.Null(final.Turns[0].GoalLifecycle);
+        Assert.Null(Assert.Single(final.Turns[0].Dispatches, d => d.Kind == "inference").GoalInference);
+        Assert.Equal(1, f.Budget.Reserves);
+
+        var turn = Guid.NewGuid();
+        var pending = await f.Store.StartTurnAsync(id, final.Revision, turn, "owner",
+            [Json("""{"role":"user","content":"plan"}""")], cancellationToken: ct);
+        var failed = await f.Store.CompleteWithContextAsync(id, pending.Revision, turn, "owner",
+            "failed", [], null, ct, usageLimited: true);
+        Assert.Equal("active", failed.Goal?.Status);
+        Assert.Null(failed.Turns[^1].GoalStopReason);
+        settings.Remove("collaborationMode");
+        var normal = await f.Store.UpdateSettingsAsync(id, failed.Revision, Args(settings), ct);
+        var next = await f.Store.StartTurnAsync(id, normal.Revision, Guid.NewGuid(), "owner",
+            [Json("""{"role":"user","content":"run"}""")], cancellationToken: ct);
+        Assert.NotNull(next.Turns[^1].GoalLifecycle);
+        Assert.Equal(row.Goal?.Id, next.Turns[^1].GoalLifecycle?.GoalId);
+    }
+
+    [Fact]
     public async Task GoalProviderUsageIsCommittedByRealThreadRunnerBeforeTerminalReadState()
     {
         var ct = TestContext.Current.CancellationToken;

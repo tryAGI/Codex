@@ -48,13 +48,20 @@ public sealed record CodexStoredGoalToolAttempt(Guid OriginThreadId, Guid GoalId
 
 public sealed partial class CodexThreadStore
 {
+    // Only the host-resolved snapshot is authoritative. A request field must never
+    // opt out of provider budget admission or modify a running turn's accounting.
+    internal static bool PlanMode(CodexThreadDocument thread)
+        => thread.Settings.TryGetProperty("collaborationMode", out var collaboration)
+            && collaboration.ValueKind == JsonValueKind.Object
+            && CodexRealtimeProtocol.Text(collaboration, "mode") == "plan";
+
     private static CodexGoalTurnBinding? CaptureTurnGoal(CodexThreadDocument thread)
-        => ReadStateEligible(thread) && thread.Goal is { Status: "active" or "budgetLimited" } goal
+        => !PlanMode(thread) && ReadStateEligible(thread) && thread.Goal is { Status: "active" or "budgetLimited" } goal
             ? new(thread.Id, goal.Id) : null;
 
     private static CodexStoredGoalToolAttempt? CaptureGoalToolAttempt(CodexThreadDocument thread, string kind, JsonElement request)
     {
-        if (kind != "tool" || !ReadStateEligible(thread) || thread.Goal is not { Status: "active" } goal ||
+        if (kind != "tool" || PlanMode(thread) || !ReadStateEligible(thread) || thread.Goal is not { Status: "active" } goal ||
             request.ValueKind != JsonValueKind.Object || CodexRealtimeProtocol.Text(request, "kind") is not ("Function" or "Custom") ||
             CodexRealtimeProtocol.Text(request, "name") is null) return null;
         var isExecution = CodexRealtimeProtocol.Text(request, "kind") == "Function" &&

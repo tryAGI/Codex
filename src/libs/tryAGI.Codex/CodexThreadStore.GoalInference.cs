@@ -20,7 +20,7 @@ public sealed partial class CodexThreadStore
         if (kind != "inference") return null;
         if (turn.DescendantGoal is { } descendant && descendant.OriginThreadId == thread.Id)
             return new(thread.Id, descendant.GoalId, Guid.CreateVersion7()) { GoalThreadId = descendant.RootThreadId };
-        if (thread.Goal is not { } goal || goal.Status != "active" && !(wrapUp && goal.Status == "budgetLimited")) return null;
+        if (PlanMode(thread) || thread.Goal is not { } goal || goal.Status != "active" && !(wrapUp && goal.Status == "budgetLimited")) return null;
         if ((goal.UsageReceipts?.Length ?? 0) >= MaximumGoalUsageReceipts)
             throw new InvalidOperationException("Goal accounting receipt capacity exhausted before provider admission.");
         return new(thread.Id, goal.Id, Guid.CreateVersion7());
