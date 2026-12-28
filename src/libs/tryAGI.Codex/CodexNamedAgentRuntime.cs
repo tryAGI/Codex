@@ -180,6 +180,62 @@ public sealed class CodexNamedAgentRuntime
         return last ?? throw new InvalidDataException("Missing durable turn observation.");
     }
 
+    /// <summary>Observe one V2 task on behalf of its immediate parent. Queue its verified
+    /// result without waking the parent and project completion onto the initiating dispatch.
+    /// Cancellation stops observation only. After cancellation, conflict or lost acknowledgement
+    /// repeat with the same IDs to reconcile the two independent commits. Never reruns a tool or
+    /// model. Do not use for V3 workers, which report successful results themselves.</summary>
+    public async Task<CodexAgentV2Delivery> WaitAndDeliverV2Async(Guid parentThreadId, Guid childThreadId,
+        Guid turnId, CancellationToken cancellationToken = default)
+    {
+        var directory = await store.ReadAgentIdentitiesAsync(root, cancellationToken).ConfigureAwait(false);
+        var child = directory.GetRecorded(childThreadId);
+        if (child.ParentThreadId != parentThreadId || child.SpawnOrigin is null)
+            throw new InvalidOperationException("Delivery requires the recorded named child and its immediate parent.");
+        var snapshot = await WaitAsync(parentThreadId, childThreadId, turnId, cancellationToken).ConfigureAwait(false);
+        if (snapshot.Status is not (CodexNamedAgentExecutionStatus.Completed or
+            CodexNamedAgentExecutionStatus.Interrupted or CodexNamedAgentExecutionStatus.Failed))
+            return new(snapshot, null, null);
+
+        var document = await store.ReadAsync(childThreadId, cancellationToken).ConfigureAwait(false);
+        var turn = document.Turns.SingleOrDefault(item => item.Id == turnId);
+        if (turn is null || turn.OwnerId != snapshot.OwnerId ||
+            FromDocument(document, turnId, false).Status != snapshot.Status)
+            throw new CodexThreadConflictException();
+        if (turn.Status != "completed" && turn.AgentStop is null)
+            return new(snapshot, null, null);
+
+        var parent = await store.ReadAgentMailboxAsync(root, parentThreadId, cancellationToken).ConfigureAwait(false);
+        if (turn.Status != "completed")
+        {
+            var notice = await store.DeliverNamedAgentStopAsync(root, childThreadId, turnId,
+                document.Revision, parent.Revision, cancellationToken).ConfigureAwait(false);
+            return new(snapshot, notice?.Revision, null);
+        }
+
+        var queued = await store.DeliverNamedAgentCompletedResultAsync(root, childThreadId, turnId,
+            document.Revision, parent.Revision, cancellationToken).ConfigureAwait(false);
+        // Mail and activity have different destinations. Only durable wake evidence can select
+        // a follow-up initiator. Steering mail during the same turn does not replace it.
+        var initial = document.Turns[0].Id == turnId;
+        var issuer = parentThreadId;
+        if (!initial)
+        {
+            var box = await store.ReadAgentMailboxAsync(root, childThreadId, cancellationToken).ConfigureAwait(false);
+            var receipt = box.Receipts.SingleOrDefault(item => item.Steering is null &&
+                item.Followup?.TargetTurnId == turnId);
+            if (receipt?.Followup is not { } task) return new(snapshot, queued.Revision, null);
+            issuer = task.Origin.ThreadId;
+        }
+        var source = await store.ReadAsync(issuer, cancellationToken).ConfigureAwait(false);
+        var activity = initial
+            ? await store.ObserveNamedAgentInitialCompletionAsync(root, childThreadId, turnId,
+                document.Revision, source.Revision, cancellationToken).ConfigureAwait(false)
+            : await store.ObserveNamedAgentFollowupCompletionAsync(root, childThreadId, turnId,
+                document.Revision, source.Revision, cancellationToken).ConfigureAwait(false);
+        return new(snapshot, queued.Revision, activity.Thread.Id);
+    }
+
     /// <summary>Watch an exact local invocation: initial snapshot followed by coalesced changes.
     /// A completed invocation ends the stream; it never follows a replacement turn. If it is
     /// nonlocal, follow running turns only with RemoteRevisions. Subscribe and capture state atomically.</summary>
@@ -382,3 +438,11 @@ public sealed class CodexNamedAgentRuntime
         }
     }
 }
+
+/// <summary>Observed V2 task and confirmed effects, including prior idempotent commits.</summary>
+/// <param name="Observation">Exact invocation observed, possibly still running.</param>
+/// <param name="ParentMailboxRevision">Mailbox revision confirming delivery, not consumption.
+/// Null when there is no verified model-visible result.</param>
+/// <param name="ActivityThreadId">Initiating thread with a verified completion artifact, if any.</param>
+public sealed record CodexAgentV2Delivery(CodexNamedAgentExecutionSnapshot Observation,
+    long? ParentMailboxRevision, Guid? ActivityThreadId);

@@ -229,6 +229,10 @@ public sealed class SqliteAgentStorageTests
         var duplicate = await cold.ObserveNamedAgentFollowupCompletionAsync(Root, target, followup,
             targetRevision, activity.Thread.Revision, Ct);
         Assert.False(duplicate.Admitted);
+        var recovered = await new CodexNamedAgentRuntime(cold, Root, 1)
+            .WaitAndDeliverV2Async(Root, target, followup, Ct);
+        Assert.Equal(Child, recovered.ActivityThreadId);
+        Assert.Equal(1L, recovered.ParentMailboxRevision);
         Assert.Empty((await cold.ReadAgentMailboxAsync(Root, Child, Ct)).Pending);
         Assert.Single((await cold.ReadAgentMailboxAsync(Root, Root, Ct)).Pending);
         Assert.Equal(2, requests.Count);
@@ -331,7 +335,11 @@ public sealed class SqliteAgentStorageTests
                 await Assert.ThrowsAsync<CodexThreadConflictException>(() =>
                     store.EnqueueAgentMailAsync(Root, Root, 0, original with { Content = "forged" }, Ct));
             }
-            var result = await store.DeliverNamedAgentStopAsync(Root, Child, Turn, revision, 0, Ct);
+            var observed = await new CodexNamedAgentRuntime(store, Root, 1)
+                .WaitAndDeliverV2Async(Root, Child, Turn, Ct);
+            Assert.Null(observed.ActivityThreadId);
+            Assert.Equal(prefix is null ? (long?)null : 1L, observed.ParentMailboxRevision);
+            var result = await store.DeliverNamedAgentStopAsync(Root, Child, Turn, revision, observed.ParentMailboxRevision ?? 0, Ct);
             if (prefix is null)
             {
                 Assert.Null(result);

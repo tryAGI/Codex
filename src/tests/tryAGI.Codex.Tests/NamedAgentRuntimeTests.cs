@@ -126,6 +126,56 @@ public sealed class NamedAgentRuntimeTests
     }
 
     [Fact]
+    public async Task UnloadedParentReceivesResultsInAcceptanceOrderAcrossRestart()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        using var first = new Provider();
+        using var second = new Provider();
+        var later = Id(40);
+        await using (var db = await fixture.OpenAsync(create: true))
+        {
+            var store = Store(db);
+            await PrepareAsync(store, sibling: true);
+            var runtime = new CodexNamedAgentRuntime(store, Root, 2);
+            first.Release.TrySetResult();
+            second.Release.TrySetResult();
+            Assert.NotNull(await runtime.RunWakeAsync(Request(Child, Turn, Claim), Agent(store, first), NoTools, Ct));
+            Assert.NotNull(await runtime.RunWakeAsync(Request(Sibling, later, Id(41)), Agent(store, second), NoTools, Ct));
+            Assert.Equal(0, runtime.ActiveExecutions);
+        }
+        await using (var db = await fixture.OpenAsync())
+        {
+            var store = Store(db);
+            var runtime = new CodexNamedAgentRuntime(store, Root, 2);
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                runtime.WaitAndDeliverV2Async(Child, Sibling, later, Ct));
+            Assert.Empty((await store.ReadAgentMailboxAsync(Root, Root, Ct)).Pending);
+            var sibling = await runtime.WaitAndDeliverV2Async(Root, Sibling, later, Ct);
+            Assert.Equal(Root, sibling.ActivityThreadId);
+            Assert.Equal(1L, sibling.ParentMailboxRevision);
+            var child = await runtime.WaitAndDeliverV2Async(Root, Child, Turn, Ct);
+            Assert.Equal(2L, child.ParentMailboxRevision);
+        }
+        await using (var db = await fixture.OpenAsync())
+        {
+            var store = Store(db);
+            var runtime = new CodexNamedAgentRuntime(store, Root, 2);
+            var retry = await runtime.WaitAndDeliverV2Async(Root, Sibling, later, Ct);
+            Assert.Equal(2L, retry.ParentMailboxRevision);
+            var box = await store.ReadAgentMailboxAsync(Root, Root, Ct);
+            Assert.False(box.HasWakeRequest);
+            Assert.Equal(new[] { Sibling, Child }, box.Pending.Select(item => item.SenderThreadId));
+            var parent = Assert.Single((await store.ReadAsync(Root, Ct)).Turns);
+            Assert.Equal(new[] { "spawn-two", "spawn-one" },
+                (parent.NativeBackingArtifacts ?? []).Select(item => item.SourceDispatchId));
+            Assert.Equal(0, runtime.ActiveExecutions);
+        }
+        Assert.Equal(1, first.Requests);
+        Assert.Equal(1, second.Requests);
+    }
+
+    [Fact]
     public async Task WaitAndWatchObserveExactLocalTurnWithoutPollingOrCancellingItsRun()
     {
         RequireMac();
@@ -151,8 +201,11 @@ public sealed class NamedAgentRuntimeTests
             using (var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct))
             {
                 var abandoned = runtime.WaitAsync(Root, Child, Turn, cancel.Token);
+                var delivery = runtime.WaitAndDeliverV2Async(Root, Child, Turn, cancel.Token);
                 cancel.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandoned);
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delivery);
+                Assert.Empty((await store.ReadAgentMailboxAsync(Root, Root, Ct)).Pending);
             }
             Assert.Equal(1, runtime.ActiveExecutions);
             await Assert.ThrowsAsync<InvalidOperationException>(() => runtime.RunWakeAsync(request, agent, NoTools, Ct));
