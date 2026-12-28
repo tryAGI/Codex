@@ -934,6 +934,257 @@
         ],
         "rationale": "Verified host index required for records. Missing data yields unavailable turn IDs. Does not test Rust SQLite cache generation. Local dispatch only. This review does not assert differential results or transport equivalence."
       }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/add": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Queue.cs::CodexThreadRpc.QueueAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
+        ],
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/delete": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Queue.cs::CodexThreadRpc.QueueAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
+        ],
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/update": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Queue.cs::CodexThreadRpc.QueueAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
+        ],
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/reorder": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Queue.cs::CodexThreadRpc.QueueAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
+        ],
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/queue/changed": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Queue.cs::CodexThreadRpc.QueueAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_crud_preserves_identity_order_and_notifications",
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_rejects_messages_after_reaching_its_capacity"
+        ],
+        "rationale": "Queue mutations validate client identity, preserve edited order and commit before notification. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/list": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Queue.cs::CodexThreadRpc.QueueAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::queue_list_returns_ordered_pages_and_lightweight_notifications"
+        ],
+        "rationale": "Read-only queue pages follow submission order after durable edits. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/start": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Queue.cs::CodexThreadRpc.StartQueuedAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CompetingQueuedStartsAcrossHostsRunTheProviderOnce",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueuePreservesProgramChoiceAndWarnsOnceUntilAuthorized",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueAdmissionLostAcknowledgmentDoesNotReplayProviderOrConsumeAnotherSubmission",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueAutomaticWakeRemainsPausedAfterInterruptAcrossAddAndColdResume",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.QueueColdResumeWakesPersistedInputButMetadataReadsNeverExecute"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::interrupt_preserves_queue_and_queue_start_can_resume_a_non_head_item",
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::cold_thread_resume_dispatches_a_persisted_queued_submission",
+          "codex-rs/app-server/tests/suite/v2/thread_queue.rs::idle_queue_warns_once_and_retains_messages_until_the_model_supports_daybreak"
+        ],
+        "rationale": "Explicit and idle admission share revision and identity checks. Host authorization determines access to local media and program eligibility. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/set": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Goal.cs::CodexThreadRpc.GoalAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.GoalProviderUsageIsCommittedByRealThreadRunnerBeforeTerminalReadState",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.PlanModeLeavesGoalRunningWithoutChargingItOrSkippingProviderAdmission",
+          "src/tests/tryAGI.Codex.Tests/ThreadCompactionCheckpointTests.cs::ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_enforces_configured_maximum_token_budget",
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_preserves_budget_limited_same_objective",
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_edits_objective_without_resetting_usage"
+        ],
+        "rationale": "Authorized goal changes preserve generation-bound usage. Plan and failed compaction have distinct accounting paths. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/goal/updated": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Goal.cs::CodexThreadRpc.GoalAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.GoalProviderUsageIsCommittedByRealThreadRunnerBeforeTerminalReadState",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.PlanModeLeavesGoalRunningWithoutChargingItOrSkippingProviderAdmission",
+          "src/tests/tryAGI.Codex.Tests/ThreadCompactionCheckpointTests.cs::ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_enforces_configured_maximum_token_budget",
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_preserves_budget_limited_same_objective",
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_set_edits_objective_without_resetting_usage"
+        ],
+        "rationale": "Authorized goal changes preserve generation-bound usage. Plan and failed compaction have distinct accounting paths. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/clear": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Goal.cs::CodexThreadRpc.GoalAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent",
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_lifecycle_emits_analytics_and_clear_deletes_goal",
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::unloaded_thread_goal_mutations_respect_parent_ownership"
+        ],
+        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/goal/cleared": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Goal.cs::CodexThreadRpc.GoalAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent",
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_lifecycle_emits_analytics_and_clear_deletes_goal",
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::unloaded_thread_goal_mutations_respect_parent_ownership"
+        ],
+        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/get": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "f9e93f5bce5393fd7c16281409229b3bf0a1e837",
+        "ownerIssue": 70,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Goal.cs::CodexThreadRpc.GoalAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent",
+          "src/tests/tryAGI.Codex.Tests/ThreadGoalTests.cs::ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::thread_goal_lifecycle_emits_analytics_and_clear_deletes_goal",
+          "codex-rs/app-server/tests/suite/v2/thread_resume.rs::unloaded_thread_goal_mutations_respect_parent_ownership"
+        ],
+        "rationale": "Reads and clearing use the authenticated thread store and publish committed changes. Upstream analytics and SQLite repair are outside this review. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
     }
   }
 }
