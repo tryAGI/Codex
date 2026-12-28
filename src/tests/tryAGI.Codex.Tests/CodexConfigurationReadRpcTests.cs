@@ -6,6 +6,32 @@ namespace tryAGI.Codex.Tests;
 public sealed class CodexConfigurationReadRpcTests
 {
     [Fact]
+    public async Task ReadProjectsCanonicalFieldsAndDottedOriginsWithoutNestedSecrets()
+    {
+        var snapshot = Fixture(Path.GetFullPath(Path.GetTempPath()));
+        var layers = snapshot.Snapshot.Layers.ToArray();
+        layers[1] = layers[1] with { Config = Json("""
+            {"agents":{"max_threads":4,"private":"test-secret"},"memories":{"no_memories_if_mcp_or_web_search":true},
+             "tui":{"whimsy":false},"features":{"send_message_to_user_async":{"root_agent":true,"other":"test-secret"},
+             "network_proxy":{"enabled":true,"credentials":{"private":"test-secret"}},"future":true}}
+            """) };
+        var view = snapshot with { Snapshot = snapshot.Snapshot with { Layers = layers } };
+        var rpc = new CodexConfigurationReadRpc((_, _) => Task.FromResult(view));
+        var result = await rpc.InvokeAsync("config/read", Json("""{"includeLayers":true}"""), TestContext.Current.CancellationToken);
+        var config = result.GetProperty("config");
+        Assert.Equal(4, config.GetProperty("agents").GetProperty("max_concurrent_threads_per_session").GetInt32());
+        Assert.True(config.GetProperty("memories").GetProperty("disable_on_external_context").GetBoolean());
+        Assert.False(config.GetProperty("tui").GetProperty("effects").GetProperty("starfield").GetBoolean());
+        var features = config.GetProperty("features");
+        Assert.True(features.GetProperty("send_message_to_user_async").GetProperty("root_agent").GetBoolean());
+        Assert.False(features.TryGetProperty("future", out _));
+        var origins = result.GetProperty("origins");
+        Assert.Equal("user-v1", origins.GetProperty("agents.max_concurrent_threads_per_session").GetProperty("version").GetString());
+        Assert.Equal("user-v1", origins.GetProperty("features.network_proxy.enabled").GetProperty("version").GetString());
+        Assert.DoesNotContain("test-secret", result.GetRawText());
+    }
+
+    [Fact]
     public async Task ReturnsEffectivePublicConfigAndExactOriginsWithoutRawSecrets()
     {
         var ct = TestContext.Current.CancellationToken;

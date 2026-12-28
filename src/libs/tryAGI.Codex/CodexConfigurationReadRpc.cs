@@ -87,11 +87,11 @@ public sealed class CodexConfigurationReadRpc
             throw Invalid("Configuration layers and source metadata do not match.");
         var config = PublicConfig(resolved.Config);
         var origins = new JsonObject();
-        foreach (var field in config)
-            if (resolved.Origins.TryGetValue("/" + field.Key, out var origin) && origin.Kind != CodexConfigurationLayerKind.Package)
+        foreach (var field in PublicLeaves(config))
+            if (resolved.Origins.TryGetValue("/" + field.Replace('.', '/'), out var origin) && origin.Kind != CodexConfigurationLayerKind.Package)
             {
                 var descriptor = descriptors[(origin.Kind, origin.Name)];
-                origins[field.Key] = Metadata(descriptor);
+                origins[field] = Metadata(descriptor);
             }
         var response = new JsonObject { ["config"] = config, ["origins"] = origins };
         if (includeLayers)
@@ -151,6 +151,18 @@ public sealed class CodexConfigurationReadRpc
         }
     }
 
+    private static IEnumerable<string> PublicLeaves(JsonObject table)
+    {
+        foreach (var (key, value) in table)
+        {
+            if (value is JsonObject nested)
+            {
+                foreach (var leaf in PublicLeaves(nested)) yield return key + "." + leaf;
+            }
+            else yield return key;
+        }
+    }
+
     private static JsonObject PublicConfig(JsonElement raw)
     {
         var result = new JsonObject();
@@ -163,6 +175,42 @@ public sealed class CodexConfigurationReadRpc
                 result[key] = JsonNode.Parse(value.GetRawText());
         if (raw.TryGetProperty("allow_login_shell", out var shell) && shell.ValueKind is JsonValueKind.True or JsonValueKind.False)
             result["allow_login_shell"] = shell.GetBoolean();
+        // Project only named, non-secret leaves. Feature configuration is not an enablement receipt.
+        void Copy(string path, bool number = false)
+        {
+            var keys = path.Split('.');
+            var value = raw;
+            foreach (var key in keys)
+            {
+                if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty(key, out var child)) return;
+                value = child;
+            }
+            if (number ? value.ValueKind != JsonValueKind.Number || !value.TryGetUInt32(out _)
+                       : value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
+            var target = result;
+            for (var index = 0; index < keys.Length - 1; index++)
+            {
+                var key = keys[index];
+                if (target[key] is not JsonObject nested)
+                {
+                    nested = new JsonObject();
+                    target[key] = nested;
+                }
+                target = nested;
+            }
+            target[keys[^1]] = JsonNode.Parse(value.GetRawText());
+        }
+        Copy("include_collaboration_mode_instructions");
+        Copy("agents.max_concurrent_threads_per_session", number: true);
+        Copy("memories.disable_on_external_context");
+        Copy("tui.effects.starfield");
+        Copy("features.collaboration_modes");
+        foreach (var key in new[] { "code_mode", "guardianv2", "guardianv3", "multi_agent_v2", "network_proxy",
+            "send_message_to_user_async", "sleep_tool", "runtime_agent_instances" })
+        {
+            Copy("features." + key);
+            Copy("features." + key + "." + CodexConfigurationResolver.Toggle(key));
+        }
         return result;
     }
 
