@@ -284,6 +284,231 @@
       "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.UnencryptedRealtimeEndpointsAreRejectedBeforeTransport",
       "rationale": "Rust accepts the HTTP loopback fixture and returns ws. C# requires a secure endpoint even on loopback.",
       "evidence": null
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchParams.cancellation_token": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchParams.query": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchParams.roots": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResponse.files": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResult.file_name": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResult.indices": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResult.match_type": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResult.path": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResult.root": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResult.score": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionCompletedNotification.session_id": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionStartParams.roots": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionStartParams.session_id": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionStopParams.session_id": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdateParams.query": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdateParams.session_id": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdatedNotification.files": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdatedNotification.query": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdatedNotification.session_id": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-field:codex-api/src/common.rs:MemorySummarizeInput.model": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:MemorySummarizeInput.raw_memories": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:MemorySummarizeInput.reasoning": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:MemorySummarizeOutput.memory_summary": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:MemorySummarizeOutput.raw_memory": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:RawMemory.id": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:RawMemory.items": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:RawMemory.metadata": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-field:codex-api/src/common.rs:RawMemoryMetadata.source_path": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-function:core/src/client.rs:summarize_memories": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Separate memory summarization API, not the pinned realtime session or Responses backing-turn contract."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchMatchType": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchParams": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResponse": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchResult": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionCompletedNotification": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionStartParams": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionStartResponse": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionStopParams": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionStopResponse": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdateParams": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdateResponse": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:app-server-protocol/src/protocol/common.rs:FuzzyFileSearchSessionUpdatedNotification": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "This declaration belongs to the unrelated App Server fuzzy-file-search facility, not native realtime or its backing reasoning thread. General App Server interoperability remains separate."
+    },
+    "rust-type:codex-api/src/common.rs:MemorySummarizeInput": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-type:codex-api/src/common.rs:MemorySummarizeOutput": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-type:codex-api/src/common.rs:RawMemory": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
+    },
+    "rust-type:codex-api/src/common.rs:RawMemoryMetadata": {
+      "applicability": "not-applicable",
+      "status": "not-applicable",
+      "rationale": "Rust common.rs defines a separate memory summarization request/response family, not the Responses request/stream or realtime thread contract under #25."
     }
   },
   "scenarios": [
