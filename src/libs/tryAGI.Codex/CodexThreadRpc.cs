@@ -65,7 +65,7 @@ public sealed partial class CodexThreadRpc(
     private readonly SemaphoreSlim admission = new(1, 1);
     private bool stopping;
     /// <summary>Returns <see langword="true"/> for the thread and turn methods this host serves.</summary>
-    public static bool Handles(string method) => method is "threadSection/list" or "threadSection/create" or "threadSection/update" or "threadSection/delete" or "thread/section/move"
+    public static bool Handles(string method) => method is "collaborationMode/list" or "threadSection/list" or "threadSection/create" or "threadSection/update" or "threadSection/delete" or "thread/section/move"
         or "project/list" or "project/read" or "project/move" or "project/update"
         or "project/create" or "project/import" or "project/delete"
         or "thread/start" or "thread/resume" or "thread/fork"
@@ -97,6 +97,7 @@ public sealed partial class CodexThreadRpc(
                     => await SectionAsync(method, p, ct).ConfigureAwait(false),
                 "project/list" or "project/read" or "project/move" or "project/update" => await ProjectDirectoryAsync(method, p, ct).ConfigureAwait(false),
                 "project/create" or "project/import" or "project/delete" => await ChangeProjectAsync(method, p, ct).ConfigureAwait(false),
+                "collaborationMode/list" => CollaborationModes(p),
                 "thread/start" => await CreateAsync(p, ct).ConfigureAwait(false),
                 "thread/resume" => await ResumeAsync(p, ct).ConfigureAwait(false),
                 "thread/fork" => await ForkAsync(p, ct).ConfigureAwait(false),

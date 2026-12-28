@@ -924,6 +924,98 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task CollaborationListMatchesRustPresetOrderAndNullableWireFields()
+    {
+        var f = new Fixture();
+        var ct = TestContext.Current.CancellationToken;
+        Assert.True(CodexThreadRpc.Handles("collaborationMode/list"));
+        var host = f.Host();
+        var response = await host.InvokeAsync("collaborationMode/list", Json("{}"), ct);
+        Assert.True(JsonElement.DeepEquals(Json("""
+            {"data":[{"name":"Plan","mode":"plan","model":null,"reasoning_effort":"medium"},
+                     {"name":"Default","mode":"default","model":null,"reasoning_effort":null}]}
+            """), response));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("collaborationMode/list", Json("""{"cursor":"x"}"""), ct));
+        Assert.Empty(f.Storage.Rows);
+        Assert.Empty(f.Provider.Requests);
+    }
+
+    [Theory]
+    [InlineData("default")]
+    [InlineData("code")]
+    [InlineData("pair_programming")]
+    [InlineData("execute")]
+    [InlineData("custom")]
+    public async Task CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(string alias)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        f.ConfigurationSource = (_, _) => Task.FromResult(new CodexThreadConfigurationSnapshot("A",
+            [new(CodexConfigurationLayerKind.User, "account", Json("""{"model":"account","model_reasoning_effort":"low"}"""))]));
+        var host = f.Host();
+        var id = await Create(host);
+        var first = ObjectForTurn(id);
+        first["model"] = "legacy";
+        first["effort"] = "low";
+        first["collaborationMode"] = JsonNode.Parse("""{"mode":"plan","settings":{"model":"planner","reasoning_effort":"medium","developer_instructions":null}}""");
+        await host.InvokeAsync("turn/start", Args(first), ct);
+        var planned = await WaitForQueueDrain(f, id, 1);
+        Assert.True(CodexThreadStore.PlanMode(planned));
+        var request = Assert.Single(f.Provider.Requests);
+        Assert.Equal("planner", request.GetProperty("model").GetString());
+        Assert.Equal("medium", request.GetProperty("reasoning").GetProperty("effort").GetString());
+        Assert.Contains("Plan mode is active", request.GetProperty("instructions").GetString());
+
+        host = f.Host();
+        await host.InvokeAsync("thread/resume", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        await host.InvokeAsync("turn/start", Input(id), ct);
+        var resumed = await WaitForQueueDrain(f, id, 2);
+        Assert.True(CodexThreadStore.PlanMode(resumed));
+        Assert.Equal("planner", resumed.Settings.GetProperty("model").GetString());
+        Assert.Equal("medium", resumed.Settings.GetProperty("effort").GetString());
+        var next = ObjectForTurn(id);
+        next["collaborationMode"] = new JsonObject
+        {
+            ["mode"] = alias,
+            ["settings"] = new JsonObject { ["model"] = "worker", ["reasoning_effort"] = "high" }
+        };
+        await host.InvokeAsync("turn/start", Args(next), ct);
+        var final = await WaitForQueueDrain(f, id, 3);
+        Assert.False(CodexThreadStore.PlanMode(final));
+        Assert.Equal("default", final.Settings.GetProperty("collaborationMode").GetProperty("mode").GetString());
+        var last = f.Provider.Requests.Last();
+        Assert.Equal("worker", last.GetProperty("model").GetString());
+        Assert.Contains("Default mode is active", last.GetProperty("instructions").GetString());
+        Assert.DoesNotContain("Plan mode is active", last.GetProperty("instructions").GetString());
+        Assert.Equal(3, f.Budget.Reserves);
+    }
+
+    [Theory]
+    [InlineData("unknown", "medium", null)]
+    [InlineData("plan", "invalid", null)]
+    [InlineData("default", "high", "untrusted instructions")]
+    public async Task InvalidCollaborationNeverMutatesSettingsOrDispatches(string mode, string effort, string? instructions)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        var before = await f.Store.ReadAsync(id, ct);
+        var args = ObjectForTurn(id);
+        args["collaborationMode"] = new JsonObject
+        {
+            ["mode"] = mode, ["settings"] = new JsonObject
+            {
+                ["model"] = "planner", ["reasoning_effort"] = effort, ["developer_instructions"] = instructions
+            }
+        };
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("turn/start", Args(args), ct));
+        Assert.Equal(before.Revision, (await f.Store.ReadAsync(id, ct)).Revision);
+        Assert.Empty(f.Provider.Requests);
+        Assert.Equal(0, f.Budget.Reserves);
+    }
+
+    [Fact]
     public async Task NativeConfigurationKeepsExplicitTurnChoicesAcrossLaterAccountRefresh()
     {
         var f = new Fixture(); var revision = "A";

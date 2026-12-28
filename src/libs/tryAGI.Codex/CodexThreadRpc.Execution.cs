@@ -48,7 +48,7 @@ public sealed partial class CodexThreadRpc
         CodexStoredThreadGoal? goalContinuation = null, long? goalRevision = null)
     {
         ValidateFields(p, ["threadId", "input", "rootTurnId", "parentTurnId", "model", "effort", "summary", "outputSchema", "serviceTier", "serviceTierForTurn", "personality",
-            "cwd", "approvalPolicy", "approvalsReviewer", "sandboxPolicy", "clientUserMessageId", "disabledPluginIds", "toolOutput", "turnTrigger", "additionalContext"]);
+            "cwd", "approvalPolicy", "approvalsReviewer", "sandboxPolicy", "clientUserMessageId", "disabledPluginIds", "toolOutput", "turnTrigger", "additionalContext", "collaborationMode"]);
         string[]? contextSet = null;
         var input = goalContinuation is null ? WithAdditionalContext(p, Input(p), out contextSet) : GoalContinuationInput(goalContinuation);
         var retain = goalContinuation is null && p.TryGetProperty("toolOutput", out var tool) &&
@@ -88,13 +88,13 @@ public sealed partial class CodexThreadRpc
             }
             if (goalContinuation is not null && (thread.Revision != goalRevision || thread.Goal?.Id != goalContinuation.Id
                 || !CodexThreadStore.CanContinueGoal(thread))) throw new CodexThreadConflictException();
-            var effectiveSettings = TurnSettings(thread.Settings, p);
+            var effectiveSettings = ResolveCollaboration(ref p, TurnSettings(thread.Settings, p), thread);
             if (maximumConcurrentTurns is < 1 or > 64 || active.Count >= maximumConcurrentTurns)
                 throw new CodexThreadRpcException(-32010, "Native thread host concurrent-turn capacity is exhausted.");
             if (p.TryGetProperty("outputSchema", out var requestedSchema) && requestedSchema.ValueKind is not (JsonValueKind.Null or JsonValueKind.Object))
                 throw Invalid("Output schema must be an object.");
             var turnId = queuedId ?? Guid.CreateVersion7();
-            var instructions = ThreadInstructions(thread.Settings);
+            var instructions = CollaborationInstructions(effectiveSettings);
             var options = Apply(new CodexResponseOptions(Text(thread.Settings, "model") ?? throw Invalid("Missing model."), instructions)
             {
                 Tools = tools ?? [],
