@@ -117,6 +117,366 @@
         ],
         "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
       }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/read": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.ProjectDirectoryAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
+        ],
+        "rationale": "Reads the visible project by ID. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/list": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.ProjectListAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::projects_list_by_recency_and_preserve_metadata_timestamps"
+        ],
+        "rationale": "Position and recency cursors preserve nulls and millisecond anchors. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/update": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.ProjectDirectoryAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
+        ],
+        "rationale": "Omitted fields survive. Unchanged metadata suppresses notifications. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/move": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.ProjectDirectoryAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
+        ],
+        "rationale": "Supports before-ID placement and append, rejects self and unknown targets. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/create": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.ChangeProjectAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::deleted_project_is_dropped_before_first_durable_thread_persistence"
+        ],
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/delete": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.ChangeProjectAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::deleted_project_is_dropped_before_first_durable_thread_persistence"
+        ],
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/import": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.ChangeProjectAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::project_import_is_atomic_and_notifies_after_commit_in_order"
+        ],
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:project/changed": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.NotifyProjectAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::project_import_is_atomic_and_notifies_after_commit_in_order"
+        ],
+        "rationale": "Project lifecycle operations use the authenticated catalog contract. A replay emits no new change. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/project/updated": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.UpdateMetadataAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/projects.rs::projects_persist_and_assign_threads"
+        ],
+        "rationale": "Membership changes notify after a successful commit. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/list": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SectionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_sections.rs::custom_sections_remain_discoverable_across_ordered_updates_and_restart"
+        ],
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/create": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SectionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_sections.rs::custom_sections_remain_discoverable_across_ordered_updates_and_restart"
+        ],
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/update": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SectionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_sections.rs::custom_sections_remain_discoverable_across_ordered_updates_and_restart"
+        ],
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/delete": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SectionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_sections.rs::deleting_custom_sections_unassigns_active_and_archived_members"
+        ],
+        "rationale": "Section CRUD covers independent identity, cursor order and explicit null appearance. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/section/move": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SectionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_sections.rs::thread_section_moves_notify_other_clients"
+        ],
+        "rationale": "The native handler emits the committed destination ID including null on removal. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/section/changed": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SectionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_sections.rs::thread_section_moves_notify_other_clients"
+        ],
+        "rationale": "The native handler emits the committed destination ID including null on removal. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/add": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Attachments.cs::CodexThreadRpc.AddAttachmentAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
+        ],
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/list": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Attachments.cs::CodexThreadRpc.ListAttachmentsAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
+        ],
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/remove": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Attachments.cs::CodexThreadRpc.RemoveAttachmentAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::attachment_removal_is_idempotent_and_allows_reattachment"
+        ],
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/attachment/updated": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Attachments.cs::CodexThreadRpc.NotifyAttachmentAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
+        ],
+        "rationale": "Attachment identity and notification emission follow the stored creation or removal result. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachmentOwner/list": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "ce5f0dc295c598aa822120957290d2e7149cada7",
+        "ownerIssue": 71,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Attachments.cs::CodexThreadRpc.ListAttachmentOwnersAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.AttachmentDefaultPagesAndOwnerDiscoveryAreAccountScoped"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
+        ],
+        "rationale": "Owner discovery checks account visibility before paging. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
     }
   }
 }
