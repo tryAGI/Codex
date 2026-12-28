@@ -70,11 +70,6 @@ public interface ICodexConfigurationWriteStorage
 public sealed class CodexConfigurationWriteRpc
 {
     private readonly ICodexConfigurationWriteStorage storage;
-    private static readonly HashSet<string> StructuredFeatures = new(StringComparer.Ordinal)
-    {
-        "code_mode", "guardianv3", "multi_agent_v2", "network_proxy", "sleep_tool", "runtime_agent_instances"
-    };
-
     private sealed record Edit(string[] Path, JsonElement Value);
 
     /// <summary>Creates an authenticated user-config writer with a durable host CAS adapter.</summary>
@@ -179,7 +174,7 @@ public sealed class CodexConfigurationWriteRpc
             if (Equal(userValue, effectiveValue)) continue;
             // The edited keys are scalar; structured feature toggles use the semantic enabled leaf.
             var pointer = edit.Path[0] == "features" ? "/features/" + edit.Path[1] : "/" + edit.Path[0];
-            if (edit.Path[0] == "features" && !effective.Origins.ContainsKey(pointer)) pointer += "/enabled";
+            if (edit.Path[0] == "features" && !effective.Origins.ContainsKey(pointer)) pointer += "/" + CodexConfigurationResolver.Toggle(edit.Path[1]);
             if (!effective.Origins.TryGetValue(pointer, out var origin)) continue;
             var originIndex = Array.FindLastIndex(layers, layer => layer.Kind == origin.Kind && layer.Name == origin.Name);
             if (originIndex <= userIndex) continue;
@@ -258,7 +253,10 @@ public sealed class CodexConfigurationWriteRpc
                 var newFeature = newFeatures[name];
                 if (JsonNode.DeepEquals(oldFeature, newFeature)) continue;
                 if (newFeature is JsonObject structured)
-                    ApplyChecked(["features", name, "enabled"], structured["enabled"]);
+                {
+                    var toggle = CodexConfigurationResolver.Toggle(name);
+                    ApplyChecked(["features", name, toggle], structured[toggle]);
+                }
                 else ApplyChecked(["features", name], newFeature);
             }
         }
@@ -284,7 +282,7 @@ public sealed class CodexConfigurationWriteRpc
         var path = edit.Path;
         var value = edit.Value;
         if (path[0] == "features" && path.Length is 2 or 3 && writableFeatures.Contains(path[1]) &&
-            (path.Length == 2 || path[2] == "enabled" && StructuredFeatures.Contains(path[1])))
+            (path.Length == 2 || path[2] == CodexConfigurationResolver.Toggle(path[1]) && CodexConfigurationResolver.SupportsTable(path[1])))
         {
             if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null))
                 throw Reject(CodexConfigurationWriteFailure.ConfigValidationError);
@@ -330,20 +328,21 @@ public sealed class CodexConfigurationWriteRpc
         }
         if (config["features"] is not JsonObject features) throw Reject(CodexConfigurationWriteFailure.ConfigValidationError);
         var feature = path[1];
-        var structured = StructuredFeatures.Contains(feature);
+        var structured = CodexConfigurationResolver.SupportsTable(feature);
+        var toggle = CodexConfigurationResolver.Toggle(feature);
         // Preserve structured feature parameters, including credential broker settings. Null
         // is a removal of the enablement override, not deletion of the entire feature table.
         if (structured && features[feature] is JsonObject table)
         {
             if (deletion && feature == "network_proxy" && (preserveBroker || table.ContainsKey("credentials") || table.ContainsKey("credential_broker")))
-                table["enabled"] = false;
-            else if (deletion) table.Remove("enabled");
-            else table["enabled"] = edit.Value.GetBoolean();
+                table[toggle] = false;
+            else if (deletion) table.Remove(toggle);
+            else table[toggle] = edit.Value.GetBoolean();
         }
         else if (preserveBroker)
             features[feature] = false;
         else if (structured && path.Length == 3 && !deletion)
-            features[feature] = new JsonObject { ["enabled"] = edit.Value.GetBoolean() };
+            features[feature] = new JsonObject { [toggle] = edit.Value.GetBoolean() };
         else if (deletion) features.Remove(feature);
         else features[feature] = JsonNode.Parse(edit.Value.GetRawText());
     }
@@ -354,7 +353,7 @@ public sealed class CodexConfigurationWriteRpc
         if (path.Length == 1) return value;
         if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty(path[1], out var feature)) return null;
         if (feature.ValueKind == JsonValueKind.Object)
-            return feature.TryGetProperty("enabled", out var enabled) && enabled.ValueKind is JsonValueKind.True or JsonValueKind.False ? enabled : null;
+            return feature.TryGetProperty(CodexConfigurationResolver.Toggle(path[1]), out var enabled) && enabled.ValueKind is JsonValueKind.True or JsonValueKind.False ? enabled : null;
         return feature.ValueKind is JsonValueKind.True or JsonValueKind.False ? feature : null;
     }
 

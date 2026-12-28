@@ -41,6 +41,62 @@ public sealed class CodexConfigurationResolutionTests
     }
 
     [Fact]
+    public void FilterCaseChangesOnlyWhenTwoTablesMerge()
+    {
+        var first = Layer(CodexConfigurationLayerKind.User, "base", """{"shell_environment_policy":{"filters":{"PATH":"exclude","HOME":"include"}}}""");
+        var alone = CodexConfigurationResolver.Resolve(new("one", [first]));
+        Assert.Equal("base", alone.Origins["/shell_environment_policy/filters/PATH"].Name);
+        var combined = CodexConfigurationResolver.Resolve(new("two", [first,
+            Layer(CodexConfigurationLayerKind.Profile, "override", """{"shell_environment_policy":{"filters":{"Path":"include"}}}""")]));
+        Assert.Equal("include", combined.Config.GetProperty("shell_environment_policy").GetProperty("filters").GetProperty("path").GetString());
+        Assert.Equal("base", combined.Origins["/shell_environment_policy/filters/home"].Name);
+        Assert.Equal("override", combined.Origins["/shell_environment_policy/filters/path"].Name);
+        Assert.False(combined.Origins.ContainsKey("/shell_environment_policy/filters/PATH"));
+    }
+
+    [Fact]
+    public void CanonicalKeysAndOriginPointersFollowLayerPrecedence()
+    {
+        var result = CodexConfigurationResolver.Resolve(new("revision", [
+            Layer(CodexConfigurationLayerKind.User, "base", """
+                {"agents":{"max_concurrent_threads_per_session":2},"shell_environment_policy":{"filters":{"Path":"keep"}},
+                 "permissions":{"work":{"network":{"domains":{"Example.org.":"allow"}}}},"application":{"network":{"domains":{}}}}
+                """),
+            Layer(CodexConfigurationLayerKind.Profile, "override", """
+                {"agents":{"max_threads":5},"memories":{"no_memories_if_mcp_or_web_search":true,"disable_on_external_context":false},
+                 "tui":{"whimsy":true},"shell_environment_policy":{"filters":{"PATH":"drop"}},
+                 "permissions":{"work":{"network":{"domains":{"EXAMPLE.org:443":"deny"}}}},
+                 "application":{"network":{"domains":{"[FE80::1%25en0]:80":"deny"}}}}
+                """)
+        ]));
+        var config = result.Config;
+        Assert.Equal(5, Assert.Single(config.GetProperty("agents").EnumerateObject()).Value.GetInt32());
+        Assert.Equal("override", result.Origins["/agents/max_concurrent_threads_per_session"].Name);
+        Assert.False(Assert.Single(config.GetProperty("memories").EnumerateObject()).Value.GetBoolean());
+        Assert.True(config.GetProperty("tui").GetProperty("effects").GetProperty("starfield").GetBoolean());
+        Assert.Equal("drop", Assert.Single(config.GetProperty("shell_environment_policy").GetProperty("filters").EnumerateObject()).Value.GetString());
+        Assert.Equal("override", result.Origins["/shell_environment_policy/filters/path"].Name);
+        var domains = config.GetProperty("permissions").GetProperty("work").GetProperty("network").GetProperty("domains");
+        Assert.Equal("deny", Assert.Single(domains.EnumerateObject()).Value.GetString());
+        Assert.Equal("override", result.Origins["/permissions/work/network/domains/example.org"].Name);
+        Assert.Equal("override", result.Origins["/application/network/domains/fe80::1%en0"].Name);
+    }
+
+    [Fact]
+    public void AsyncMessagesUseRootAgentAndPreserveNestedOptions()
+    {
+        var result = CodexConfigurationResolver.Resolve(new("revision", [
+            Layer(CodexConfigurationLayerKind.User, "base", """{"features":{"send_message_to_user_async":{"child_agent":true},"guardianv2":true}}"""),
+            Layer(CodexConfigurationLayerKind.Profile, "profile", """{"features":{"send_message_to_user_async":false,"guardianv2":{"other":3}}}""")
+        ]));
+        Assert.False(result.GetFeatureOverride("send_message_to_user_async"));
+        Assert.True(result.GetFeatureOverride("guardianv2"));
+        Assert.Equal("profile", result.Origins["/features/send_message_to_user_async/root_agent"].Name);
+        Assert.Equal("base", result.Origins["/features/send_message_to_user_async/child_agent"].Name);
+        Assert.Equal("base", result.Origins["/features/guardianv2/enabled"].Name);
+    }
+
+    [Fact]
     public void ProviderIdentityAndShellFilterRepresentationsAreNotPartiallyInherited()
     {
         var result = CodexConfigurationResolver.Resolve(new("revision", [
@@ -97,7 +153,7 @@ public sealed class CodexConfigurationResolutionTests
     public async Task LegacyManagedLayersAreLoadedAboveSessionFlagsAndCannotBeBypassedByTurnOptions()
     {
         var ct = TestContext.Current.CancellationToken;
-        var directory = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "codex-managed-config-" + Guid.NewGuid().ToString("N")));
+        var directory = Directory.CreateTempSubdirectory("codex-managed-config-");
         try
         {
             var file = Path.Combine(directory.FullName, "managed.toml");

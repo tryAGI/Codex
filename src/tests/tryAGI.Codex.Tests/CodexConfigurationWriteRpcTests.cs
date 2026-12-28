@@ -39,6 +39,26 @@ public sealed class CodexConfigurationWriteRpcTests
     }
 
     [Fact]
+    public async Task AsyncMessageWritesOnlyAcceptTheRootAgentToggle()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new Storage();
+        storage.State = storage.State with { WritableFeatures = new HashSet<string>(["send_message_to_user_async"], StringComparer.Ordinal) };
+        var rpc = new CodexConfigurationWriteRpc(storage);
+        await Assert.ThrowsAsync<CodexConfigurationWriteException>(() => rpc.InvokeAsync("config/value/write", Json("""
+            {"keyPath":"features.send_message_to_user_async.enabled","value":true,"mergeStrategy":"replace"}
+            """), ct));
+        Assert.Equal(0, storage.Writes);
+        await rpc.InvokeAsync("config/value/write", Json("""
+            {"keyPath":"features.send_message_to_user_async.root_agent","value":true,"mergeStrategy":"replace"}
+            """), ct);
+        var candidate = Assert.IsType<CodexConfigurationWriteCandidate>(storage.LastCandidate);
+        var feature = candidate.UserConfig.GetProperty("features").GetProperty("send_message_to_user_async");
+        Assert.True(feature.GetProperty("root_agent").GetBoolean());
+        Assert.False(feature.TryGetProperty("enabled", out _));
+    }
+
+    [Fact]
     public async Task NullRemovesOnlyUserOverrideAndPreservesStructuredFeatureParameters()
     {
         var ct = TestContext.Current.CancellationToken;

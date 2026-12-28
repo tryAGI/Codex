@@ -18,7 +18,7 @@ public sealed record CodexResolvedConfiguration(
     {
         if (!Config.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Object ||
             !features.TryGetProperty(name, out var value)) return null;
-        if (value.ValueKind == JsonValueKind.Object && !value.TryGetProperty("enabled", out value)) return null;
+        if (value.ValueKind == JsonValueKind.Object && !value.TryGetProperty(CodexConfigurationResolver.Toggle(name), out value)) return null;
         return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;
     }
 
@@ -32,7 +32,7 @@ public static class CodexConfigurationResolver
 {
     private static readonly HashSet<string> StructuredFeatures = new(StringComparer.Ordinal)
     {
-        "code_mode", "guardianv3", "multi_agent_v2", "network_proxy", "sleep_tool", "runtime_agent_instances"
+        "code_mode", "guardianv2", "send_message_to_user_async", "guardianv3", "multi_agent_v2", "network_proxy", "sleep_tool", "runtime_agent_instances"
     };
 
     /// <summary>Merges trusted layers and records the source of each effective leaf.</summary>
@@ -62,7 +62,7 @@ public static class CodexConfigurationResolver
             bytes = checked(bytes + Encoding.UTF8.GetByteCount(layer.Config.GetRawText()));
             if (bytes > 1_048_576) throw Invalid("Configuration layers exceed their aggregate bound.");
             Validate(layer.Config, 0);
-            Merge(raw, layer.Config, "", new(layer.Kind, layer.Name), origins);
+            Merge(raw, CanonicalLayer(layer.Config), "", new(layer.Kind, layer.Name), origins);
         }
         using var document = JsonDocument.Parse(raw.ToJsonString());
         return new(snapshot.Revision, document.RootElement.Clone(),
@@ -85,33 +85,107 @@ public static class CodexConfigurationResolver
             foreach (var item in value.EnumerateArray()) Validate(item, depth + 1);
     }
 
-    private static void Merge(JsonObject target, JsonElement source, string path, CodexConfigurationValueOrigin origin,
-        Dictionary<string, CodexConfigurationValueOrigin> origins)
+    internal static string Toggle(string name) => name == "send_message_to_user_async" ? "root_agent" : "enabled";
+    internal static bool SupportsTable(string name) => StructuredFeatures.Contains(name);
+
+    // Only the three root aliases in Rust config/src/key_aliases.rs apply here.
+    // Normalize before overlay so an upper alias can replace a lower canonical value.
+    private static JsonElement CanonicalLayer(JsonElement layer)
     {
+        if (!(layer.TryGetProperty("tui", out _) || layer.TryGetProperty("agents", out _) ||
+              layer.TryGetProperty("memories", out _))) return layer;
+        var root = JsonNode.Parse(layer.GetRawText())?.AsObject() ?? throw Invalid("Expected configuration.");
+        Rename("agents", "max_threads", "max_concurrent_threads_per_session");
+        Rename("memories", "no_memories_if_mcp_or_web_search", "disable_on_external_context");
+        Rename("tui", "whimsy", "starfield", "effects");
+        using var doc = JsonDocument.Parse(root.ToJsonString());
+        return doc.RootElement.Clone();
+
+        void Rename(string section, string legacy, string canonical, string? parent = null)
+        {
+            if (root[section] is not JsonObject table || !table.TryGetPropertyValue(legacy, out var value)) return;
+            table.Remove(legacy);
+            if (parent is not null)
+            {
+                if (!table.ContainsKey(parent)) table[parent] = new JsonObject();
+                if (table[parent] is not JsonObject nested) return;
+                table = nested;
+            }
+            if (!table.ContainsKey(canonical)) table[canonical] = value;
+        }
+    }
+
+    private static string DomainKey(string value)
+    {
+        var host = value.Trim();
+        if (host.StartsWith('[') && host.IndexOf(']') is > 0 and var end) host = host[1..end];
+        else if (host.IndexOf(':') is >= 0 and var colon && colon == host.LastIndexOf(':')) host = host[..colon];
+        host = string.Create(host.Length, host, static (buffer, input) =>
+        {
+            for (var i = 0; i < input.Length; i++)
+                buffer[i] = input[i] is >= 'A' and <= 'Z' ? (char)(input[i] + 32) : input[i];
+        }).TrimEnd('.');
+        var scope = host.IndexOf("%25", StringComparison.Ordinal);
+        return scope > 0 && System.Net.IPAddress.TryParse(host[..scope], out _)
+            ? host[..scope] + "%" + host[(scope + 3)..] : host;
+    }
+
+    private static void Merge(JsonObject target, JsonElement source, string path, CodexConfigurationValueOrigin origin,
+        Dictionary<string, CodexConfigurationValueOrigin> origins, bool overlay = false)
+    {
+        var domains = path == "/application/network/domains" ||
+            (path.StartsWith("/permissions/", StringComparison.Ordinal) && path.EndsWith("/network/domains", StringComparison.Ordinal) &&
+             path.Count(ch => ch == '/') == 4);
+        var filters = path == "/shell_environment_policy/filters";
+        // Rust normalizes both maps only when merging two tables. A single layer retains spelling.
+        string Key(string input) => domains ? DomainKey(input) : input.ToLowerInvariant();
+        var normalize = overlay && (domains || filters);
+        if (normalize)
+        {
+            var prior = target.ToArray();
+            target.Clear();
+            var saved = new Dictionary<string, CodexConfigurationValueOrigin>(StringComparer.Ordinal);
+            foreach (var pair in prior)
+            {
+                var oldPath = Child(path, pair.Key);
+                var newPath = Child(path, Key(pair.Key));
+                MoveOrigins(pair.Value, oldPath, newPath);
+                target[Key(pair.Key)] = pair.Value;
+            }
+            foreach (var pair in saved) origins[pair.Key] = pair.Value;
+
+            void MoveOrigins(JsonNode? node, string from, string to)
+            {
+                if (origins.Remove(from, out var sourceOrigin)) saved[to] = sourceOrigin;
+                if (node is JsonObject table)
+                    foreach (var child in table)
+                        MoveOrigins(child.Value, Child(from, child.Key), Child(to, child.Key));
+            }
+        }
         foreach (var field in source.EnumerateObject())
         {
-            var key = field.Name;
+            var key = normalize ? Key(field.Name) : field.Name;
             var pointer = Child(path, key);
             var incoming = field.Value;
             target.TryGetPropertyValue(key, out var existing);
 
             // The pinned Rust merge treats structured feature booleans as an update of
-            // the enabled member rather than replacing the whole feature configuration.
+            // the toggle member rather than replacing the whole feature configuration.
             if (IsStructuredFeature(pointer))
             {
                 if (existing is JsonValue scalar && scalar.TryGetValue<bool>(out var enabled) &&
                     incoming.ValueKind == JsonValueKind.Object)
                 {
                     origins.Remove(pointer, out var inheritedOrigin);
-                    if (inheritedOrigin is not null) origins[Child(pointer, "enabled")] = inheritedOrigin;
-                    existing = new JsonObject { ["enabled"] = enabled };
+                    if (inheritedOrigin is not null) origins[Child(pointer, Toggle(key))] = inheritedOrigin;
+                    existing = new JsonObject { [Toggle(key)] = enabled };
                     target[key] = existing;
                 }
                 else if (existing is JsonObject feature && incoming.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 {
-                    var enabledPath = Child(pointer, "enabled");
-                    if (feature.TryGetPropertyValue("enabled", out var oldEnabled)) RemoveOrigins(oldEnabled, enabledPath, origins);
-                    feature["enabled"] = incoming.GetBoolean();
+                    var enabledPath = Child(pointer, Toggle(key));
+                    if (feature.TryGetPropertyValue(Toggle(key), out var oldEnabled)) RemoveOrigins(oldEnabled, enabledPath, origins);
+                    feature[Toggle(key)] = incoming.GetBoolean();
                     origins.Remove(pointer);
                     origins[enabledPath] = origin;
                     continue;
@@ -151,7 +225,7 @@ public static class CodexConfigurationResolver
                     else if (incoming.TryGetProperty("exclude", out _) || incoming.TryGetProperty("include_only", out _))
                         RemoveMember(nested, pointer, "filters", origins);
                 }
-                Merge(nested, incoming, pointer, origin, origins);
+                Merge(nested, incoming, pointer, origin, origins, existing is JsonObject);
                 if (nested.Count == 0)
                 {
                     if (!origins.ContainsKey(pointer)) origins[pointer] = origin;
