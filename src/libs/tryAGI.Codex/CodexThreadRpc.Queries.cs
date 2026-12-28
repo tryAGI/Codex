@@ -5,8 +5,101 @@ using System.Text.Json.Nodes;
 
 namespace tryAGI.Codex;
 
+/// <summary>A verified, public metadata record in the order of the source rollout.</summary>
+/// <param name="Ordinal">Original item or completion ordinal.</param>
+/// <param name="SourceItemId">Visible source item, or null for completion facts.</param>
+/// <param name="Record">Protocol record with its discriminator and extension fields.</param>
+public sealed record CodexTurnMetadataFact(long Ordinal, string? SourceItemId, JsonElement Record);
+
+/// <summary>Read a slice of the verified metadata index for this exact account, revision and turn.
+/// Return null for missing, pending or stale data. Return at most count records, in stable source
+/// order starting at offset, excluding the final agent message and all private context.</summary>
+public delegate Task<IReadOnlyList<CodexTurnMetadataFact>?> CodexTurnMetadataReader(
+    string accountId, Guid threadId, long revision, Guid turnId, int offset, int count, CancellationToken cancellationToken);
+
 public sealed partial class CodexThreadRpc
 {
+    private CodexTurnMetadataReader? metadataReader;
+
+    /// <summary>Attach the account's verified history index once before serving requests.</summary>
+    public void EnableTurnMetadata(CodexTurnMetadataReader reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        if (Interlocked.CompareExchange(ref metadataReader, reader, null) is not null)
+            throw new InvalidOperationException("A turn metadata reader is already registered.");
+    }
+
+    private async Task<JsonElement> ListTurnMetadataAsync(JsonElement p, CancellationToken ct)
+    {
+        ValidateFields(p, ["threadId", "turnId", "cursor", "limit"]);
+        var thread = await store.ReadAsync(Id(p, "threadId"), ct).ConfigureAwait(false);
+        if (Flag(thread.Settings, "ephemeral")) throw Invalid("Ephemeral threads have no durable metadata.");
+        var selected = OptionalId(p, "turnId");
+        var limit = 128;
+        if (p.TryGetProperty("limit", out var value) && value.ValueKind != JsonValueKind.Null)
+        {
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetUInt32(out var size)) throw Invalid("Invalid metadata limit.");
+            limit = (int)Math.Clamp(size, 1u, 128u);
+        }
+
+        var scope = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+            FormattableString.Invariant($"metadata:{thread.Id}:{thread.Revision}:{selected}:{thread.AccountId}"))));
+        var turns = thread.Turns;
+        var index = selected is null ? turns.Length - 1 : Array.FindIndex(turns, t => t.Id == selected);
+        if (selected is not null && index < 0) throw new KeyNotFoundException();
+        var offset = 0;
+        if (Text(p, "cursor") is { } cursor)
+        {
+            var parts = cursor.Length <= 100 ? cursor.Split(':') : Array.Empty<string>();
+            if (parts.Length != 3 || parts[0] != scope || !int.TryParse(parts[1], out var start) ||
+                start < 0 || start > index || selected is not null && start != index ||
+                !int.TryParse(parts[2], out offset) || offset < 0 || offset > int.MaxValue - 129)
+                throw Invalid("Invalid metadata cursor for this listing.");
+            index = start;
+        }
+        var data = new JsonArray();
+        var unavailable = new JsonArray();
+        var reader = Volatile.Read(ref metadataReader);
+        for (var scanned = 0; scanned < 16 && index >= 0; scanned++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var turn = turns[index];
+            var count = limit - data.Count + 1;
+            var facts = reader is null ? null :
+                await reader(thread.AccountId, thread.Id, thread.Revision, turn.Id, offset, count, ct).ConfigureAwait(false);
+            if (facts is null) unavailable.Add((JsonNode?)JsonValue.Create(turn.Id.ToString()));
+            else
+            {
+                if (facts.Count > count) throw Invalid("Oversized metadata slice.");
+                long last = -1;
+                foreach (var fact in facts)
+                {
+                    if (data.Count == limit) break;
+                    if (fact.Ordinal < 0 || fact.Ordinal < last || fact.Record.ValueKind != JsonValueKind.Object ||
+                        Text(fact.Record, "type") is not { Length: > 0 }) throw Invalid("Invalid metadata record.");
+                    last = fact.Ordinal;
+                    data.Add((JsonNode)new JsonObject
+                    {
+                        ["turnId"] = turn.Id.ToString(), ["sourceItemId"] = fact.SourceItemId,
+                        ["firstSeenOrdinal"] = fact.Ordinal, ["record"] = Object(fact.Record)
+                    });
+                }
+                if (facts.Count == count)
+                {
+                    offset += count - 1;
+                    break;
+                }
+            }
+            offset = 0;
+            index = selected is null ? index - 1 : -1;
+        }
+        return Element(new JsonObject
+        {
+            ["data"] = data, ["unavailableTurnIds"] = unavailable,
+            ["nextCursor"] = index < 0 ? null : FormattableString.Invariant($"{scope}:{index}:{offset}")
+        });
+    }
+
     private async Task<JsonElement> ReadAsync(JsonElement p, CancellationToken ct)
     {
         ValidateFields(p, ["threadId", "includeTurns"]);

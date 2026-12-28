@@ -1337,6 +1337,55 @@ public sealed class ThreadRpcTests
     }
 
     [Fact]
+    public async Task MetadataPaginationIsScopedAndDistinguishesUnavailableFromEmpty()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        await host.InvokeAsync("turn/start", Input(id), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var row = await f.Store.ReadAsync(id, ct);
+        var turn = Assert.Single(row.Turns);
+        var cold = f.Host();
+        Task<JsonElement> List(string? cursor = null, Guid? scope = null, int limit = 0)
+            => cold.InvokeAsync("thread/metadata/list", Args(new JsonObject
+            {
+                ["threadId"] = id.ToString(), ["turnId"] = scope?.ToString(), ["limit"] = limit, ["cursor"] = cursor
+            }), ct);
+        var pending = await List();
+        Assert.Empty(pending.GetProperty("data").EnumerateArray());
+        Assert.Equal(turn.Id, Assert.Single(pending.GetProperty("unavailableTurnIds").EnumerateArray()).GetGuid());
+        var records = new CodexTurnMetadataFact[]
+        {
+            new(4, "item", Json("""{"type":"command","future":true}""")),
+            new(4, null, Json("""{"type":"commentary"}"""))
+        };
+        cold.EnableTurnMetadata((account, thread, revision, current, offset, count, token) =>
+        {
+            Assert.Equal("account", account);
+            Assert.Equal(id, thread);
+            Assert.Equal(row.Revision, revision);
+            Assert.Equal(turn.Id, current);
+            Assert.InRange(count, 1, 129);
+            return Task.FromResult<IReadOnlyList<CodexTurnMetadataFact>?>(records.Skip(offset).Take(count).ToArray());
+        });
+        var first = await List();
+        Assert.True(Assert.Single(first.GetProperty("data").EnumerateArray()).GetProperty("record").GetProperty("future").GetBoolean());
+        var next = first.GetProperty("nextCursor").GetString();
+        Assert.NotNull(next);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => List(next, turn.Id));
+        var second = await List(next);
+        Assert.Equal(JsonValueKind.Null, Assert.Single(second.GetProperty("data").EnumerateArray()).GetProperty("sourceItemId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, second.GetProperty("nextCursor").ValueKind);
+        Assert.Empty(second.GetProperty("unavailableTurnIds").EnumerateArray());
+        Assert.Equal(2, (await List(null, turn.Id, 500)).GetProperty("data").GetArrayLength());
+        await host.InvokeAsync("thread/archive", Args(new JsonObject { ["threadId"] = id.ToString() }), ct);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => List(next));
+        Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
     public async Task ItemReadReturnsCanonicalStoredOrderWithoutReplayOrMissingItems()
     {
         var ct = TestContext.Current.CancellationToken;
