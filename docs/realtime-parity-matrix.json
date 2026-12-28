@@ -22427,11 +22427,22 @@
       "testCandidates": [
         "src/tests/tryAGI.Codex.Tests/SidebandTests.cs"
       ],
-      "applicability": "pending",
-      "status": "unverified",
-      "implementation": null,
-      "test": null,
-      "evidence": null
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.AwaitHandshakeAsync",
+      "test": "src/tests/tryAGI.Codex.Tests/RealtimeSessionControllerTests.cs::RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "4d9bebbca6d9ae88273a5e09eb7396adcd4dbcb9",
+        "receipt": "docs/realtime-parity-evidence/ci-4d9bebb-52336833938.json",
+        "receiptSha256": "44da4706d5e44947be4934b1568a1d33dda9016b51c9793ac2420ba4a4a12f9d",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: False)",
+          "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: True)"
+        ]
+      },
+      "rationale": "A held sideband factory outlives the deadline. C# fences the journal and requires an explicit recovery decision before reuse. The late socket is disposed without commands and the next call alone receives text."
     },
     {
       "id": "rust-test:core/tests/suite/realtime_attachment.rs:cancelled_attachments_release_the_queue_and_preserve_the_next_call",
@@ -23814,11 +23825,22 @@
       "testCandidates": [
         "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
       ],
-      "applicability": "pending",
-      "status": "unverified",
-      "implementation": null,
-      "test": null,
-      "evidence": null
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator.RouteOnceAsync",
+      "test": "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs::ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "4d9bebbca6d9ae88273a5e09eb7396adcd4dbcb9",
+        "receipt": "docs/realtime-parity-evidence/ci-4d9bebb-52336833938.json",
+        "receiptSha256": "44da4706d5e44947be4934b1568a1d33dda9016b51c9793ac2420ba4a4a12f9d",
+        "cases": [
+          "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"misalignment_policy_violation\", retired: True)",
+          "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"other_forbidden\", retired: False)"
+        ]
+      },
+      "rationale": "V1 sideband and mock Responses 403. The observer sees the late handoff, the journal records rejection, and only one request reaches Responses. A different forbidden code is a negative control."
     },
     {
       "id": "rust-test:core/tests/suite/realtime_sideband_endpoint.rs:existing_call_runtime_auth_reconnects_and_stops",

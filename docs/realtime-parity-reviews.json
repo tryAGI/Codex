@@ -1,7 +1,46 @@
 {
   "schemaVersion": 1,
   "upstreamCommit": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
-  "rows": {},
+  "rows": {
+    "rust-test:core/tests/suite/realtime_attachment.rs:attachment_deadline_releases_a_pending_handshake": {
+      "ownerIssue": 50,
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.AwaitHandshakeAsync",
+      "test": "src/tests/tryAGI.Codex.Tests/RealtimeSessionControllerTests.cs::RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver",
+      "rationale": "A held sideband factory outlives the deadline. C# fences the journal and requires an explicit recovery decision before reuse. The late socket is disposed without commands and the next call alone receives text.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "4d9bebbca6d9ae88273a5e09eb7396adcd4dbcb9",
+        "receipt": "docs/realtime-parity-evidence/ci-4d9bebb-52336833938.json",
+        "receiptSha256": "44da4706d5e44947be4934b1568a1d33dda9016b51c9793ac2420ba4a4a12f9d",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: False)",
+          "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: True)"
+        ]
+      }
+    },
+    "rust-test:core/tests/suite/realtime_misalignment.rs:misalignment_retires_late_voice_handoff_before_it_starts_a_turn": {
+      "ownerIssue": 50,
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator.RouteOnceAsync",
+      "test": "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs::ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal",
+      "rationale": "V1 sideband and mock Responses 403. The observer sees the late handoff, the journal records rejection, and only one request reaches Responses. A different forbidden code is a negative control.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "4d9bebbca6d9ae88273a5e09eb7396adcd4dbcb9",
+        "receipt": "docs/realtime-parity-evidence/ci-4d9bebb-52336833938.json",
+        "receiptSha256": "44da4706d5e44947be4934b1568a1d33dda9016b51c9793ac2420ba4a4a12f9d",
+        "cases": [
+          "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"misalignment_policy_violation\", retired: True)",
+          "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"other_forbidden\", retired: False)"
+        ]
+      }
+    }
+  },
   "scenarios": [
     {
       "id": "native-compaction-file-provenance-survives-cold-recompaction",
