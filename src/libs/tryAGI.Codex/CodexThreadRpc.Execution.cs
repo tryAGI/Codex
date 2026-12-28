@@ -108,6 +108,11 @@ public sealed partial class CodexThreadRpc
             }, p);
             if (Text(p, "serviceTierForTurn") is { } tier)
                 options = Apply(options, Element(new JsonObject { ["serviceTier"] = tier }));
+            var choice = queuedId is null ? (goalContinuation is null ? null : thread.DaybreakEnabled) :
+                thread.QueuedSubmissions?.Single(s => s.Id == queuedId).DaybreakEnabled;
+            if (choice is true && !AllowsDaybreak(thread, options.Model))
+                throw new CodexThreadRpcException(-32010, "Daybreak is unavailable for this account and model.");
+            options = options with { DaybreakEnabled = choice };
             ValidateConfigurationOptions(options,
                 thread.Settings.TryGetProperty("nativeConfigurationRequirements", out var turnRequirements) ? turnRequirements : null);
             validateOptions?.Invoke(options);
@@ -284,6 +289,8 @@ public sealed partial class CodexThreadRpc
             && running.Control.Update(options =>
             {
                 var next = Apply(options, p);
+                if (options.DaybreakEnabled is true && next.Model != options.Model)
+                    throw Invalid("A model change requires a new program admission.");
                 ValidateConfigurationOptions(next, running.ConfigurationRequirements);
                 validateOptions?.Invoke(next); return next;
             }, running.Options);

@@ -162,14 +162,16 @@ public sealed partial class CodexThreadRpc(
 
     private async Task<JsonElement> CreateAsync(JsonElement p, CancellationToken ct)
     {
-        var settings = Object(await ResolveLifecycleAsync("thread/start", p, defaults, ["model", "modelProvider", "cwd", "baseInstructions", "developerInstructions", "approvalPolicy", "sandbox", "approvalsReviewer", "serviceTier", "personality", "config", "ephemeral", "serviceName", "sessionStartSource", "threadSource", "projectId"], null, ct).ConfigureAwait(false));
+        var settings = Object(await ResolveLifecycleAsync("thread/start", p, defaults, ["model", "modelProvider", "cwd", "baseInstructions", "developerInstructions", "approvalPolicy", "sandbox", "approvalsReviewer", "serviceTier", "personality", "config", "ephemeral", "serviceName", "sessionStartSource", "threadSource", "projectId", "daybreakEnabled"], null, ct).ConfigureAwait(false));
         var id = Guid.CreateVersion7();
         settings["nativeSessionId"] = id.ToString();
         await admission.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             if (Volatile.Read(ref stopping)) throw new CodexThreadRpcException(-32010, "Native thread host is draining.");
-            var thread = await store.CreateInProjectAsync(id, Element(settings), Text(p, "projectId"), ct).ConfigureAwait(false);
+            var thread = await store.CreateInProjectAsync(id, Element(settings), Text(p, "projectId"), ct,
+                p.TryGetProperty("daybreakEnabled", out var preference) && preference.ValueKind != JsonValueKind.Null
+                    ? Flag(p, "daybreakEnabled") : null).ConfigureAwait(false);
             loaded.TryAdd(thread.Id, 0);
             return Lifecycle(thread, false);
         }

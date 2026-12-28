@@ -466,6 +466,7 @@ public sealed class ThreadRpcTests
                 RequiredRoot(value, method switch
                 {
                     "thread/search/partial" => "ThreadSearchPartialNotification",
+                    "warning" => "WarningNotification",
                     "thread/queue/changed" => "ThreadQueueChangedNotification",
                     "thread/goal/updated" => "ThreadGoalUpdatedNotification", "thread/goal/cleared" => "ThreadGoalClearedNotification",
                     "thread/attachment/updated" => "ThreadAttachmentUpdatedNotification",
@@ -2789,6 +2790,41 @@ public sealed class ThreadRpcTests
         Assert.Empty(saved.Turns);
         Assert.Equal(submission, Assert.Single(saved.QueuedSubmissions!).Id.ToString());
         Assert.Empty(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task QueuePreservesProgramChoiceAndWarnsOnceUntilAuthorized()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var available = false;
+        host.EnableDaybreak((account, model) => available && account == "account" && model == "test");
+        host.EnableAutomaticThreadQueue();
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/start",
+            Json("""{"daybreakEnabled":true,"ephemeral":true}"""), ct));
+        var started = await host.InvokeAsync("thread/start", Json("""{"daybreakEnabled":true}"""), ct);
+        var id = started.GetProperty("thread").GetProperty("id").GetGuid();
+        await AddQueue(host, id, "first", "first");
+        await host.InvokeAsync("thread/metadata/update", Args(new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["daybreakEnabled"] = false
+        }), ct);
+        await AddQueue(host, id, "second", "second");
+        Assert.Single(f.Events, entry => entry.Method == "warning");
+        Assert.Empty(f.Provider.Requests);
+        var pending = await new CodexThreadStore(f.Storage, "account").ReadAsync(id, ct);
+        Assert.Equal(new bool?[] { true, false }, (pending.QueuedSubmissions ?? []).Select(s => s.DaybreakEnabled));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/queue/start", QueueStartArgs(id), ct));
+        Assert.Empty(f.Provider.Requests);
+        available = true;
+        await host.InvokeAsync("thread/queue/start", QueueStartArgs(id), ct);
+        await WaitForQueueDrain(f, id, 2);
+        Assert.Equal(new[] { "daybreak_blue", "standard" },
+            f.Provider.Requests.Select(request => request.GetProperty("access_programs").GetProperty("cyber").GetString()));
+        Assert.Equal(2, f.Budget.Reserves);
+        Assert.Equal(0, host.QueueWakeFailures);
+        await host.StopAsync(ct);
     }
 
     [Fact]

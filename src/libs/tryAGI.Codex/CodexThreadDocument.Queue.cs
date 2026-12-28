@@ -15,4 +15,8 @@ public sealed partial record CodexThreadDocument
 /// <param name="Input">Original validated App Server user input array.</param>
 /// <param name="ResponsesApiClientMetadata">Optional client metadata, retained until dispatch.</param>
 public sealed record CodexStoredQueuedSubmission(Guid Id, string ClientUserMessageId, JsonElement Input,
-    JsonElement? ResponsesApiClientMetadata);
+    JsonElement? ResponsesApiClientMetadata)
+{
+    /// <summary>Program preference captured on enqueue. Null keeps the original implicit choice.</summary>
+    public bool? DaybreakEnabled { get; init; }
+}

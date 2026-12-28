@@ -179,6 +179,7 @@ public static class CodexThreadCompaction
         writer.WriteString("reasoning_effort", settings.ReasoningEffort);
         writer.WriteString("reasoning_summary", settings.ReasoningSummary);
         writer.WriteString("service_tier", settings.ServiceTier);
+        if (settings.DaybreakEnabled is { } enabled) writer.WriteBoolean("daybreak", enabled);
         if (settings.PromptCacheTtl is { } ttl)
             writer.WriteString("prompt_cache_ttl", ttl.ToString());
         writer.WriteEndObject();

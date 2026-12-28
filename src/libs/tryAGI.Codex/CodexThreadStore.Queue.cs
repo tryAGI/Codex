@@ -74,7 +74,8 @@ public sealed partial class CodexThreadStore
         if (before.Turns.Any(turn => turn.ClientUserMessageIds?.Contains(clientId, StringComparer.Ordinal) == true))
             throw new ArgumentException("Queued client message identity was already admitted.");
         if (queue.Length >= MaximumQueuedSubmissions) throw new ArgumentException("queue cannot contain more than 100 submissions");
-        var submission = new CodexStoredQueuedSubmission(Guid.CreateVersion7(), clientId, input.Clone(), metadata?.Clone());
+        var submission = new CodexStoredQueuedSubmission(Guid.CreateVersion7(), clientId, input.Clone(), metadata?.Clone())
+        { DaybreakEnabled = before.DaybreakEnabled };
         var saved = await WriteQueueAsync(before, [.. queue, submission], ct).ConfigureAwait(false);
         return new(saved, submission, true);
     }

@@ -53,6 +53,7 @@ public sealed record CodexResponseOptions(string Model, string Instructions)
     internal string RequestKind { get; init; } = "turn";
     /// <summary>Service tier, for example <c>priority</c>.</summary>
     public string? ServiceTier { get; init; }
+    internal bool? DaybreakEnabled { get; init; }
     /// <summary>Correlation identity sent as client metadata.</summary>
     public CodexResponsesIdentity? Identity { get; init; }
     /// <summary>Optional caller-owned native WebSocket transport. The default remains SSE.</summary>
@@ -187,6 +188,8 @@ public sealed partial class CodexClient
         // Keep routing fields before potentially large input, matching the Rust request layout.
         var body = new JsonObject { ["model"] = settings.Model, ["stream"] = true };
         if (settings.ServiceTier is { } tier) body["service_tier"] = tier;
+        if (settings.DaybreakEnabled is { } enabled)
+            body["access_programs"] = new JsonObject { ["cyber"] = enabled ? "daybreak_blue" : "standard" };
         body["instructions"] = settings.Instructions;
         body["input"] = new JsonArray(input.Select(x => JsonNode.Parse(x.GetRawText())).ToArray());
         body["tools"] = new JsonArray(settings.Tools.Select(x => JsonNode.Parse(x.GetRawText())).ToArray());

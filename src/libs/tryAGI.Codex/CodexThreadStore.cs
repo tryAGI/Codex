@@ -45,7 +45,7 @@ public sealed partial class CodexThreadStore
         => CreateInProjectAsync(threadId, effectiveSettings, null, cancellationToken);
 
     internal async Task<CodexThreadDocument> CreateInProjectAsync(Guid threadId, JsonElement effectiveSettings,
-        string? projectId, CancellationToken cancellationToken)
+        string? projectId, CancellationToken cancellationToken, bool? daybreakEnabled = null)
     {
         Id(threadId);
         if (effectiveSettings.ValueKind != JsonValueKind.Object) throw new ArgumentException("Resolved thread settings must be an object.", nameof(effectiveSettings));
@@ -55,9 +55,12 @@ public sealed partial class CodexThreadStore
             if (projectId.Length == 0) throw new ArgumentException("Project ID must not be empty.");
             await RequireProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
         }
+        if (daybreakEnabled.HasValue && effectiveSettings.TryGetProperty("ephemeral", out var ephemeral) &&
+            ephemeral.ValueKind == JsonValueKind.True)
+            throw new ArgumentException("Daybreak preferences require a persistent thread.");
         var next = new CodexThreadDocument(1, threadId, accountId, 1, effectiveSettings.Clone(), now, now, [])
         {
-            ProjectId = projectId
+            ProjectId = projectId, DaybreakEnabled = daybreakEnabled
         };
         return await PublishAsync(null, next, cancellationToken).ConfigureAwait(false);
     }

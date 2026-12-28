@@ -2,6 +2,22 @@ namespace tryAGI.Codex;
 
 public sealed partial class CodexThreadRpc
 {
+    private Func<string, string, bool>? daybreakAccess;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Guid> warnedQueueHeads = new();
+
+    /// <summary>Install a nonblocking host check of current account entitlement, enabled
+    /// propagation and advertised Daybreak Blue support for the exact model. This does not
+    /// confer access. The provider still enforces eligibility and ordinary usage limits.</summary>
+    public void EnableDaybreak(Func<string, string, bool> authorizeAccountAndModel)
+    {
+        ArgumentNullException.ThrowIfNull(authorizeAccountAndModel);
+        if (Interlocked.CompareExchange(ref daybreakAccess, authorizeAccountAndModel, null) is not null)
+            throw new InvalidOperationException("Daybreak admission already configured.");
+    }
+
+    private bool AllowsDaybreak(CodexThreadDocument thread, string model)
+        => Volatile.Read(ref daybreakAccess)?.Invoke(thread.AccountId, model) == true;
+
     private int automaticQueueEnabled;
     private long queueWakeFailures;
 
@@ -35,7 +51,24 @@ public sealed partial class CodexThreadRpc
             // StartAsync checks loaded ownership, the idle state, exact revision and queue identity
             // again under admission; StartTurnAsync consumes the item in the same durable CAS.
             // There is no polling loop and no automatic retry of an ambiguous write.
+            if (pending[0].DaybreakEnabled is true && !AllowsDaybreak(snapshot, Text(snapshot.Settings, "model") ?? ""))
+            {
+                bool warn;
+                lock (warnedQueueHeads)
+                {
+                    warn = !warnedQueueHeads.TryGetValue(id, out var prior) || prior != pending[0].Id;
+                    if (warn && warnedQueueHeads.Count < 1000) warnedQueueHeads[id] = pending[0].Id;
+                }
+                if (warn)
+                    await EmitAsync("warning", new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["threadId"] = id.ToString(),
+                        ["message"] = "Queue paused. The account or model does not advertise Daybreak access."
+                    }).ConfigureAwait(false);
+                return;
+            }
             await StartQueuedAsync(snapshot, pending[0], CancellationToken.None).ConfigureAwait(false);
+            warnedQueueHeads.TryRemove(new(id, pending[0].Id));
         }
         catch (CodexThreadConflictException) { }
         catch (KeyNotFoundException) { }
