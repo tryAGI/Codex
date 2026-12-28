@@ -94,3 +94,14 @@ public interface ICodexNamedAgentSpawnStorage : ICodexAgentMailboxExecutionStora
     /// child/dispatch identity instead of automatically retrying or creating another child.</summary>
     Task<bool> CompareCreateNamedAgentAsync(CodexNamedAgentSpawnPlan plan, CancellationToken cancellationToken);
 }
+
+/// <summary>Atomic cancellation cleanup for a confirmed spawn that has not started.
+/// Compare the exact immutable identity, graph revision, initial journal and mailbox inside
+/// the transaction. Refuse any descendants, grant, claim, or new work. Keep history,
+/// initial mail and dispatch uniqueness. Never remove or reuse an identity.</summary>
+public interface ICodexPendingSpawnStorage : ICodexNamedAgentSpawnStorage
+{
+    /// <summary>Close only the unchanged pending leaf. False means no mutation.</summary>
+    Task<bool> CompareClosePendingSpawnAsync(string accountId, CodexNamedAgentIdentity child,
+        string expectedGraphRevision, CancellationToken cancellationToken);
+}

@@ -19,7 +19,7 @@ public sealed class NamedAgentSpawnTests
 
     // Models the embedding host's required transaction using the existing thread journal.
     // A shared lock covers the graph, metadata, mailbox and document CAS together.
-    private sealed class Storage : ICodexNamedAgentSpawnStorage
+    private sealed class Storage : ICodexPendingSpawnStorage
     {
         private readonly object gate = new();
         private readonly Dictionary<Guid, JsonElement> documents = [];
@@ -212,6 +212,23 @@ public sealed class NamedAgentSpawnTests
                     LoseNextSpawnReply = false;
                     throw new IOException("Spawn acknowledgement lost after commit.");
                 }
+                return Task.FromResult(true);
+            }
+        }
+
+        internal bool RejectCleanup { get; set; }
+
+        public Task<bool> CompareClosePendingSpawnAsync(string accountId, CodexNamedAgentIdentity child,
+            string expectedGraphRevision, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CheckTree(accountId, child.RootThreadId);
+            lock (gate)
+            {
+                if (RejectCleanup || expectedGraphRevision != Revision || identities[child.ThreadId] != child ||
+                    Decode(documents[child.ThreadId]).Revision != 1 || mailboxes[child.ThreadId].Revision != 1 ||
+                    edges.Values.Any(edge => edge.ParentThreadId == child.ThreadId)) return Task.FromResult(false);
+                Close(child.ThreadId);
                 return Task.FromResult(true);
             }
         }
@@ -561,6 +578,31 @@ public sealed class NamedAgentSpawnTests
         }, Ct));
         Assert.Empty((await f.Store.ReadAgentIdentitiesAsync(Root, Ct)).Graph.Edges);
         Assert.Equal(0, f.Database.SpawnCommits);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellationDuringPublicationSettlesOnlyTheExactPendingChild(bool rejectCleanup)
+    {
+        var f = new Fixture();
+        var request = await f.PrepareAsync();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        f.Database.BeforeSpawn = cancellation.Cancel;
+        f.Database.RejectCleanup = rejectCleanup;
+        if (rejectCleanup)
+            await Assert.ThrowsAsync<IOException>(() => f.Store.SpawnNamedAgentAsync(request, cancellation.Token));
+        else
+            await Assert.ThrowsAsync<OperationCanceledException>(() => f.Store.SpawnNamedAgentAsync(request, cancellation.Token));
+        var reopened = new CodexThreadStore(f.Database, "account");
+        var recorded = Assert.IsType<CodexNamedAgentIdentity>(await reopened.InspectNamedAgentSpawnAsync(request, Ct));
+        var directory = await reopened.ReadAgentIdentitiesAsync(Root, Ct);
+        Assert.Equal(recorded, directory.GetRecorded(request.ChildThreadId));
+        Assert.Equal(rejectCleanup ? CodexThreadSpawnEdgeStatus.Open : CodexThreadSpawnEdgeStatus.Closed,
+            Assert.Single(directory.Graph.Edges).Status);
+        Assert.Empty((await reopened.ReadAsync(request.ChildThreadId, Ct)).Turns);
+        Assert.Equal(1, f.Database.SpawnCommits);
+        Assert.Equal(0, f.Database.WakeAdmissions);
     }
 
     [Fact]

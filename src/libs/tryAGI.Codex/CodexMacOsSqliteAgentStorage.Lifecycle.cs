@@ -1,7 +1,36 @@
 namespace tryAGI.Codex;
 
-public sealed partial class CodexMacOsSqliteAgentStorage
+public sealed partial class CodexMacOsSqliteAgentStorage : ICodexPendingSpawnStorage
 {
+    /// <inheritdoc />
+    public Task<bool> CompareClosePendingSpawnAsync(string accountId, CodexNamedAgentIdentity child,
+        string expectedGraphRevision, CancellationToken cancellationToken)
+    {
+        Account(accountId);
+        ArgumentNullException.ThrowIfNull(child);
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedGraphRevision);
+        if (child.SpawnOrigin is not { IsValid: true } origin || child.ThreadId == child.RootThreadId)
+            throw new ArgumentException("Expected a named spawn.", nameof(child));
+        return database.WriteAsync(sql =>
+        {
+            var root = child.RootThreadId;
+            var revision = RequireRoot(sql, root);
+            if (Revision(revision) != expectedGraphRevision ||
+                Edge(sql, child.ThreadId) is not { Edge.Status: CodexThreadSpawnEdgeStatus.Open } row ||
+                row.Root != root || row.Identity != child ||
+                Header(sql, child.ThreadId) is not { Revision: 1, Turns: 0, Archived: false } ||
+                TreeRows(sql, root).Any(edge => edge.Edge.ParentThreadId == child.ThreadId) ||
+                !Settled(sql, child.ThreadId)) return false;
+            var mailbox = ReadMailbox(sql, root, child.ThreadId);
+            if (mailbox.Revision != 1 || mailbox.Claim is not null || mailbox.Pending.Count != 1 ||
+                mailbox.Pending[0].Id != origin.InitialMessageId) return false;
+            ExpectOne(sql.Change("UPDATE agent_edges SET status=?2 WHERE child=?1 AND status=?3;",
+                child.ThreadId, (int)CodexThreadSpawnEdgeStatus.Closed, (int)CodexThreadSpawnEdgeStatus.Open));
+            AdvanceRoot(sql, root, revision);
+            return true;
+        }, cancellationToken);
+    }
+
     /// <inheritdoc />
     public Task<bool> CompareCloseNamedAgentSubtreeAsync(string accountId, Guid rootThreadId, Guid childThreadId,
         string expectedGraphRevision, CancellationToken cancellationToken)

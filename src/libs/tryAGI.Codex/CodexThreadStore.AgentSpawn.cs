@@ -76,6 +76,29 @@ public sealed partial class CodexThreadStore
         NotifyRuntimeGraphCommit(request.RootThreadId, directory.Graph.Revision, request.ParentThreadId,
             request.ChildThreadId, CodexThreadSpawnEdgeStatus.Open);
         NotifyRuntimeMailboxCommit(mailbox, CodexAgentMailboxOperation.Enqueue);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            // Publication won the race. A cancelled token must not interrupt settlement.
+            // Never clean up an ambiguous write or close a child already owned by a runner.
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try
+            {
+                if (adapter is not ICodexPendingSpawnStorage pending)
+                    throw new InvalidOperationException("Atomic pending spawn cleanup unavailable.");
+                var current = await ReadAgentIdentitiesAsync(request.RootThreadId, deadline.Token).ConfigureAwait(false);
+                if (current.GetRecorded(identity.ThreadId) != identity ||
+                    !await pending.CompareClosePendingSpawnAsync(accountId, identity, current.Graph.Revision,
+                        deadline.Token).ConfigureAwait(false))
+                    throw new CodexThreadConflictException();
+                NotifyRuntimeGraphCommit(request.RootThreadId, current.Graph.Revision, request.ParentThreadId,
+                    request.ChildThreadId, CodexThreadSpawnEdgeStatus.Closed);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                throw new IOException("Spawn committed; cancellation cleanup unconfirmed. Inspect the original child.", error);
+            }
+            throw new OperationCanceledException(cancellationToken);
+        }
         return identity;
     }
 
