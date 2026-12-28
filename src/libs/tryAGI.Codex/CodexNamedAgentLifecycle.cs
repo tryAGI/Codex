@@ -70,3 +70,21 @@ public sealed record CodexNamedAgentInterruptResult(CodexNamedAgentExecutionSnap
 /// <param name="MaximumRequests">Maximum requests in the existing native runner.</param>
 public sealed record CodexNamedAgentWakeRequest(Guid ThreadId, long ExpectedMailboxRevision, long ExpectedThreadRevision,
     Guid ClaimId, Guid TurnId, string OwnerId, CodexResponseOptions Options, int MaximumRequests = 8);
+
+/// <summary>Optional shared, root-scoped capacity enforced in the same transaction as the wake grant.
+/// All participating runtimes must supply the same host-approved limit.</summary>
+public interface ICodexAgentCapacityStorage : ICodexNamedAgentLifecycleStorage
+{
+    /// <summary>Count outstanding grants and active descendants once each before inserting a grant.</summary>
+    Task<bool> TryReserveWakeAsync(Guid rootThreadId, Guid recipientThreadId, Guid claimId, Guid turnId,
+        string ownerId, int maximumConcurrentExecutions, CancellationToken cancellationToken);
+}
+
+/// <summary>Authenticated host change feed for an exact durable thread in the bound account.</summary>
+public interface ICodexAgentRevisionSource
+{
+    /// <summary>Wait for a committed journal revision strictly newer than the cursor, including
+    /// commits made before subscription. Return null on feed loss. Never fabricate terminal status.</summary>
+    Task<long?> WaitForCommitAsync(Guid rootThreadId, Guid threadId, long afterRevision,
+        CancellationToken cancellationToken);
+}

@@ -14,7 +14,7 @@ public enum CodexAgentWakeGrantState
     Consumed = 2,
 }
 
-public sealed partial class CodexMacOsSqliteAgentStorage
+public sealed partial class CodexMacOsSqliteAgentStorage : ICodexAgentCapacityStorage
 {
     private sealed record WakeGrant(Guid ClaimId, Guid Recipient, Guid TurnId, string Owner, long State);
 
@@ -25,7 +25,14 @@ public sealed partial class CodexMacOsSqliteAgentStorage
     /// after an ambiguous commit. Grants never expire automatically.</summary>
     public Task<bool> AuthorizeWakeAsync(Guid rootThreadId, Guid recipientThreadId, Guid claimId, Guid turnId,
         string ownerId, CancellationToken cancellationToken = default)
+        => TryReserveWakeAsync(rootThreadId, recipientThreadId, claimId, turnId, ownerId, MaximumEdges, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<bool> TryReserveWakeAsync(Guid rootThreadId, Guid recipientThreadId, Guid claimId, Guid turnId,
+        string ownerId, int maximumConcurrentExecutions, CancellationToken cancellationToken)
     {
+        if (maximumConcurrentExecutions is < 1 or > MaximumEdges)
+            throw new ArgumentOutOfRangeException(nameof(maximumConcurrentExecutions));
         Id(rootThreadId); Id(recipientThreadId); Id(claimId); Id(turnId); Token(ownerId);
         if (rootThreadId == recipientThreadId) throw new ArgumentException("Root cannot be woken by follow-up mail.");
         return database.WriteAsync(sql =>
@@ -36,6 +43,15 @@ public sealed partial class CodexMacOsSqliteAgentStorage
                 return false;
             var box = ReadMailbox(sql, rootThreadId, recipientThreadId);
             if (!box.HasWakeRequest) return false;
+            // A grant can overlap an admitted turn until mailbox acknowledgement.
+            // Count each descendant once and never infer owner loss from elapsed time.
+            var occupied = sql.Query("""
+                SELECT COUNT(*) FROM agent_edges e
+                JOIN agent_threads t ON t.id=e.child
+                WHERE e.root=?1 AND (t.active=1 OR EXISTS (
+                    SELECT 1 FROM agent_grants g WHERE g.recipient=e.child AND g.state=0));
+                """, row => row.Number(0), 1, rootThreadId).Single();
+            if (occupied >= maximumConcurrentExecutions) return false;
             // Unique claim, recipient/turn and active-recipient constraints are durable
             // across processes; revoked and consumed grants cannot be reused.
             var changed = sql.Change("""

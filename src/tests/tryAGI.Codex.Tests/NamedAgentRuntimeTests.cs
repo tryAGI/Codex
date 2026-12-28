@@ -93,6 +93,38 @@ public sealed class NamedAgentRuntimeTests
         if (sibling) await Spawn(Sibling, "other", "spawn-two", Id(21));
     }
 
+    private sealed class Revisions : ICodexAgentRevisionSource
+    {
+        internal TaskCompletionSource<long?> Next { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<long?> WaitForCommitAsync(Guid rootThreadId, Guid threadId, long afterRevision, CancellationToken ct)
+        {
+            Assert.Equal(Root, rootThreadId);
+            Assert.Equal(Child, threadId);
+            Assert.True(afterRevision > 1);
+            return Next.Task.WaitAsync(ct);
+        }
+    }
+
+    [Fact]
+    public async Task IndependentConnectionsSharePendingGrantsUntilExplicitFencing()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        await using var first = await fixture.OpenAsync(create: true);
+        await PrepareAsync(Store(first), sibling: true);
+        await using var second = await fixture.OpenAsync();
+        var attempts = await Task.WhenAll(
+            first.TryReserveWakeAsync(Root, Child, Claim, Turn, ChildOwner, 1, Ct),
+            second.TryReserveWakeAsync(Root, Sibling, Id(41), Id(40), ChildOwner, 1, Ct));
+        Assert.Single(attempts, accepted => accepted);
+        var winner = attempts[0] ? Request(Child, Turn, Claim) : Request(Sibling, Id(40), Id(41));
+        var loser = attempts[0] ? Request(Sibling, Id(40), Id(41)) : Request(Child, Turn, Claim);
+        Assert.True(await second.FenceUnadmittedWakeAsync(Root, winner.ThreadId, winner.ClaimId, winner.TurnId,
+            ChildOwner, Ct));
+        Assert.True(await first.TryReserveWakeAsync(Root, loser.ThreadId, loser.ClaimId, loser.TurnId, ChildOwner, 1, Ct));
+    }
+
     [Fact]
     public async Task WaitAndWatchObserveExactLocalTurnWithoutPollingOrCancellingItsRun()
     {
@@ -128,6 +160,18 @@ public sealed class NamedAgentRuntimeTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => runtime.RunWakeAsync(sibling, agent, NoTools, Ct));
             Assert.Null(await db.ReadWakeAuthorizationAsync(Root, Sibling, sibling.ClaimId, sibling.TurnId, ChildOwner, Ct));
 
+            await using var other = await fixture.OpenAsync();
+            Assert.False(await other.TryReserveWakeAsync(Root, Sibling, sibling.ClaimId, sibling.TurnId, ChildOwner, 1, Ct));
+            var feed = new Revisions();
+            var remote = new CodexNamedAgentRuntime(Store(other), Root, 1) { RemoteRevisions = feed };
+            await using var stream = remote.WatchAsync(Root, Child, Turn, Ct).GetAsyncEnumerator(Ct);
+            Assert.True(await stream.MoveNextAsync());
+            Assert.False(stream.Current.IsLocal);
+            Assert.Equal(CodexNamedAgentExecutionStatus.Running, stream.Current.Status);
+            var lost = new Revisions();
+            lost.Next.SetResult(null);
+            var disconnected = new CodexNamedAgentRuntime(Store(other), Root, 1) { RemoteRevisions = lost };
+            Assert.Equal(CodexNamedAgentExecutionStatus.Unconfirmed, (await disconnected.WaitAsync(Root, Child, Turn, Ct)).Status);
             provider.Release.TrySetResult();
             Assert.IsType<CodexThreadAgentResult>(await run);
             var finished = await wait.WaitAsync(TimeSpan.FromSeconds(15), Ct);
@@ -136,6 +180,11 @@ public sealed class NamedAgentRuntimeTests
             Assert.Equal(Turn, finished.TurnId);
             Assert.True(await watch.MoveNextAsync());
             Assert.Equal(finished, watch.Current);
+            feed.Next.SetResult(finished.ThreadRevision);
+            Assert.True(await stream.MoveNextAsync());
+            Assert.Equal(finished, stream.Current);
+            Assert.False(await stream.MoveNextAsync());
+            Assert.True(await other.TryReserveWakeAsync(Root, Sibling, sibling.ClaimId, sibling.TurnId, ChildOwner, 1, Ct));
             Assert.False(await watch.MoveNextAsync());
             Assert.Equal(0, runtime.ActiveExecutions);
             Assert.Equal(1, provider.Requests);

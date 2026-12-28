@@ -13,6 +13,9 @@ public sealed class CodexNamedAgentRuntime
     private readonly ICodexNamedAgentLifecycleStorage storage;
     private readonly Guid root;
     private readonly int maximumConcurrentExecutions;
+    /// <summary>Optional cross-host commit feed. Without a feed, nonlocal observations are snapshots.</summary>
+    public ICodexAgentRevisionSource? RemoteRevisions { get; init; }
+
     private readonly object gate = new();
     private readonly Dictionary<Guid, Invocation> running = [];
 
@@ -85,8 +88,12 @@ public sealed class CodexNamedAgentRuntime
             }
             ct.ThrowIfCancellationRequested();
             attempted = true;
-            if (!await storage.AuthorizeWakeAsync(root, request.ThreadId, request.ClaimId, request.TurnId,
-                    request.OwnerId, ct).ConfigureAwait(false))
+            var granted = storage is ICodexAgentCapacityStorage shared
+                ? await shared.TryReserveWakeAsync(root, request.ThreadId, request.ClaimId, request.TurnId,
+                    request.OwnerId, maximumConcurrentExecutions, ct).ConfigureAwait(false)
+                : await storage.AuthorizeWakeAsync(root, request.ThreadId, request.ClaimId, request.TurnId,
+                    request.OwnerId, ct).ConfigureAwait(false);
+            if (!granted)
                 throw new CodexThreadConflictException();
             grantConfirmed = true;
 
@@ -146,20 +153,22 @@ public sealed class CodexNamedAgentRuntime
 
     /// <summary>Wait for this exact locally registered invocation to end, without polling.
     /// Cancellation cancels only the wait. An unloaded or externally owned turn is returned
-    /// as one durable observation; cross-host waits require the host's event subscription.</summary>
+    /// as one durable observation unless RemoteRevisions follows a recorded running turn.</summary>
     public async Task<CodexNamedAgentExecutionSnapshot> WaitAsync(Guid callerThreadId, Guid threadId,
         Guid turnId, CancellationToken cancellationToken = default)
     {
         await RequireTargetAsync(callerThreadId, threadId, turnId, cancellationToken).ConfigureAwait(false);
         var local = Find(threadId, turnId);
-        return local is null
-            ? await ReadRecordedAsync(threadId, turnId, cancellationToken).ConfigureAwait(false)
-            : await local.Settled.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (local is not null) return await local.Settled.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        CodexNamedAgentExecutionSnapshot? last = null;
+        await foreach (var observed in WatchRecordedAsync(callerThreadId, threadId, turnId, cancellationToken)
+            .ConfigureAwait(false)) last = observed;
+        return last ?? throw new InvalidDataException("Missing durable turn observation.");
     }
 
     /// <summary>Watch an exact local invocation: initial snapshot followed by coalesced changes.
     /// A completed invocation ends the stream; it never follows a replacement turn. If it is
-    /// nonlocal, return one durable observation. Subscribe and capture state atomically.</summary>
+    /// nonlocal, follow running turns only with RemoteRevisions. Subscribe and capture state atomically.</summary>
     public async IAsyncEnumerable<CodexNamedAgentExecutionSnapshot> WatchAsync(Guid callerThreadId, Guid threadId,
         Guid turnId, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -167,7 +176,8 @@ public sealed class CodexNamedAgentRuntime
         var local = Find(threadId, turnId);
         if (local is null)
         {
-            yield return await ReadRecordedAsync(threadId, turnId, cancellationToken).ConfigureAwait(false);
+            await foreach (var observed in WatchRecordedAsync(callerThreadId, threadId, turnId, cancellationToken)
+                .ConfigureAwait(false)) yield return observed;
             yield break;
         }
         CodexNamedAgentExecutionSnapshot? last = null;
@@ -279,6 +289,35 @@ public sealed class CodexNamedAgentRuntime
     {
         lock (gate)
             return running.TryGetValue(threadId, out var invocation) && invocation.Current.TurnId == turnId ? invocation : null;
+    }
+
+    private async IAsyncEnumerable<CodexNamedAgentExecutionSnapshot> WatchRecordedAsync(Guid caller, Guid thread,
+        Guid turn, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var snapshot = await ReadRecordedAsync(thread, turn, ct).ConfigureAwait(false);
+        yield return snapshot;
+        while (RemoteRevisions is { } feed && snapshot.Status == CodexNamedAgentExecutionStatus.Running &&
+               snapshot.ThreadRevision is { } cursor)
+        {
+            var revision = await feed.WaitForCommitAsync(root, thread, cursor, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (revision is null)
+            {
+                yield return snapshot with { Status = CodexNamedAgentExecutionStatus.Unconfirmed };
+                yield break;
+            }
+            if (revision <= cursor) throw new InvalidDataException("Agent feed did not advance.");
+            await RequireTargetAsync(caller, thread, turn, ct).ConfigureAwait(false);
+            var next = await ReadRecordedAsync(thread, turn, ct).ConfigureAwait(false);
+            if (next.ThreadRevision is not { } actual || actual < revision.Value ||
+                next.Status == CodexNamedAgentExecutionStatus.NotAdmitted || next.OwnerId != snapshot.OwnerId)
+            {
+                yield return snapshot with { Status = CodexNamedAgentExecutionStatus.Unconfirmed };
+                yield break;
+            }
+            snapshot = next;
+            yield return snapshot;
+        }
     }
 
     private async Task<CodexNamedAgentExecutionSnapshot> ReadRecordedAsync(Guid threadId, Guid turnId, CancellationToken ct)
