@@ -365,6 +365,7 @@ public sealed class ThreadRpcTests
                 {
                     "thread/queue/changed" => "ThreadQueueChangedNotification",
                     "thread/goal/updated" => "ThreadGoalUpdatedNotification", "thread/goal/cleared" => "ThreadGoalClearedNotification",
+                    "thread/attachment/updated" => "ThreadAttachmentUpdatedNotification",
                     "thread/section/changed" => "ThreadSectionChangedNotification",
                     "project/changed" => "ProjectChangedNotification",
                     "thread/project/updated" => "ThreadProjectUpdatedNotification",
@@ -1273,6 +1274,45 @@ public sealed class ThreadRpcTests
         Assert.Equal(before.Revision, (await f.Store.ReadAsync(id, ct)).Revision);
         Assert.Empty((await cold.InvokeAsync("thread/loaded/list", Json("{}"), ct)).GetProperty("data").EnumerateArray());
         Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task AttachmentDefaultPagesAndOwnerDiscoveryAreAccountScoped()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        for (var i = 0; i < 26; i++)
+            await host.InvokeAsync("thread/attachment/add", Args(new JsonObject
+            {
+                ["threadId"] = id.ToString(), ["attachmentType"] = "note", ["identityKey"] = "item" + i,
+                ["payload"] = new JsonObject { ["extension"] = i }
+            }), ct);
+        var query = new JsonObject { ["threadId"] = id.ToString() };
+        var page = await host.InvokeAsync("thread/attachment/list", Args(query), ct);
+        var first = page.GetProperty("data").EnumerateArray().ToArray();
+        Assert.Equal(25, first.Length);
+        query["cursor"] = page.GetProperty("nextCursor").GetString();
+        var next = await host.InvokeAsync("thread/attachment/list", Args(query), ct);
+        var last = Assert.Single(next.GetProperty("data").EnumerateArray());
+        Assert.Equal(26, first.Append(last).Select(a => a.GetProperty("payload").GetProperty("extension").GetInt32()).Distinct().Count());
+        Assert.Equal(0, host.NotificationFailures);
+        var saved = await f.Store.ReadAsync(id, ct);
+        var owners = Enumerable.Range(0, 26).Select(_ => saved with { Id = Guid.CreateVersion7() }).ToArray();
+        var foreign = saved with { Id = Guid.CreateVersion7(), AccountId = "other" };
+        var mixed = new CodexThreadRpc(f.Store,
+            _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([foreign, .. owners]), Defaults,
+            (_, _, _) => throw new InvalidOperationException(), (_, _) => Task.CompletedTask);
+        var key = new JsonObject { ["attachmentType"] = "note", ["identityKey"] = "item0" };
+        var matches = await mixed.InvokeAsync("thread/attachmentOwner/list", Args(key), ct);
+        Assert.Equal(25, matches.GetProperty("data").GetArrayLength());
+        key["cursor"] = matches.GetProperty("nextCursor").GetString();
+        var rest = await mixed.InvokeAsync("thread/attachmentOwner/list", Args(key), ct);
+        Assert.Single(rest.GetProperty("data").EnumerateArray());
+        var actual = matches.GetProperty("data").EnumerateArray().Concat(rest.GetProperty("data").EnumerateArray())
+            .Select(t => t.GetProperty("threadId").GetGuid());
+        Assert.Equal(owners.Select(o => o.Id).Order(), actual);
     }
 
     [Fact]

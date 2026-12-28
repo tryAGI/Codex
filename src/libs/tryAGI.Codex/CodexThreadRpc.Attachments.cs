@@ -16,7 +16,7 @@ public sealed partial class CodexThreadRpc
 
     private static int AttachmentLimit(JsonElement p)
     {
-        if (!p.TryGetProperty("limit", out var value) || value.ValueKind == JsonValueKind.Null) return 50;
+        if (!p.TryGetProperty("limit", out var value) || value.ValueKind == JsonValueKind.Null) return 25;
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetUInt32(out var limit)) throw Invalid("Invalid attachment page limit.");
         return (int)Math.Clamp(limit, 1u, 100u);
     }
@@ -88,7 +88,7 @@ public sealed partial class CodexThreadRpc
         {
             var parts = cursor.Split('|');
             if (parts.Length != 3 || parts[0] != id.ToString()
-                || !long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var stamp)
+                || !long.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var stamp)
                 || !Guid.TryParseExact(parts[2], "D", out var attachmentId)) throw Invalid("Invalid attachment cursor.");
             rows = rows.Where(a => a.CreatedAt > stamp || a.CreatedAt == stamp
                 && string.CompareOrdinal(a.Id.ToString(), attachmentId.ToString()) > 0);
