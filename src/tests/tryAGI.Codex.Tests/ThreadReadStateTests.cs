@@ -222,6 +222,61 @@ public sealed class ThreadReadStateTests
     }
 
     [Fact]
+    public async Task RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable()
+    {
+        var f = new Fixture();
+        var host = f.Host();
+        var id = (await f.Create()).Id;
+        Task<JsonElement> Revert(Guid turn) => host.InvokeAsync("thread/revert", Json(new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["beforeTurnId"] = turn.ToString()
+        }.ToJsonString()), Ct);
+        var first = (await f.Finish(id, "completed", "one")).Turns[^1].Id;
+        var second = (await f.Finish(id, "completed", "two")).Turns[^1].Id;
+        var prior = await Read(host, id);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Revert(Guid.NewGuid()));
+        var response = await Revert(second);
+        Assert.Empty(response.GetProperty("thread").GetProperty("turns").EnumerateArray());
+        Assert.True(JsonElement.DeepEquals(prior, await Read(f.Host(), id)));
+        foreach (var name in new[] { "turns", "items" })
+        {
+            var page = await host.InvokeAsync("thread/" + name + "/list", Json(new JsonObject
+            {
+                ["threadId"] = id.ToString(), ["sortDirection"] = "desc",
+                ["cursor"] = response.GetProperty(name + "BackwardsCursor").GetString()
+            }.ToJsonString()), Ct);
+            var retained = Assert.Single(page.GetProperty("data").EnumerateArray());
+            Assert.Equal(first.ToString(), retained.GetProperty(name == "turns" ? "id" : "turnId").GetString());
+        }
+        await Revert(first);
+        var after = await Read(f.Host(), id);
+        Assert.Null(FirstType(after));
+        Assert.NotEqual(Revision(prior), Revision(after));
+        Assert.Equal(second, (await f.Store.ReadAsync(id, Ct)).ReadReceipt?.LastPublishedTurnId);
+        Assert.Single(f.Events, e => e.Method == "thread/readState/changed");
+        var marked = await Set(host, id, Revision(after), "unread");
+        var third = await f.Finish(id, "completed", "three");
+        var before = await Read(host, id);
+        await Revert(third.Turns[^1].Id);
+        Assert.Equal("threadStart", FirstType(marked));
+        Assert.True(JsonElement.DeepEquals(before, await Read(f.Host(), id)));
+        Assert.Equal(3, f.Events.Count(e => e.Method == "thread/reverted"));
+    }
+
+    [Fact]
+    public async Task ActiveGoalSuppressesOrdinaryResultsUntilPaused()
+    {
+        var f = new Fixture();
+        var doc = await f.Create();
+        doc = await f.Store.SetGoalAsync(doc.Id, doc.Revision, "fixture", "active", false, null, null, Ct);
+        doc = await f.Finish(doc.Id, "completed", "progress");
+        Assert.Null(doc.ReadReceipt);
+        doc = await f.Store.SetGoalAsync(doc.Id, doc.Revision, null, "paused", false, null, null, Ct);
+        doc = await f.Finish(doc.Id, "completed", "ready");
+        Assert.Equal(doc.Turns[^1].Id, doc.ReadReceipt?.LastPublishedTurnId);
+    }
+
+    [Fact]
     public async Task NewOwnedTerminalPublishesCommittedReadStateNotification()
     {
         var f = new Fixture();

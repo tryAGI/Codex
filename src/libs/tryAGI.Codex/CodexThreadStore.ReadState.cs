@@ -57,6 +57,22 @@ public sealed partial class CodexThreadStore
         }
     }
 
+    internal Task<CodexThreadDocument> RevertAsync(Guid id, long revision, Guid beforeTurnId, CancellationToken ct)
+        => ChangeAsync(id, revision, thread =>
+        {
+            RequireQueueInputThread(thread);
+            RequireSettledArchiveWriter(thread);
+            var index = Array.FindIndex(thread.Turns, turn => turn.Id == beforeTurnId);
+            if (index < 0) throw new ArgumentException("Unknown revert turn.");
+            var receipt = thread.ReadReceipt;
+            // Retire the exact unread anchor in the same CAS as its suffix. Keep the
+            // delivery key even when the last published turn is no longer visible.
+            if (receipt?.FirstUnreadTurn is { Length: > 0 } anchor &&
+                Array.FindIndex(thread.Turns, index, turn => turn.Id.ToString() == anchor) >= 0)
+                receipt = receipt with { Revision = Guid.NewGuid(), FirstUnreadTurn = null };
+            return thread with { Turns = thread.Turns[..index], ReadReceipt = receipt };
+        }, ct);
+
     private static CodexThreadDocument PublishTerminalReadAttention(CodexThreadDocument thread, CodexStoredTurn turn)
     {
         if (!ReadStateEligible(thread) || thread.ReadReceipt?.LastPublishedTurnId == turn.Id)

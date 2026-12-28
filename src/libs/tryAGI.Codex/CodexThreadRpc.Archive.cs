@@ -14,9 +14,11 @@ public sealed partial class CodexThreadRpc
             throw new CodexThreadRpcException(-32010, "Thread archive transition is in progress.");
     }
 
-    private async Task<JsonElement> ArchiveAsync(JsonElement p, bool archived, CancellationToken ct)
+    private async Task<JsonElement> TransitionAsync(JsonElement p, bool? archived, CancellationToken ct)
     {
-        ValidateFields(p, ["threadId"]);
+        ValidateFields(p, archived is null ? ["threadId", "beforeTurnId"] : ["threadId"]);
+        Guid? cutoff = archived is null ? Id(p, "beforeTurnId") : null;
+        var retired = false;
         var id = Id(p, "threadId");
         if (!archivePending.TryAdd(id, 0)) throw new CodexThreadConflictException();
         try
@@ -31,11 +33,16 @@ public sealed partial class CodexThreadRpc
                     if (Volatile.Read(ref stopping)) throw new CodexThreadRpcException(-32010, "Native thread host is draining.");
                     var before = await store.ReadAsync(id, ct).ConfigureAwait(false);
                     CodexThreadStore.RequireDurableThread(before);
+                    if (cutoff is { } target)
+                    {
+                        CodexThreadStore.RequireQueueInputThread(before);
+                        if (!before.Turns.Any(turn => turn.Id == target)) throw Invalid("Unknown revert turn.");
+                    }
                     if (archived == (before.ArchivedAt is not null))
-                        throw Invalid(archived ? "Thread is already archived." : "Thread is not archived.");
+                        throw Invalid(archived == true ? "Thread is already archived." : "Thread is not archived.");
                     EnsureArchiveVoiceSettled(before);
                     active.TryGetValue(id, out running);
-                    if (!archived && running is not null)
+                    if (archived == false && running is not null)
                         throw new CodexThreadConflictException();
                     if (before.Turns.LastOrDefault() is { Status: "inProgress" } live && running?.Id != live.Id)
                         throw new CodexThreadRpcException(-32010, "Thread has a foreign or unreconciled execution owner.");
@@ -50,7 +57,7 @@ public sealed partial class CodexThreadRpc
                 ct.ThrowIfCancellationRequested();
                 running.Control.Interrupt();
                 try { await running.Completion.WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false); }
-                catch (TimeoutException) { throw new CodexThreadRpcException(-32010, "Thread shutdown is unconfirmed; archive was not committed."); }
+                catch (TimeoutException) { throw new CodexThreadRpcException(-32010, "Thread shutdown is unconfirmed; transition was not committed."); }
             }
 
             CodexThreadDocument updated;
@@ -64,21 +71,58 @@ public sealed partial class CodexThreadRpc
                     var current = await store.ReadAsync(id, ct).ConfigureAwait(false);
                     EnsureArchiveVoiceSettled(current);
                     if (active.ContainsKey(id) || current.Turns.LastOrDefault()?.Status == "inProgress")
-                        throw new CodexThreadRpcException(-32010, "Thread execution has not settled; archive transition was not committed.");
-                    updated = archived
-                        ? await store.ArchiveAsync(id, current.Revision, ct).ConfigureAwait(false)
-                        : await store.UnarchiveAsync(id, current.Revision, ct).ConfigureAwait(false);
-                    loaded.TryRemove(id, out _);
+                        throw new CodexThreadRpcException(-32010, "Thread execution has not settled; transition was not committed.");
+                    if (cutoff is { } target)
+                    {
+                        updated = await store.RevertAsync(id, current.Revision, target, ct).ConfigureAwait(false);
+                        retired = current.ReadReceipt?.Revision != updated.ReadReceipt?.Revision;
+                        loaded.TryAdd(id, 0);
+                    }
+                    else
+                    {
+                        updated = archived == true
+                            ? await store.ArchiveAsync(id, current.Revision, ct).ConfigureAwait(false)
+                            : await store.UnarchiveAsync(id, current.Revision, ct).ConfigureAwait(false);
+                        loaded.TryRemove(id, out _);
+                    }
                 }
                 finally { admission.Release(); }
             }
             finally { realtimeAdmission.Release(); }
 
-            await EmitAsync(archived ? "thread/archived" : "thread/unarchived",
+            if (cutoff is not null)
+            {
+                if (retired && updated.ReadReceipt?.LastPublishedTurnId is { } last)
+                    await NotifyTerminalReadStateAsync(updated, last).ConfigureAwait(false);
+                await EmitAsync("thread/reverted", new JsonObject { ["threadId"] = id.ToString() }).ConfigureAwait(false);
+                return RevertedThread(updated);
+            }
+            await EmitAsync(archived == true ? "thread/archived" : "thread/unarchived",
                 new JsonObject { ["threadId"] = id.ToString() }).ConfigureAwait(false);
-            return archived ? Json("{}") : Element(new JsonObject { ["thread"] = Thread(updated, false) });
+            return archived == true ? Json("{}") : Element(new JsonObject { ["thread"] = Thread(updated, false) });
         }
         finally { archivePending.TryRemove(id, out _); }
+    }
+
+    private JsonElement RevertedThread(CodexThreadDocument thread)
+    {
+        // Use the same inclusive reverse anchors and filter scope as the history lists.
+        var query = Element(new JsonObject { ["threadId"] = thread.Id.ToString(), ["sortDirection"] = "asc" });
+        string? Cursor(string method, string? anchor) => anchor is null ? null :
+            Page(method, query, [(anchor, null)]).GetProperty("backwardsCursor").GetString();
+        string? lastItem = null;
+        foreach (var turn in thread.Turns.Reverse())
+        {
+            if (Items(turn).LastOrDefault()?["id"] is not JsonValue identity) continue;
+            lastItem = turn.Id + ":" + identity.GetValue<string>();
+            break;
+        }
+        return Element(new JsonObject
+        {
+            ["thread"] = Thread(thread, false),
+            ["turnsBackwardsCursor"] = Cursor("turns:" + thread.Id, thread.Turns.LastOrDefault()?.Id.ToString()),
+            ["itemsBackwardsCursor"] = Cursor("items:" + thread.Id + ":", lastItem)
+        });
     }
 
     private void EnsureArchiveVoiceSettled(CodexThreadDocument thread)

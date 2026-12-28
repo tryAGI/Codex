@@ -66,7 +66,7 @@ public sealed partial class CodexThreadRpc(
     private bool stopping;
     /// <summary>Returns <see langword="true"/> for the thread and turn methods this host serves.</summary>
     public static bool Handles(string method) => method is "thread/start" or "thread/resume" or "thread/fork"
-        or "thread/list" or "thread/loaded/list" or "thread/read" or "thread/turns/list" or "thread/items/list" or "thread/items/read" or "thread/name/set" or "thread/metadata/update" or "thread/archive" or "thread/unarchive" or "thread/delete" or "thread/readState/update"
+        or "thread/list" or "thread/loaded/list" or "thread/read" or "thread/turns/list" or "thread/items/list" or "thread/items/read" or "thread/name/set" or "thread/metadata/update" or "thread/revert" or "thread/archive" or "thread/unarchive" or "thread/delete" or "thread/readState/update"
         or "thread/queue/add" or "thread/queue/list" or "thread/queue/update" or "thread/queue/delete" or "thread/queue/reorder" or "thread/queue/start"
         or "thread/goal/set" or "thread/goal/get" or "thread/goal/clear"
         or "thread/attachment/add" or "thread/attachment/list" or "thread/attachment/remove" or "thread/attachmentOwner/list"
@@ -101,8 +101,9 @@ public sealed partial class CodexThreadRpc(
                 "thread/items/read" => await ReadItemsAsync(p, ct).ConfigureAwait(false),
                 "thread/name/set" => await SetNameAsync(p, ct).ConfigureAwait(false),
                 "thread/metadata/update" => await UpdateMetadataAsync(p, ct).ConfigureAwait(false),
-                "thread/archive" => await ArchiveAsync(p, true, ct).ConfigureAwait(false),
-                "thread/unarchive" => await ArchiveAsync(p, false, ct).ConfigureAwait(false),
+                "thread/revert" => await TransitionAsync(p, null, ct).ConfigureAwait(false),
+                "thread/archive" => await TransitionAsync(p, true, ct).ConfigureAwait(false),
+                "thread/unarchive" => await TransitionAsync(p, false, ct).ConfigureAwait(false),
                 "thread/delete" => await DeleteThreadAsync(p, ct).ConfigureAwait(false),
                 "thread/readState/update" => await UpdateReadStateAsync(p, ct).ConfigureAwait(false),
                 "thread/queue/add" or "thread/queue/list" or "thread/queue/update" or "thread/queue/delete" or "thread/queue/reorder" or "thread/queue/start"

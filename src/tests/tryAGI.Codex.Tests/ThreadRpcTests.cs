@@ -9,6 +9,26 @@ namespace tryAGI.Codex.Tests;
 public sealed class ThreadRpcTests
 {
     [Fact]
+    public async Task RevertPreservesDeliveryKeyUsingExactSnapshot()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new ThreadMutationStorageTests.Storage();
+        var store = new CodexThreadStore(storage, "account");
+        var doc = await store.CreateAsync(Guid.NewGuid(), Json("{}"), ct);
+        var turn = Guid.NewGuid();
+        doc = await store.StartTurnAsync(doc.Id, doc.Revision, turn, "runner", [], cancellationToken: ct);
+        doc = await store.CompleteAsync(doc.Id, doc.Revision, turn, "runner", "failed", [], ct);
+        storage.InvalidateNextSnapshot = true;
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() => store.RevertAsync(doc.Id, doc.Revision, turn, ct));
+        Assert.Single((await store.ReadAsync(doc.Id, ct)).Turns);
+        var result = await store.RevertAsync(doc.Id, doc.Revision, turn, ct);
+        Assert.Empty(result.Turns);
+        Assert.Null(result.ReadReceipt?.FirstUnreadTurn);
+        Assert.Equal(turn, result.ReadReceipt?.LastPublishedTurnId);
+        Assert.NotEqual(doc.ReadReceipt?.Revision, result.ReadReceipt?.Revision);
+    }
+
+    [Fact]
     public async Task GoalClockAndInferenceKeepTheOriginalMutationSnapshot()
     {
         var ct = TestContext.Current.CancellationToken;
