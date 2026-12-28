@@ -18,6 +18,26 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadArchiveResponse\", sent: False)"
         ],
         "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+      },
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Archive.cs::CodexThreadRpc.TransitionGraphAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_and_unarchive_spawned_descendants",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_descendant_archive_fails",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
+        ],
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/unarchive": {
@@ -35,6 +55,26 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadUnarchiveResponse\", definition: \"ThreadUnarchiveResponse\", sent: False)"
         ],
         "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+      },
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Archive.cs::CodexThreadRpc.TransitionGraphAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_and_unarchive_spawned_descendants",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_descendant_archive_fails",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
+        ],
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/name/set": {
@@ -52,6 +92,24 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadSetNameResponse\", sent: False)"
         ],
         "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+      },
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SetNameAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.NamedEmptyPaginatedThreadResumesImmediatelyAndExecutesAfterRestart"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_loaded_threads",
+          "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_not_loaded_threads"
+        ],
+        "rationale": "Durable names and loaded or unloaded two-consumer delivery are exercised via a host callback. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/archived": {
@@ -68,6 +126,26 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadArchivedNotification\", sent: False)"
         ],
         "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+      },
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Archive.cs::CodexThreadRpc.TransitionGraphAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_and_unarchive_spawned_descendants",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_descendant_archive_fails",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
+        ],
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/unarchived": {
@@ -84,6 +162,26 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadUnarchivedNotification\", sent: False)"
         ],
         "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+      },
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Archive.cs::CodexThreadRpc.TransitionGraphAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_and_unarchive_spawned_descendants",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_descendant_archive_fails",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_succeeds_when_spawned_descendant_is_missing",
+          "codex-rs/app-server/tests/suite/v2/thread_archive.rs::thread_archive_rejects_owned_unmaterialized_paginated_descendant"
+        ],
+        "rationale": "Subtree admission precedes drain. Only confirmed changes emit notices. Host admission must fence topology and foreign writers. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/closed": {
@@ -116,6 +214,24 @@
           "src/tests/tryAGI.Codex.Tests/AppServerModelSchemaTests.cs::AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNameNotification\", definition: \"ThreadNameUpdatedNotification\", sent: False)"
         ],
         "rationale": "Typed method name present in the 0.180.0 export. References identify the original contract implementation only. Runtime and test evidence require a new observation."
+      },
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.SetNameAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.NamedEmptyPaginatedThreadResumesImmediatelyAndExecutesAfterRestart"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_loaded_threads",
+          "codex-rs/app-server/tests/suite/v2/thread_name_websocket.rs::thread_name_updated_broadcasts_for_not_loaded_threads"
+        ],
+        "rationale": "Durable names and loaded or unloaded two-consumer delivery are exercised via a host callback. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
     },
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/read": {
@@ -476,6 +592,148 @@
           "codex-rs/app-server/tests/suite/v2/thread_attachments.rs::thread_attachments_support_unloaded_listing_and_idempotent_attachment"
         ],
         "rationale": "Owner discovery checks account visibility before paging. Native dispatch and fixture only. Host transactions, transport delivery and independent runtime equivalence remain separate checks."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/delete": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Deletion.cs::CodexThreadRpc.DeleteThreadAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadDeletionTests.cs::ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember",
+          "src/tests/tryAGI.Codex.Tests/ThreadDeletionTests.cs::ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization",
+          "src/tests/tryAGI.Codex.Tests/ThreadDeletionTests.cs::ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_deletes_spawned_descendants",
+          "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_preflights_external_fork_references_for_spawned_subtrees",
+          "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_removes_persisted_boards_even_with_agent_feature_disabled"
+        ],
+        "rationale": "Destructive authorization and revalidation precede child-first deletion. Board cleanup belongs to the same host transaction. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/deleted": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Deletion.cs::CodexThreadRpc.DeleteThreadAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadDeletionTests.cs::ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember",
+          "src/tests/tryAGI.Codex.Tests/ThreadDeletionTests.cs::ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization",
+          "src/tests/tryAGI.Codex.Tests/ThreadDeletionTests.cs::ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_deletes_spawned_descendants",
+          "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_preflights_external_fork_references_for_spawned_subtrees",
+          "codex-rs/app-server/tests/suite/v2/thread_delete.rs::thread_delete_removes_persisted_boards_even_with_agent_feature_disabled"
+        ],
+        "rationale": "Destructive authorization and revalidation precede child-first deletion. Board cleanup belongs to the same host transaction. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/metadata/update": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Metadata.cs::CodexThreadRpc.UpdateMetadataAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.GitMetadataPatchesPreserveOmittedFieldsAndClearExplicitNulls",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_metadata_update.rs::thread_metadata_update_patches_git_branch_and_returns_updated_thread",
+          "codex-rs/app-server/tests/suite/v2/thread_metadata_update.rs::thread_metadata_update_can_clear_stored_git_fields"
+        ],
+        "rationale": "Patch presence, explicit clearing and account ownership are covered. This does not test Rust SQLite index repair. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/readState/update": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.ReadState.cs::CodexThreadRpc.UpdateReadStateAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadReadStateTests.cs::ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead",
+          "src/tests/tryAGI.Codex.Tests/ThreadReadStateTests.cs::ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_methods_require_experimental_capability",
+          "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_tracks_terminal_activity_and_reverted_history"
+        ],
+        "rationale": "Capability checks, revision-bound updates and terminal notifications are covered. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/readState/changed": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.ReadState.cs::CodexThreadRpc.UpdateReadStateAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadReadStateTests.cs::ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead",
+          "src/tests/tryAGI.Codex.Tests/ThreadReadStateTests.cs::ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_methods_require_experimental_capability",
+          "codex-rs/app-server/tests/suite/v2/thread_read_state.rs::read_state_tracks_terminal_activity_and_reverted_history"
+        ],
+        "rationale": "Capability checks, revision-bound updates and terminal notifications are covered. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/revert": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Archive.cs::CodexThreadRpc.TransitionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadReadStateTests.cs::ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_revert.rs::thread_revert_replaces_paginated_history_before_turn"
+        ],
+        "rationale": "Revert validates the cutoff, retains history and emits after commit. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/reverted": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "443bbeeafefbd070f397566aaf07ded997d3c911",
+        "ownerIssue": 68,
+        "scope": "native-dispatch",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Archive.cs::CodexThreadRpc.TransitionAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadReadStateTests.cs::ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable",
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/thread_revert.rs::thread_revert_replaces_paginated_history_before_turn"
+        ],
+        "rationale": "Revert validates the cutoff, retains history and emits after commit. Native dispatch and test adapters only. External storage, network delivery and independent behavioral equivalence need separate evidence."
       }
     }
   }
