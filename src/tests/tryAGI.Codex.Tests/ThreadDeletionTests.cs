@@ -23,6 +23,7 @@ public sealed class ThreadDeletionTests
         private readonly HashSet<Guid> tombstones = [];
         private readonly HashSet<Guid> foreignWriters = [];
         private long graphRevision;
+        internal HashSet<Guid> BoardReferences { get; } = [];
         internal int DeleteCalls;
         internal Exception? LostAcknowledgement;
         internal Action? BeforeCommit;
@@ -118,6 +119,7 @@ public sealed class ThreadDeletionTests
                 {
                     rows.Remove(target.ThreadId);
                     parents.Remove(target.ThreadId);
+                    BoardReferences.Remove(target.ThreadId);
                     tombstones.Add(target.ThreadId);
                 }
                 graphRevision++;
@@ -172,6 +174,7 @@ public sealed class ThreadDeletionTests
         var graphOnly = Guid.NewGuid();
         var unrelated = await f.Create();
         f.Database.Spawn(root.Id, child.Id);
+        f.Database.BoardReferences.UnionWith([root.Id, child.Id, graphOnly, unrelated.Id]);
         f.Database.Spawn(child.Id, graphOnly);
         await f.Store.ArchiveAsync(child.Id, child.Revision, Ct);
         var host = f.Host();
@@ -187,6 +190,7 @@ public sealed class ThreadDeletionTests
         Assert.NotNull(approved);
         Assert.Equal("account", approved.AccountId);
         Assert.Equal(new[] { graphOnly, child.Id, root.Id }, approved.Targets.Select(target => target.ThreadId));
+        Assert.Equal(unrelated.Id, Assert.Single(f.Database.BoardReferences));
         Assert.Null(approved.Targets[0].Revision);
         Assert.Equal(new[] { graphOnly, child.Id, root.Id }, f.Deleted);
         Assert.Equal(1, f.Database.DeleteCalls);
@@ -263,6 +267,7 @@ public sealed class ThreadDeletionTests
         var root = await f.Create();
         var host = f.Host();
         host.EnableThreadDeletion((_, _) => Task.FromResult(true));
+        f.Database.BoardReferences.Add(root.Id);
         f.Database.BeforeCommit = () => f.Database.ClaimForeign(root.Id);
         var raced = await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/delete", Args(root.Id), Ct));
         Assert.Equal(-32009, raced.Code);
@@ -271,12 +276,14 @@ public sealed class ThreadDeletionTests
         Assert.Equal(root.Revision, (await f.Store.ReadAsync(root.Id, Ct)).Revision);
 
         var other = await f.Create();
+        f.Database.BoardReferences.Add(other.Id);
         f.Database.BeforeCommit = null;
         f.Database.LostAcknowledgement = nonIoFailure
             ? new InvalidOperationException("Lost durable commit acknowledgement.")
             : new IOException("Lost durable commit acknowledgement.");
         var uncertain = await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/delete", Args(other.Id), Ct));
         Assert.Equal(-32010, uncertain.Code);
+        Assert.Equal(root.Id, Assert.Single(f.Database.BoardReferences));
         Assert.Equal(2, f.Database.DeleteCalls);
         Assert.Empty(f.Deleted);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => f.Store.ReadAsync(other.Id, Ct));

@@ -4,6 +4,22 @@ namespace tryAGI.Codex;
 
 public sealed partial class CodexThreadStore
 {
+    internal async Task<(IReadOnlyList<Guid> Children, IAsyncDisposable? Lease)> BeginArchiveAsync(
+        Guid root, CancellationToken ct)
+    {
+        if (!SupportsSpawnGraph) return ([], null);
+        var graph = await ReadSpawnGraphAsync(root, ct).ConfigureAwait(false);
+        var ids = TraverseSpawnEdges(root, graph.Edges, null);
+        if (storage is not ICodexThreadArchiveStorage owner)
+        {
+            if (ids.Count == 0) return (ids, null);
+            throw new InvalidOperationException("Subtree archive requires host writer admission.");
+        }
+        var lease = await owner.TryAcquireArchiveAsync(graph, ct).ConfigureAwait(false)
+            ?? throw new CodexThreadRpcException(-32600, "Archive subtree has a conflicting writer or graph revision.");
+        return (ids, lease);
+    }
+
     /// <summary>Archives a durable idle thread at the expected revision without deleting history.</summary>
     public Task<CodexThreadDocument> ArchiveAsync(Guid threadId, long expectedRevision, CancellationToken cancellationToken = default)
         => ChangeAsync(threadId, expectedRevision, thread =>

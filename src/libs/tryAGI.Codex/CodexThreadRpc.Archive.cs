@@ -20,6 +20,8 @@ public sealed partial class CodexThreadRpc
         Guid? cutoff = archived is null ? Id(p, "beforeTurnId") : null;
         var retired = false;
         var id = Id(p, "threadId");
+        if (archived is bool archive && store.SupportsSpawnGraph)
+            return await TransitionGraphAsync(id, archive, ct).ConfigureAwait(false);
         if (!archivePending.TryAdd(id, 0)) throw new CodexThreadConflictException();
         try
         {
@@ -102,6 +104,105 @@ public sealed partial class CodexThreadRpc
             return archived == true ? Json("{}") : Element(new JsonObject { ["thread"] = Thread(updated, false) });
         }
         finally { archivePending.TryRemove(id, out _); }
+    }
+
+    private long archiveChildFailures;
+
+    /// <summary>Descendant reads or transitions skipped after recoverable storage failures on this host.</summary>
+    public long ArchiveChildFailures => Interlocked.Read(ref archiveChildFailures);
+
+    private async Task<JsonElement> TransitionGraphAsync(Guid root, bool archive, CancellationToken ct)
+    {
+        var claimed = new List<Guid>();
+        var committed = new List<CodexThreadDocument>();
+        try
+        {
+            var (children, lease) = await store.BeginArchiveAsync(root, ct).ConfigureAwait(false);
+            await using (lease)
+            {
+                foreach (var id in (archive ? children.Reverse() : children.AsEnumerable()).Prepend(root))
+                {
+                    if (!archivePending.TryAdd(id, 0)) throw new CodexThreadConflictException();
+                    claimed.Add(id);
+                }
+
+                var workers = new List<Running>();
+                var pending = new List<Guid>();
+                await realtimeAdmission.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    await admission.WaitAsync(ct).ConfigureAwait(false);
+                    try
+                    {
+                        if (Volatile.Read(ref stopping)) throw new CodexThreadRpcException(-32010, "Native thread host is draining.");
+                        foreach (var id in claimed)
+                        {
+                            active.TryGetValue(id, out var worker);
+                            CodexThreadDocument row;
+                            try { row = await store.ReadAsync(id, ct).ConfigureAwait(false); }
+                            catch (KeyNotFoundException) when (id != root && worker is null && !realtime.ContainsKey(id))
+                            {
+                                continue;
+                            }
+                            catch (IOException) when (id != root && lease is not null && worker is null && !realtime.ContainsKey(id))
+                            {
+                                Interlocked.Increment(ref archiveChildFailures);
+                                continue;
+                            }
+                            CodexThreadStore.RequireDurableThread(row);
+                            EnsureArchiveVoiceSettled(row);
+                            if (row.Turns.LastOrDefault() is { Status: "inProgress" } live && worker?.Id != live.Id)
+                                throw new CodexThreadRpcException(-32010, "Unsettled archive subtree writer.");
+                            if (worker is not null)
+                            {
+                                if (!archive) throw new CodexThreadConflictException();
+                                workers.Add(worker);
+                            }
+                            if (archive != (row.ArchivedAt is not null)) pending.Add(id);
+                            else if (id == root) throw Invalid(archive ? "Thread is already archived." : "Thread is not archived.");
+                        }
+                    }
+                    finally { admission.Release(); }
+                }
+                finally { realtimeAdmission.Release(); }
+
+                ct.ThrowIfCancellationRequested();
+                foreach (var worker in workers) worker.Control.Interrupt();
+                try
+                {
+                    await Task.WhenAll(workers.Select(w => w.Completion)).WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+                }
+                catch (TimeoutException) { throw new CodexThreadRpcException(-32010, "Subtree shutdown is unconfirmed."); }
+
+                foreach (var id in pending)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var row = await store.ReadAsync(id, ct).ConfigureAwait(false);
+                        EnsureArchiveVoiceSettled(row);
+                        if (active.ContainsKey(id)) throw new CodexThreadConflictException();
+                        committed.Add(archive
+                            ? await store.ArchiveAsync(id, row.Revision, ct).ConfigureAwait(false)
+                            : await store.UnarchiveAsync(id, row.Revision, ct).ConfigureAwait(false));
+                        loaded.TryRemove(id, out _);
+                    }
+                    catch (Exception error) when (id != root && error is IOException or KeyNotFoundException or CodexThreadConflictException)
+                    {
+                        // A lost acknowledgement is not proof of commit. Do not replay or emit a receipt.
+                        Interlocked.Increment(ref archiveChildFailures);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            foreach (var id in claimed) archivePending.TryRemove(id, out _);
+            foreach (var row in committed)
+                await EmitAsync(archive ? "thread/archived" : "thread/unarchived",
+                    new JsonObject { ["threadId"] = row.Id.ToString() }).ConfigureAwait(false);
+        }
+        return archive ? Json("{}") : Element(new JsonObject { ["thread"] = Thread(committed[0], false) });
     }
 
     private JsonElement RevertedThread(CodexThreadDocument thread)

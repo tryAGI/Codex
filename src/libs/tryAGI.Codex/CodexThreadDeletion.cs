@@ -29,7 +29,8 @@ public interface ICodexThreadDeletionStorage : ICodexThreadStorage
 
     /// <summary>Atomically revalidate the account, complete subtree, graph revision, all expected
     /// document revisions, external references and writer ownership; then permanently remove all
-    /// target documents, graph state, and owned auxiliary records. False means no deletion occurred.
+    /// target documents, graph state, board references (including graph-only members), and owned auxiliary records.
+    /// Preserve unrelated board references. False means no deletion occurred.
     /// True is permitted only after durable commit. A thrown operation may have committed; do not
     /// retry it blindly. Coordinate compare-exchange creation, fork/spawn and lifecycle ownership
     /// with this transaction so no stale writer or concurrent fork can resurrect a deleted identity

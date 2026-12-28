@@ -92,7 +92,7 @@ public sealed class ThreadRpcTests
             Assert.True(value.TryGetProperty(name.GetString() ?? throw new InvalidDataException(), out _), type + " missing " + name.GetString());
     }
 
-    private sealed class Storage : ICodexProjectDirectoryStorage, ICodexThreadSectionStorage
+    private class Storage : ICodexProjectDirectoryStorage, ICodexThreadSectionStorage
     {
         private readonly object gate = new();
         internal readonly Dictionary<Guid, JsonElement> Rows = [];
@@ -269,7 +269,7 @@ public sealed class ThreadRpcTests
         }
         public Task<JsonElement?> ReadAsync(Guid id, CancellationToken ct)
         { ct.ThrowIfCancellationRequested(); Interlocked.Increment(ref Reads); lock (gate) return Task.FromResult(Rows.TryGetValue(id, out var row) ? (JsonElement?)row.Clone() : null); }
-        public Task<bool> CompareExchangeAsync(Guid id, long? revision, JsonElement next, CancellationToken ct)
+        public virtual Task<bool> CompareExchangeAsync(Guid id, long? revision, JsonElement next, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             lock (gate)
@@ -327,6 +327,108 @@ public sealed class ThreadRpcTests
             return new(HttpStatusCode.OK) { Content = new StringContent(Before(number) + "data: " + completed.ToJsonString() + "\n\n", Encoding.UTF8, "text/event-stream") };
         }
     }
+    private sealed class ArchiveStorage : Storage, ICodexThreadArchiveStorage
+    {
+        internal List<CodexThreadSpawnEdge> Edges { get; } = [];
+        internal Guid? Denied;
+        internal Guid? Fail;
+        internal bool Held;
+
+        public Task<CodexThreadSpawnGraph> ReadSpawnGraphAsync(string account, Guid root, CancellationToken ct)
+            => Task.FromResult(new CodexThreadSpawnGraph(account, root, "1", Edges.ToArray()));
+
+        public Task<bool> CompareExchangeSpawnEdgeAsync(string account, Guid root, string revision,
+            CodexThreadSpawnEdge edge, CancellationToken ct) => throw new NotSupportedException();
+
+        private sealed class Lease(ArchiveStorage owner) : IAsyncDisposable
+        {
+            public ValueTask DisposeAsync()
+            {
+                owner.Held = false;
+                return ValueTask.CompletedTask;
+            }
+        }
+
+        public Task<IAsyncDisposable?> TryAcquireArchiveAsync(CodexThreadSpawnGraph graph, CancellationToken ct)
+        {
+            if (Held || graph.Edges.Any(e => e.ChildThreadId == Denied))
+                return Task.FromResult<IAsyncDisposable?>(null);
+            Held = true;
+            return Task.FromResult<IAsyncDisposable?>(new Lease(this));
+        }
+
+        public override Task<bool> CompareExchangeAsync(Guid id, long? revision, JsonElement next, CancellationToken ct)
+            => Held && Fail == id ? throw new IOException("Unavailable journal.") :
+                base.CompareExchangeAsync(id, revision, next, ct);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(bool failArchive)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new ArchiveStorage();
+        var f = new Fixture(storage);
+        var host = f.Host();
+        var root = await Create(host);
+        var child = await Create(host);
+        var leaf = await Create(host);
+        var missing = Guid.NewGuid();
+        storage.Edges.Add(new(root, child, CodexThreadSpawnEdgeStatus.Closed));
+        storage.Edges.Add(new(child, leaf, CodexThreadSpawnEdgeStatus.Open));
+        storage.Edges.Add(new(leaf, missing, CodexThreadSpawnEdgeStatus.Open));
+        var args = Args(new JsonObject { ["threadId"] = root.ToString() });
+        storage.Denied = missing;
+        var error = await Assert.ThrowsAsync<CodexThreadRpcException>(() => host.InvokeAsync("thread/archive", args, ct));
+        Assert.Equal(-32600, error.Code);
+        Assert.Null((await f.Store.ReadAsync(root, ct)).ArchivedAt);
+        storage.Denied = null;
+        storage.Fail = failArchive ? leaf : null;
+        await host.InvokeAsync("thread/archive", args, ct);
+        Assert.False(storage.Held);
+        Assert.Equal(failArchive ? new[] { root, child } : new[] { root, leaf, child },
+            f.Events.Where(e => e.Method == "thread/archived").Select(e => e.Params.GetProperty("threadId").GetGuid()));
+        storage.Fail = failArchive ? null : child;
+        await host.InvokeAsync("thread/unarchive", args, ct);
+        Assert.False(storage.Held);
+        Assert.Equal(new[] { root, failArchive ? child : leaf },
+            f.Events.Where(e => e.Method == "thread/unarchived").Select(e => e.Params.GetProperty("threadId").GetGuid()));
+        Assert.Equal(failArchive, (await f.Store.ReadAsync(child, ct)).ArchivedAt is null);
+        Assert.Null((await f.Store.ReadAsync(leaf, ct)).ArchivedAt);
+        Assert.Equal(1, host.ArchiveChildFailures);
+    }
+
+    [Fact]
+    public async Task ArchivePreflightsForeignChildBeforeDrainingOwnedTurn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new ArchiveStorage();
+        var f = new Fixture(storage);
+        var host = f.Host();
+        var root = await Create(host);
+        var child = await Create(host);
+        storage.Edges.Add(new(root, child, CodexThreadSpawnEdgeStatus.Open));
+        var entered = Signal();
+        f.Provider.Reply = async (_, token) =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, token);
+            throw new InvalidOperationException("Unreachable");
+        };
+        await host.InvokeAsync("turn/start", Input(child), ct);
+        await entered.Task.WaitAsync(Timeout, ct);
+        var args = Args(new JsonObject { ["threadId"] = root.ToString() });
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => f.Host().InvokeAsync("thread/archive", args, ct));
+        Assert.Null((await f.Store.ReadAsync(root, ct)).ArchivedAt);
+        Assert.Equal("inProgress", Assert.Single((await f.Store.ReadAsync(child, ct)).Turns).Status);
+        await host.InvokeAsync("thread/archive", args, ct).WaitAsync(Timeout, ct);
+        var saved = await f.Store.ReadAsync(child, ct);
+        Assert.NotNull(saved.ArchivedAt);
+        Assert.Equal("interrupted", Assert.Single(saved.Turns).Status);
+        Assert.False(storage.Held);
+    }
+
     private sealed class Fixture
     {
         internal readonly Storage Storage;

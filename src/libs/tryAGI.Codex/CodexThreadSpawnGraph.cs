@@ -40,3 +40,14 @@ public interface ICodexThreadSpawnGraphStorage : ICodexThreadStorage
     Task<bool> CompareExchangeSpawnEdgeAsync(string accountId, Guid rootThreadId, string expectedGraphRevision,
         CodexThreadSpawnEdge edge, CancellationToken cancellationToken);
 }
+
+/// <summary>Account-scoped lifecycle admission for hosts with a durable spawn graph.</summary>
+public interface ICodexThreadArchiveStorage : ICodexThreadSpawnGraphStorage
+{
+    /// <summary>Atomically check the graph revision and every identity (including missing rows).
+    /// Return null on conflict, foreign ownership or an owned live child without a journal.
+    /// Until disposal prevent topology changes, deletion, new writers and child materialization,
+    /// but allow this host's existing workers to drain and its revision-checked writes to finish.
+    /// Never hold a database transaction across callbacks or worker shutdown.</summary>
+    Task<IAsyncDisposable?> TryAcquireArchiveAsync(CodexThreadSpawnGraph graph, CancellationToken cancellationToken);
+}
