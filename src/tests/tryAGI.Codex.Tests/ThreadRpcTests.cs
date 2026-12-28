@@ -9,6 +9,29 @@ namespace tryAGI.Codex.Tests;
 public sealed class ThreadRpcTests
 {
     [Fact]
+    public async Task DispatcherServesRevertAndEmitsCatalogNotification()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var fixture = new Fixture();
+        var host = fixture.Host();
+        var id = await Create(host);
+        var dispatcher = new CodexNativeRpcDispatcher(host);
+        await dispatcher.InvokeAsync("turn/start", Input(id), ct);
+        await fixture.Completed.Task.WaitAsync(Timeout, ct);
+        var turn = Assert.Single((await fixture.Store.ReadAsync(id, ct)).Turns);
+        var result = await dispatcher.InvokeAsync("thread/revert", Args(new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["beforeTurnId"] = turn.Id.ToString()
+        }), ct);
+        RequiredRoot(result, "ThreadRevertResponse");
+        var notification = Assert.Single(fixture.Events, e => e.Method == "thread/reverted");
+        RequiredRoot(notification.Params, "ThreadRevertedNotification");
+        Assert.Equal(id.ToString(), notification.Params.GetProperty("threadId").GetString());
+        Assert.Empty((await fixture.Store.ReadAsync(id, ct)).Turns);
+        Assert.Equal(0, host.NotificationFailures);
+    }
+
+    [Fact]
     public async Task RevertPreservesDeliveryKeyUsingExactSnapshot()
     {
         var ct = TestContext.Current.CancellationToken;
