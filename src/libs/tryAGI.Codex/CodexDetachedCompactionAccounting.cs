@@ -106,6 +106,7 @@ internal sealed class CodexDetachedCompactionObserver(
 {
     private string? requestId;
     private string? requestHash;
+    internal bool RecordedTerminal { get; private set; }
     private readonly CodexGoalInferenceBinding? goalBinding = candidate.CapturedGoalId is { } goalId
         ? new(candidate.ThreadId, goalId, Guid.CreateVersion7()) { GoalThreadId = candidate.DescendantGoal?.RootThreadId }
         : null;
@@ -159,6 +160,7 @@ internal sealed class CodexDetachedCompactionObserver(
             GoalInference = goalBinding, DescendantGoal = candidate.DescendantGoal
         };
         var committed = await store.RecordDetachedCompactionAccountingAsync(candidate.ThreadId, receipt, ct).ConfigureAwait(false);
+        RecordedTerminal = true;
         if (goalBinding?.GoalThreadId is not null)
             _ = await store.AccountDetachedDescendantGoalAsync(committed, id, ct).ConfigureAwait(false);
     }

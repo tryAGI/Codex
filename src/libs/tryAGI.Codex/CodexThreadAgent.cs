@@ -178,9 +178,23 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 using var compactor = clientFactory is null ? new CodexClient(guard, endpoints, usageObserver: accounting)
                     : clientFactory(guard, accounting);
                 if (!compactor.IsBoundTo(guard, accounting)) throw new InvalidOperationException("Compaction client must retain account and budget guards.");
-                var result = await compactor.CompactAsync(options with { RequiredFirstFunction = null,
-                    CompactionAudioAvailability = candidate.AudioAvailability }, candidate.History,
-                    cancellationToken, observeDiagnostics, candidate.ExecutedCallIds).ConfigureAwait(false);
+                CodexCompactionResult result;
+                try
+                {
+                    result = await compactor.CompactAsync(options with { RequiredFirstFunction = null,
+                        CompactionAudioAvailability = candidate.AudioAvailability }, candidate.History,
+                        cancellationToken, observeDiagnostics, candidate.ExecutedCallIds).ConfigureAwait(false);
+                }
+                catch (CodexProtocolException failure) when (candidate.DescendantGoal is null &&
+                    candidate.CapturedGoalId is not null && !cancellationToken.IsCancellationRequested &&
+                    (failure is CodexUsageLimitException || accounting.RecordedTerminal))
+                {
+                    // No new turn exists yet. A failed foreground prerequisite must not wake
+                    // the same generation again. Never infer a stop from admission or transport loss.
+                    await store.StopGoalAfterCompactionAsync(before, failure is CodexUsageLimitException,
+                        cancellationToken).ConfigureAwait(false);
+                    throw;
+                }
                 await guard.GetCredentialsAsync(cancellationToken).ConfigureAwait(false);
                 var latest = await store.ReadAsync(before.Id, cancellationToken).ConfigureAwait(false);
                 if (latest.Revision != before.Revision &&

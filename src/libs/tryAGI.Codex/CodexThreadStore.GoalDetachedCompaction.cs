@@ -2,6 +2,30 @@ namespace tryAGI.Codex;
 
 public sealed partial class CodexThreadStore
 {
+    internal async Task StopGoalAfterCompactionAsync(CodexThreadDocument original, bool limited, CancellationToken ct)
+    {
+        if (original.Goal is not { Status: "active" } goal) return;
+        var current = await ReadForMutationAsync(original.Id, ct).ConfigureAwait(false);
+        if (current.Goal is not { Status: "active" } active || active.Id != goal.Id ||
+            current.Turns.LastOrDefault()?.Status == "inProgress" ||
+            current.Revision != original.Revision && !CodexDetachedCompactionAccounting.OnlyReceiptsAppended(original, current))
+            return;
+        var now = time.GetUtcNow();
+        var next = current with
+        {
+            Revision = checked(current.Revision + 1), UpdatedAt = now,
+            Goal = active with { Status = limited ? "usageLimited" : "blocked", UpdatedAt = now, EmptyContinuationCount = null }
+        };
+        try
+        {
+            await PublishMutationAsync(current, next, ct, CaptureGoalNotice(current, null)).ConfigureAwait(false);
+        }
+        catch (CodexThreadConflictException)
+        {
+            // Never transfer an old failure across a concurrent goal change or turn admission.
+        }
+    }
+
     internal static bool ValidDetachedGoalReceipt(CodexThreadDocument thread, CodexStoredDetachedCompactionReceipt receipt,
         HashSet<Guid> usageIds)
     {

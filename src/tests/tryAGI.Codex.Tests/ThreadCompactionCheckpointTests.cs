@@ -77,6 +77,48 @@ public sealed class ThreadCompactionCheckpointTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(bool replaceGoal)
+    {
+        var (storage, store, original) = await Setup();
+        original = await store.SetGoalAsync(original.Id, original.Revision, "first", null, true, 100, null, Ct);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = new Server(incomplete: true)
+        {
+            CompactionEntered = entered, ReleaseCompaction = release,
+            CompactionUsage = """{"input_tokens":6,"input_tokens_details":{"cached_tokens":6},"output_tokens":2}"""
+        };
+        var budget = new Budget();
+        var agent = new CodexThreadAgent(store, new Credentials(), budget,
+            clientFactory: (credentials, observer) => new CodexClient(credentials, handler: server.Handler(), usageObserver: observer));
+        var turn = Guid.NewGuid();
+        var settings = Settings(original.Id, turn) with { AutomaticCompaction = new() { TokenThreshold = 1 } };
+        var run = agent.RunAsync(original.Id, original.Revision, turn, "owner", settings, [User("next")],
+            (_, _) => throw new InvalidOperationException("Unexpected tool."), cancellationToken: Ct);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            if (replaceGoal)
+            {
+                var cleared = await store.ClearGoalAsync(original.Id, original.Revision, Ct);
+                await store.SetGoalAsync(original.Id, cleared.Thread.Revision, "replacement", null, false, null, null, Ct);
+            }
+        }
+        finally { release.TrySetResult(); }
+        await Assert.ThrowsAsync<CodexProtocolException>(() => run);
+        var restored = await new CodexThreadStore(storage, "account").ReadAsync(original.Id, Ct);
+        Assert.Equal(replaceGoal ? "active" : "blocked", restored.Goal?.Status);
+        Assert.Equal(replaceGoal ? "replacement" : "first", restored.Goal?.Objective);
+        Assert.Equal(replaceGoal ? 0L : 2L, restored.Goal?.TokensUsed);
+        Assert.Single(restored.Turns);
+        Assert.Null(restored.CompactionCheckpoint);
+        Assert.Single(server.Requests);
+        Assert.Equal(1, budget.Incomplete);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task PreTurnDetachedCompactionChargesOnlyCapturedGoalAndPreservesAdoptionFence(bool replaceGoal)
     {
         var (storage, store, original) = await Setup();
@@ -266,7 +308,10 @@ public sealed class ThreadCompactionCheckpointTests
                 }
                 string response;
                 if (compacting && owner.Incomplete)
-                    response = """{"type":"response.incomplete","response":{"id":"incomplete","usage":{"output_tokens":2}}}""";
+                {
+                    var usage = owner.CompactionUsage ?? """{"output_tokens":2}""";
+                    response = """{"type":"response.incomplete","response":{"id":"incomplete","usage":""" + usage + "}}";
+                }
                 else if (compacting)
                 {
                     var count = ++owner.compactionCalls;
