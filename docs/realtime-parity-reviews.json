@@ -3,7 +3,6 @@
   "upstreamCommit": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
   "rows": {
     "rust-test:core/tests/suite/realtime_attachment.rs:attachment_deadline_releases_a_pending_handshake": {
-      "ownerIssue": 50,
       "applicability": "applicable",
       "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.AwaitHandshakeAsync",
@@ -12,9 +11,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "4d9bebbca6d9ae88273a5e09eb7396adcd4dbcb9",
-        "receipt": "docs/realtime-parity-evidence/ci-4d9bebb-52336833938.json",
-        "receiptSha256": "44da4706d5e44947be4934b1568a1d33dda9016b51c9793ac2420ba4a4a12f9d",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: False)",
           "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: True)"
@@ -22,7 +21,6 @@
       }
     },
     "rust-test:core/tests/suite/realtime_misalignment.rs:misalignment_retires_late_voice_handoff_before_it_starts_a_turn": {
-      "ownerIssue": 50,
       "applicability": "applicable",
       "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator.RouteOnceAsync",
@@ -31,14 +29,261 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "4d9bebbca6d9ae88273a5e09eb7396adcd4dbcb9",
-        "receipt": "docs/realtime-parity-evidence/ci-4d9bebb-52336833938.json",
-        "receiptSha256": "44da4706d5e44947be4934b1568a1d33dda9016b51c9793ac2420ba4a4a12f9d",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
         "cases": [
           "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"misalignment_policy_violation\", retired: True)",
           "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"other_forbidden\", retired: False)"
         ]
       }
+    },
+    "rust-test:core/tests/suite/realtime_attachment.rs:initiated_sideband_backpressure_keeps_events_and_lifecycle_live": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator.RunCoreAsync",
+      "test": "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs::ThreadAgentTests.FullSidebandOutputStillAllowsInboundEventsEndAndReplacementDetach",
+      "rationale": "Host queues start occupied. A write barrier and 64 queued requests prove saturation. Both sessions observe input before end or detach, and no blocked output escapes. The SDK controller is session-bound, so mismatched detach cannot be submitted and the host retains both channel ends.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.ThreadAgentTests.FullSidebandOutputStillAllowsInboundEventsEndAndReplacementDetach"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_from_ws_base_defaults_to_ws_path": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.RealtimeSocketUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.SecureWebSocketBaseDefaultsToRealtimePath",
+      "rationale": "WSS root, default V1 path, quicksilver intent and realtime-test-model.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.SecureWebSocketBaseDefaultsToRealtimePath"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_from_v1_base_appends_realtime_path": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.RealtimeSocketUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.LegacyV1BaseAppendsRealtimePath",
+      "rationale": "HTTPS v1 base maps to WSS with quicksilver intent and snapshot model.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.LegacyV1BaseAppendsRealtimePath"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_from_nested_v1_base_appends_realtime_path": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.RealtimeSocketUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.LegacyNestedV1BaseAppendsRealtimePath",
+      "rationale": "Preserve the nested openai/v1 path when appending realtime.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.LegacyNestedV1BaseAppendsRealtimePath"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:frameless_websocket_url_rewrites_existing_realtime_path": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.RealtimeSocketUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.FramelessRewritesExistingRealtimePathAndPreservesQuery",
+      "rationale": "V3 rewrites realtime to live while retaining foo=bar and appending the model.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.FramelessRewritesExistingRealtimePathAndPreservesQuery"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_for_call_id_joins_existing_realtime_session": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.SidebandUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.V2ExistingCallUsesCallIdAndNoModelOrIntent",
+      "rationale": "V2 existing call uses only call_id=rtc_test.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.V2ExistingCallUsesCallIdAndNoModelOrIntent"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:frameless_websocket_url_rejects_dot_only_call_ids": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.SidebandUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths",
+      "rationale": "Both single and double dot IDs fail before sideband construction. The SDK also rejects path separators.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths(id: \".\")",
+          "tryAGI.Codex.Tests.RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths(id: \"..\")",
+          "tryAGI.Codex.Tests.RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths(id: \"../../admin\")"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_preserves_existing_realtime_path_and_extra_query_params": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.RealtimeSocketUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RealtimeSocketParityTests.cs::RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence",
+      "rationale": "V1 fixture checks foo, reserved intent, model and appended trace in order.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v1\", expected: \"wss://example.com/v1/realtime?foo=bar&intent=quick\"···)",
+          "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v2\", expected: \"wss://example.com/v1/realtime?foo=bar&model=snapsh\"···)",
+          "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v3\", expected: \"wss://example.com/v1/live?foo=bar&model=snapshot&t\"···)"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_omits_intent_for_realtime_v2_conversational_mode": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.RealtimeSocketUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RealtimeSocketParityTests.cs::RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence",
+      "rationale": "V2 conversational fixture checks foo, model and trace with no reserved intent.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v1\", expected: \"wss://example.com/v1/realtime?foo=bar&intent=quick\"···)",
+          "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v2\", expected: \"wss://example.com/v1/realtime?foo=bar&model=snapsh\"···)",
+          "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v3\", expected: \"wss://example.com/v1/live?foo=bar&model=snapshot&t\"···)"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_call.rs:accepts_uuid_call_id_from_location": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.CallId",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.LocationAcceptsExactRustUuid",
+      "rationale": "Exact v7 UUID extracted from Location.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.LocationAcceptsExactRustUuid"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_call.rs:rejects_location_without_call_id": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.CallId",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.LocationWithoutCallIdIsRejected",
+      "rationale": "A calls endpoint with no ID raises a protocol error.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityRoutingTests.LocationWithoutCallIdIsRejected"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_call.rs:sends_sdp_offer_as_raw_body": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexClient.cs::CodexClient.CreateRealtimeCallFromSdpAsync",
+      "test": "src/tests/tryAGI.Codex.Tests/RealtimeApiCallTests.cs::RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery",
+      "rationale": "Mock API verifies POST route, Bearer credentials, application/sdp, exact offer bytes, answer and Location.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: False, uri: \"https://chatgpt.com/backend-api/codex/realtime/cal\"···, location: \"/v1/realtime/calls/calls/rtc_backend_test\", callId: \"rtc_backend_test\")",
+          "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/calls/12345678-abcd-4321-aabc-1\"···, callId: \"12345678-abcd-4321-aabc-123456789abc\")",
+          "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/rtc_test\", callId: \"rtc_test\")"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_call.rs:extracts_call_id_from_forwarded_backend_location": {
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexClient.cs::CodexClient.CreateRealtimeCallFromSdpAsync",
+      "test": "src/tests/tryAGI.Codex.Tests/RealtimeApiCallTests.cs::RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery",
+      "rationale": "Mock ChatGPT backend verifies raw POST, answer SDP and call ID behind the doubled calls path.",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "csharpCommit": "26370b459f2b6e7b3b34b7350c4a07d18aa9f75c",
+        "receipt": "docs/realtime-parity-evidence/ci-26370b4-52350018083.json",
+        "receiptSha256": "caf8ca64e781a9be1cea31c6fb6df96111826100035b299744b76478adc53396",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: False, uri: \"https://chatgpt.com/backend-api/codex/realtime/cal\"···, location: \"/v1/realtime/calls/calls/rtc_backend_test\", callId: \"rtc_backend_test\")",
+          "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/calls/12345678-abcd-4321-aabc-1\"···, callId: \"12345678-abcd-4321-aabc-123456789abc\")",
+          "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/rtc_test\", callId: \"rtc_test\")"
+        ]
+      }
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:frameless_websocket_url_encodes_call_id_as_one_path_segment": {
+      "applicability": "applicable",
+      "status": "divergent",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.SidebandUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths",
+      "rationale": "Rust percent-encodes the slashes in ../../admin. C# rejects path separators in call identifiers.",
+      "evidence": null
+    },
+    "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_from_http_base_defaults_to_ws_path": {
+      "applicability": "applicable",
+      "status": "divergent",
+      "implementation": "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs::CodexRealtimeProtocol.RealtimeSocketUri",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityRoutingTests.cs::RustParityRoutingTests.UnencryptedRealtimeEndpointsAreRejectedBeforeTransport",
+      "rationale": "Rust accepts the HTTP loopback fixture and returns ws. C# requires a secure endpoint even on loopback.",
+      "evidence": null
     }
   },
   "scenarios": [
