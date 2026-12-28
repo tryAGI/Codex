@@ -1189,7 +1189,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:collaborationMode/list": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
+        "reviewedCommit": "11470690301b5544737a652e40c66c7989e4b285",
         "rationale": "Native RPC returns ordered Plan and Default masks with explicit nullable fields and no developer text. Compared with the isolated Rust 0.180.0 experimental App Server list result. No inference or storage required.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -1204,9 +1204,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-          "receipt": "docs/global-parity-evidence/1a2ed120722301283f398a5904d030c0ce6ed283-collaboration.json",
-          "receiptSha256": "f5401a6c4bc4c464e0b157fb0eb25de76d1c327ef02664ea18d6f5ce0bb23bc8",
+          "csharpCommit": "11470690301b5544737a652e40c66c7989e4b285",
+          "receipt": "docs/global-parity-evidence/11470690301b5544737a652e40c66c7989e4b285-collaboration.json",
+          "receiptSha256": "dcde45caa71bd8609c3e55599130c71d29694ea055d68a45cc1ba4609448c2c8",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationListMatchesRustPresetOrderAndNullableWireFields"
           ]
@@ -1215,30 +1215,36 @@
     },
     "crate:codex-rs/collaboration-mode-templates/Cargo.toml:codex-collaboration-mode-templates": {
       "native-sdk": {
-        "status": "source-reviewed",
-        "reviewedCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-        "rationale": "Independent guidance covers Plan and Default, alias transitions, model-specific initial and selected guidance, empty catalog overrides, disabled instructions and unset effort through resume. Local Rust 0.180.0 Responses fixture confirmed model and reasoning transitions. This does not certify bundled prompt equivalence or tool-dependent guidance.",
+        "status": "passed",
+        "reviewedCommit": "11470690301b5544737a652e40c66c7989e4b285",
+        "rationale": "Independent guidance covers Plan and Default, alias transitions, model-specific initial and selected guidance, empty catalog overrides, disabled instructions and unset effort through resume. Local Rust 0.180.0 Responses fixture confirmed model and reasoning transitions. All four combinations of advertised checklist and user-input tools are checked, including catalog text preservation. Behavioral scope only. Wording is independently authored, and this is not a live model or Rust interop certification.",
         "ownerIssue": 96,
         "scope": "native-behavior",
         "implementation": [
+          "src/libs/tryAGI.Codex/CodexThreadRpc.Collaboration.cs::BuiltinGuidance",
           "src/libs/tryAGI.Codex/CodexThreadRpc.Collaboration.cs::ResolveCollaboration",
           "src/libs/tryAGI.Codex/CodexThreadRpc.Collaboration.cs::CollaborationInstructions",
           "src/libs/tryAGI.Codex/CodexThreadRpc.Configuration.cs::EffectiveEffort",
           "src/libs/tryAGI.Codex/CodexThreadRpc.Configuration.cs::RecordTurnConfiguration"
         ],
         "test": [
+          "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText",
           "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced",
           "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements",
           "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance",
           "src/tests/tryAGI.Codex.Tests/ThreadRpcTests.cs::ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches"
         ],
-        "testEvidence": {
+        "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-          "receipt": "docs/global-parity-evidence/1a2ed120722301283f398a5904d030c0ce6ed283-collaboration.json",
-          "receiptSha256": "f5401a6c4bc4c464e0b157fb0eb25de76d1c327ef02664ea18d6f5ce0bb23bc8",
+          "csharpCommit": "11470690301b5544737a652e40c66c7989e4b285",
+          "receipt": "docs/global-parity-evidence/11470690301b5544737a652e40c66c7989e4b285-collaboration.json",
+          "receiptSha256": "dcde45caa71bd8609c3e55599130c71d29694ea055d68a45cc1ba4609448c2c8",
           "cases": [
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: False, questions: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: False, questions: True)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: True, questions: False)",
+            "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: True, questions: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance(enabled: False)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance(enabled: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"code\")",
@@ -1258,7 +1264,7 @@
     "feature-flag:codex-rs/features/src/lib.rs:collaboration_modes": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
+        "reviewedCommit": "11470690301b5544737a652e40c66c7989e4b285",
         "rationale": "Removed feature in Rust 0.180.0. A boolean false is accepted and cannot gate Plan. Checked with the isolated Rust app server and the native file-backed request fixture.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -1274,9 +1280,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-          "receipt": "docs/global-parity-evidence/1a2ed120722301283f398a5904d030c0ce6ed283-collaboration.json",
-          "receiptSha256": "f5401a6c4bc4c464e0b157fb0eb25de76d1c327ef02664ea18d6f5ce0bb23bc8",
+          "csharpCommit": "11470690301b5544737a652e40c66c7989e4b285",
+          "receipt": "docs/global-parity-evidence/11470690301b5544737a652e40c66c7989e4b285-collaboration.json",
+          "receiptSha256": "dcde45caa71bd8609c3e55599130c71d29694ea055d68a45cc1ba4609448c2c8",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -1289,7 +1295,7 @@
     "config-field:codex-rs/core/config.schema.json:/properties/features/properties/collaboration_modes": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
+        "reviewedCommit": "11470690301b5544737a652e40c66c7989e4b285",
         "rationale": "Removed feature in Rust 0.180.0. A boolean false is accepted and cannot gate Plan. Checked with the isolated Rust app server and the native file-backed request fixture.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -1305,9 +1311,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-          "receipt": "docs/global-parity-evidence/1a2ed120722301283f398a5904d030c0ce6ed283-collaboration.json",
-          "receiptSha256": "f5401a6c4bc4c464e0b157fb0eb25de76d1c327ef02664ea18d6f5ce0bb23bc8",
+          "csharpCommit": "11470690301b5544737a652e40c66c7989e4b285",
+          "receipt": "docs/global-parity-evidence/11470690301b5544737a652e40c66c7989e4b285-collaboration.json",
+          "receiptSha256": "dcde45caa71bd8609c3e55599130c71d29694ea055d68a45cc1ba4609448c2c8",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -1320,7 +1326,7 @@
     "config-field:codex-rs/core/config.schema.json:/properties/include_collaboration_mode_instructions": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
+        "reviewedCommit": "11470690301b5544737a652e40c66c7989e4b285",
         "rationale": "Native file loader and request capture exercise both boolean values with and without a selected work.config.toml. The profile takes precedence. Turning off guidance preserves Plan state.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -1336,9 +1342,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-          "receipt": "docs/global-parity-evidence/1a2ed120722301283f398a5904d030c0ce6ed283-collaboration.json",
-          "receiptSha256": "f5401a6c4bc4c464e0b157fb0eb25de76d1c327ef02664ea18d6f5ce0bb23bc8",
+          "csharpCommit": "11470690301b5544737a652e40c66c7989e4b285",
+          "receipt": "docs/global-parity-evidence/11470690301b5544737a652e40c66c7989e4b285-collaboration.json",
+          "receiptSha256": "dcde45caa71bd8609c3e55599130c71d29694ea055d68a45cc1ba4609448c2c8",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -1351,7 +1357,7 @@
     "config-field:codex-rs/core/config.schema.json:/definitions/ConfigProfile/properties/features/properties/collaboration_modes": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
+        "reviewedCommit": "11470690301b5544737a652e40c66c7989e4b285",
         "rationale": "Removed feature in Rust 0.180.0. A boolean false is accepted and cannot gate Plan. Checked with the isolated Rust app server and the native file-backed request fixture.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -1367,9 +1373,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-          "receipt": "docs/global-parity-evidence/1a2ed120722301283f398a5904d030c0ce6ed283-collaboration.json",
-          "receiptSha256": "f5401a6c4bc4c464e0b157fb0eb25de76d1c327ef02664ea18d6f5ce0bb23bc8",
+          "csharpCommit": "11470690301b5544737a652e40c66c7989e4b285",
+          "receipt": "docs/global-parity-evidence/11470690301b5544737a652e40c66c7989e4b285-collaboration.json",
+          "receiptSha256": "dcde45caa71bd8609c3e55599130c71d29694ea055d68a45cc1ba4609448c2c8",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -1382,7 +1388,7 @@
     "config-field:codex-rs/core/config.schema.json:/definitions/ConfigProfile/properties/include_collaboration_mode_instructions": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
+        "reviewedCommit": "11470690301b5544737a652e40c66c7989e4b285",
         "rationale": "Native file loader and request capture exercise both boolean values with and without a selected work.config.toml. The profile takes precedence. Turning off guidance preserves Plan state.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -1398,9 +1404,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "1a2ed120722301283f398a5904d030c0ce6ed283",
-          "receipt": "docs/global-parity-evidence/1a2ed120722301283f398a5904d030c0ce6ed283-collaboration.json",
-          "receiptSha256": "f5401a6c4bc4c464e0b157fb0eb25de76d1c327ef02664ea18d6f5ce0bb23bc8",
+          "csharpCommit": "11470690301b5544737a652e40c66c7989e4b285",
+          "receipt": "docs/global-parity-evidence/11470690301b5544737a652e40c66c7989e4b285-collaboration.json",
+          "receiptSha256": "dcde45caa71bd8609c3e55599130c71d29694ea055d68a45cc1ba4609448c2c8",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
