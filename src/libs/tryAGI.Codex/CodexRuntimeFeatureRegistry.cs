@@ -137,7 +137,7 @@ public sealed class CodexRuntimeFeatureRegistry
         foreach (var feature in definitions)
         {
             if (!flags.TryGetProperty(feature.Name, out var value)) continue;
-            if (value.ValueKind == JsonValueKind.Object && !value.TryGetProperty("enabled", out value)) continue;
+            if (value.ValueKind == JsonValueKind.Object && !value.TryGetProperty(CodexConfigurationResolver.Toggle(feature.Name), out value)) continue;
             if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 throw new CodexConfigurationWriteException(CodexConfigurationWriteFailure.ConfigValidationError);
             result.Add(feature.Name, value.GetBoolean());

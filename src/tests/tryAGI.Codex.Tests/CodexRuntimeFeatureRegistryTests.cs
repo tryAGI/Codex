@@ -5,6 +5,28 @@ namespace tryAGI.Codex.Tests;
 public sealed class CodexRuntimeFeatureRegistryTests
 {
     [Fact]
+    public void ReloadUsesRootAgentAndCannotRelaxManagedPolicy()
+    {
+        const string key = "send_message_to_user_async";
+        CodexRuntimeFeatureRegistration[] features = [new(key, "stable", false, false)];
+        var registry = new CodexRuntimeFeatureRegistry(features, new("initial", Map(), Map()));
+        var user = new CodexThreadConfigurationLayer(CodexConfigurationLayerKind.User, "user",
+            Json("""{"features":{"send_message_to_user_async":{"root_agent":true,"enabled":false},"future":true}}"""));
+        Assert.True(registry.TryReloadConfiguration("initial", new("one", [user])));
+        var current = registry.Capture();
+        Assert.True(current.IsEnabled(key));
+        Assert.False(current.IsEnabled("future"));
+        var policy = new CodexThreadConfigurationLayer(CodexConfigurationLayerKind.LegacyManagedMdm, "mdm",
+            Json("""{"features":{"send_message_to_user_async":{"root_agent":false}}}"""));
+        var config = new CodexThreadConfigurationSnapshot("two", [user, policy]);
+        Assert.Throws<CodexConfigurationWriteException>(() => registry.TryReloadConfiguration(current.PolicyRevision, config));
+        Assert.Equal(current.PolicyRevision, registry.Capture().PolicyRevision);
+        var managed = new CodexRuntimeFeatureRegistry(features, new("locked", Map(), Map((key, false))));
+        Assert.True(managed.TryReloadConfiguration("locked", config));
+        Assert.False(managed.Capture(Map((key, true))).IsEnabled(key));
+    }
+
+    [Fact]
     public async Task RuntimeUpdatesOnlyAffectRegisteredUpstreamKeysAndPreserveOtherOverrides()
     {
         var ct = TestContext.Current.CancellationToken;
