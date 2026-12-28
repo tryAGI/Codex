@@ -261,14 +261,14 @@ public sealed class NamedAgentSpawnTests
         public Task IncompleteAsync(string id, string model, CancellationToken ct) => Task.CompletedTask;
     }
 
-    private sealed class Handler(List<JsonElement> requests) : HttpMessageHandler
+    private sealed class Handler(List<JsonElement> requests, string? first = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             requests.Add(Json(await request.Content!.ReadAsStringAsync(ct)));
             return new(HttpStatusCode.OK)
             {
-                Content = new StringContent("data: " + Success + "\n\n", Encoding.UTF8, "text/event-stream"),
+                Content = new StringContent("data: " + (requests.Count == 1 ? first ?? Success : Success) + "\n\n", Encoding.UTF8, "text/event-stream"),
             };
         }
     }
@@ -312,6 +312,94 @@ public sealed class NamedAgentSpawnTests
                         ParentThreadId = Root.ToString(), ParentTurnId = ParentTurn.ToString(), RootTurnId = RootTurn.ToString(),
                     },
                 }, (_, _) => throw new InvalidOperationException("No tools"), cancellationToken: Ct);
+    }
+
+    [Theory]
+    [InlineData("pending", "{}", "Wait completed.")]
+    [InlineData("incoming", "{}", "Wait completed.")]
+    [InlineData("steer", "{}", "Wait interrupted by new input.")]
+    [InlineData("timeout", "{\"timeout_ms\":-1}", "Wait timed out.\n\nRequested timeout of -1ms was clamped to the minimum of 20ms.")]
+    [InlineData("maximum", "{\"timeout_ms\":30001}", "timeout_ms must be at most 30000")]
+    [InlineData("invalid", "{\"targets\":[]}", "Expected an optional integer timeout_ms.")]
+    [InlineData("interrupt", "{}", "")]
+    public async Task WaitToolObservesWithoutConsumingInputOrReplaying(string scenario, string args, string expected)
+    {
+        var fixture = new Fixture();
+        var store = fixture.Store;
+        var spawn = await fixture.PrepareAsync();
+        var child = await store.SpawnNamedAgentAsync(spawn, Ct);
+        var settled = await store.SettleAsync(Root, spawn.ExpectedParentRevision, ParentTurn, Owner,
+            "spawn-call", "succeeded", Json("{}"), Ct);
+        var parent = await store.CompleteAsync(Root, settled.Revision, ParentTurn, Owner, "completed", [], Ct);
+        var finished = Assert.IsType<CodexThreadAgentResult>(await fixture.WakeAsync(child, []));
+        Task<CodexAgentMailbox> Deliver() => store.DeliverNamedAgentCompletedResultAsync(Root, child.ThreadId,
+            Id(30), finished.Thread.Revision, 0, Ct);
+        if (scenario == "pending") await Deliver();
+        var tool = new CodexAgentWaitToolV2(store, Root, Root, new(20, 30000, 30000));
+        var wire = System.Text.Json.Nodes.JsonNode.Parse("""{"type":"response.completed","response":{"id":"waiting","model":"parent","output":[{"type":"function_call","name":"wait_agent","id":"request-item","call_id":"wait-call"}]}}""");
+        var call = wire?["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+        call["arguments"] = args;
+        var requests = new List<JsonElement>();
+        var runner = new CodexThreadAgent(store, new Credentials(), new Budget(), clientFactory: (credentials, usage) =>
+            new CodexClient(credentials, handler: new Handler(requests, wire?.ToJsonString()), usageObserver: usage));
+        using var control = new CodexAgentControl();
+        var options = new CodexResponseOptions("parent", "instructions")
+        {
+            Identity = new("session", Root.ToString(), Id(55).ToString()), Tools = tool.Tools,
+        };
+        CodexToolOutput? observed = null;
+        var run = runner.RunAsync(Root, parent.Revision, Id(55), Owner, options,
+            [Json("""{"role":"user","content":"wait"}""")], async (invocation, ct) =>
+            {
+                var wait = tool.ExecuteAsync(invocation, ct);
+                if (scenario is "incoming" or "steer" or "interrupt") Assert.False(wait.IsCompleted);
+                if (scenario == "incoming") await Deliver();
+                if (scenario == "steer") control.Steer([Json("""{"role":"user","content":"new input"}""")]);
+                if (scenario == "interrupt") control.Interrupt();
+                var answer = await wait.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                if (scenario is "pending" or "incoming")
+                {
+                    var queued = await store.ReadAgentMailboxAsync(Root, Root, ct);
+                    Assert.Single(queued.Pending);
+                    Assert.Empty(queued.Receipts);
+                    Assert.Null(queued.Claim);
+                }
+                observed = answer;
+                return answer;
+            }, control: control, cancellationToken: Ct);
+        if (scenario == "interrupt")
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            Assert.Single(requests);
+            Assert.Equal("interrupted", (await store.ReadAsync(Root, Ct)).Turns[^1].Status);
+            return;
+        }
+        var result = await run;
+        Assert.NotNull(observed);
+        Assert.Equal(2, requests.Count);
+        var artifacts = result.Thread.Turns[^1].NativeBackingArtifacts ?? [];
+        if (scenario is "invalid" or "maximum")
+        {
+            Assert.Empty(artifacts);
+            Assert.Equal(CodexToolOutcome.CompletedUnsuccessful, observed.Outcome);
+            Assert.Equal(expected, observed.Text);
+            return;
+        }
+        var output = Json(observed.Text);
+        Assert.Equal(expected, output.GetProperty("message").GetString());
+        Assert.Equal(scenario == "timeout", output.GetProperty("timed_out").GetBoolean());
+        var activity = Assert.Single(artifacts);
+        Assert.Equal("wait-call", activity.ItemId);
+        Assert.NotNull(activity.StartedAtMs);
+        Assert.NotNull(activity.CompletedAtMs);
+        Assert.Equal("completed", activity.Item.GetProperty("status").GetString());
+        if (scenario == "steer") Assert.Contains("new input", requests[1].GetRawText(), StringComparison.Ordinal);
+        if (scenario is "pending" or "incoming")
+        {
+            var box = await store.ReadAgentMailboxAsync(Root, Root, Ct);
+            Assert.Equal(1, fixture.Database.ResultCommits);
+            Assert.Equal(1, box.Pending.Count + box.Receipts.Count);
+        }
     }
 
     [Fact]

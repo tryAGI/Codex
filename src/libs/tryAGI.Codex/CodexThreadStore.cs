@@ -583,7 +583,7 @@ public sealed partial class CodexThreadStore
                 ValidateGoalToolResult(receipt);
                 ValidateGoalToolAttempt(receipt);
             }
-            ValidateNativeBackingArtifacts(turn);
+            ValidateNativeBackingArtifacts(value.Id, turn);
         }
         ValidateGoalExecutionClock(value);
         ValidateRealtimeHandoffTurnInputs(value);

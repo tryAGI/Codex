@@ -66,7 +66,7 @@ public sealed class CodexAgentMessageToolsV2
         },
     };
 
-    private static JsonElement Element(JsonObject value)
+    internal static JsonElement Element(JsonObject value)
     {
         using var document = JsonDocument.Parse(value.ToJsonString());
         return document.RootElement.Clone();

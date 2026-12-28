@@ -48,6 +48,7 @@ public sealed class CodexNativeToolArtifactContext
         finally { gate.Release(); }
     }
 
+    internal CodexAgentControl? SourceControl { get; init; }
     internal CodexThreadStore? SourceStore { get; init; }
     internal CodexToolCall? SourceCall { get; init; }
 

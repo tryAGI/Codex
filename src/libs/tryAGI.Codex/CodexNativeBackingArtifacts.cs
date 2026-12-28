@@ -52,7 +52,7 @@ public sealed partial class CodexThreadStore
             previous?.OutputBoundary ?? turn.Output.Length, stage, item.Clone(),
             previous?.StartedAtMs ?? (stage == CodexNativeArtifactStage.Started ? now : null),
             stage == CodexNativeArtifactStage.Completed ? Math.Max(now, previous?.StartedAtMs ?? now) : null);
-        ValidateNativeArtifact(turn, artifact);
+        ValidateNativeArtifact(threadId, turn, artifact);
         if (previous is not null)
         {
             if (previous.SourceDispatchId != sourceDispatchId || !SameNativeArtifactIdentity(previous.Item, item))
@@ -84,7 +84,7 @@ public sealed partial class CodexThreadStore
             NativeBackingArtifacts = previous is null ? [.. current, artifact] :
                 current.Select(a => a.ItemId == itemId ? artifact : a).ToArray(),
         };
-        ValidateNativeBackingArtifacts(updated);
+        ValidateNativeBackingArtifacts(threadId, updated);
         var next = PromoteRealtimeArtifacts(Replace(before, updated), turn, updated);
         return new(true, await PublishMutationAsync(before, next with
         {
@@ -92,7 +92,7 @@ public sealed partial class CodexThreadStore
         }, cancellationToken).ConfigureAwait(false));
     }
 
-    private static void ValidateNativeBackingArtifacts(CodexStoredTurn turn)
+    private static void ValidateNativeBackingArtifacts(Guid threadId, CodexStoredTurn turn)
     {
         if (turn.NativeBackingArtifacts is not { } artifacts) return;
         if (artifacts.Length > MaximumNativeArtifactsPerTurn)
@@ -103,7 +103,7 @@ public sealed partial class CodexThreadStore
         var boundary = 0;
         foreach (var artifact in artifacts)
         {
-            ValidateNativeArtifact(turn, artifact);
+            ValidateNativeArtifact(threadId, turn, artifact);
             bytes += Encoding.UTF8.GetByteCount(artifact.Item.GetRawText());
             if (bytes > MaximumNativeArtifactBytes)
                 throw new InvalidDataException("Native backing artifacts exceed the turn's public presentation budget.");
@@ -114,7 +114,7 @@ public sealed partial class CodexThreadStore
         }
     }
 
-    private static void ValidateNativeArtifact(CodexStoredTurn turn, CodexStoredNativeBackingArtifact artifact)
+    private static void ValidateNativeArtifact(Guid threadId, CodexStoredTurn turn, CodexStoredNativeBackingArtifact artifact)
     {
         if (artifact is null || !ValidToken(artifact.ItemId) || !ValidToken(artifact.SourceDispatchId) ||
             artifact.OutputBoundary < 0 || artifact.OutputBoundary > turn.Output.Length ||
@@ -154,6 +154,22 @@ public sealed partial class CodexThreadStore
             return;
         }
         if (raw.Length != 0) throw new InvalidDataException("Native backing artifact collides with a model item.");
+        if (type == "collabAgentToolCall")
+        {
+            if (source.Kind != "tool" || artifact.ItemId != source.CallId ||
+                CodexRealtimeProtocol.Text(item, "tool") != "wait" ||
+                CodexRealtimeProtocol.Text(item, "senderThreadId") != threadId.ToString("D") ||
+                status != (artifact.Stage == CodexNativeArtifactStage.Started ? "inProgress" : "completed") ||
+                !item.TryGetProperty("receiverThreadIds", out var receivers) ||
+                receivers.ValueKind != JsonValueKind.Array || receivers.GetArrayLength() != 0 ||
+                !item.TryGetProperty("agentsStates", out var states) ||
+                states.ValueKind != JsonValueKind.Object || states.EnumerateObject().Any() ||
+                !turn.Output.Any(value => CodexRealtimeProtocol.Text(value, "type") == "function_call" &&
+                    CodexRealtimeProtocol.Text(value, "call_id") == source.CallId &&
+                    CodexRealtimeProtocol.Text(value, "name") == "wait_agent"))
+                throw new InvalidDataException("Invalid V2 wait activity.");
+            return;
+        }
         if (type == "commandExecution")
         {
             if (source.Kind != "tool" || string.IsNullOrEmpty(CodexRealtimeProtocol.Text(item, "command")) ||
@@ -199,6 +215,8 @@ public sealed partial class CodexThreadStore
             "commandExecution" => Equal(before, after, "command") && Equal(before, after, "cwd") &&
                 Equal(before, after, "source") && Equal(before, after, "processId"),
             "mcpToolCall" => Equal(before, after, "server") && Equal(before, after, "tool") && Equal(before, after, "arguments"),
+            "collabAgentToolCall" => Equal(before, after, "tool") && Equal(before, after, "senderThreadId") &&
+                Equal(before, after, "receiverThreadIds") && Equal(before, after, "agentsStates"),
             "subAgentActivity" => Equal(before, after, "kind") && Equal(before, after, "agentThreadId") && Equal(before, after, "agentPath"),
             "imageGeneration" => CodexRealtimeProtocol.Text(before, "generationId") is not { } id ||
                 id == CodexRealtimeProtocol.Text(after, "generationId"),

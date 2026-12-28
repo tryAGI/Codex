@@ -27,6 +27,16 @@ public sealed class CodexAgentToolsV2
         messages = new(runtime.Store, runtime.Root, caller, toolNamespace);
     }
 
+    private readonly CodexAgentWaitToolV2? wait;
+
+    /// <summary>Enable the optional wait_agent tool with the effective V2 timeout policy.
+    /// Omitting the policy keeps wait_agent unavailable.</summary>
+    public CodexAgentWaitTimeouts? WaitTimeouts
+    {
+        get => wait?.Timeouts;
+        init => wait = value is null ? null : new(runtime.Store, runtime.Root, caller, value, toolNamespace);
+    }
+
     /// <summary>Function definitions for CodexResponseOptions.Tools.</summary>
     public IReadOnlyList<JsonElement> Tools
     {
@@ -34,6 +44,7 @@ public sealed class CodexAgentToolsV2
         {
             var definitions = new List<JsonObject>();
             if (directMessages) definitions.AddRange(CodexAgentMessageToolsV2.MessageDefinitions());
+            if (wait is not null) definitions.Add(wait.Definition());
             definitions.Add(Definition(false));
             definitions.Add(Definition(true));
             return CodexAgentMessageToolsV2.Wrap(definitions, toolNamespace);
@@ -88,7 +99,7 @@ public sealed class CodexAgentToolsV2
 
     /// <summary>Whether this adapter advertises the exact tool identity.</summary>
     public bool Handles(CodexToolCall call)
-        => directMessages && messages.Handles(call) ||
+        => wait?.Handles(call) == true || directMessages && messages.Handles(call) ||
            call.Kind == CodexToolCallKind.Function && call.Name is "list_agents" or "interrupt_agent" &&
            CodexToolCalls.NormalizeNamespace(toolNamespace) == CodexToolCalls.NormalizeNamespace(call.Namespace);
 
@@ -98,6 +109,8 @@ public sealed class CodexAgentToolsV2
     {
         ArgumentNullException.ThrowIfNull(call);
         if (!Handles(call)) throw new InvalidOperationException("Agent tool is not enabled.");
+        if (wait is not null && wait.Handles(call))
+            return await wait.ExecuteAsync(call, cancellationToken).ConfigureAwait(false);
         if (messages.Handles(call)) return await messages.ExecuteAsync(call, cancellationToken).ConfigureAwait(false);
         var (context, _) = await messages.ClaimAsync(call, cancellationToken).ConfigureAwait(false);
         var interrupt = call.Name == "interrupt_agent";

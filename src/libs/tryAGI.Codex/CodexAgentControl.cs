@@ -46,6 +46,20 @@ public sealed class CodexAgentControl : IDisposable
 
     internal void ObserveRealtimeProvider(CodexResponseEvent item) => capturedRealtimeObserver?.Provider(item);
     internal void ObserveRealtimeValidated(JsonElement item) => capturedRealtimeObserver?.Validated(item);
+    private TaskCompletionSource<bool>? inputActivity;
+
+    // Subscribe under the queue lock. A completed signal is reused until capture drains
+    // the batch. An interrupt must release a wait even while ToolAsync defers cancellation.
+    internal Task<bool> ObservePendingInput()
+    {
+        lock (gate)
+        {
+            if (closed || interrupted) return Task.FromResult(false);
+            if (input.Count != 0) return Task.FromResult(true);
+            return (inputActivity ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        }
+    }
+
     private readonly Queue<PendingInput> input = new();
     private readonly List<string?> clientIds = [];
     private bool inputInitialized;
@@ -137,6 +151,7 @@ public sealed class CodexAgentControl : IDisposable
                 input.Enqueue(new(items[i].Clone(), clientUserMessageId, Retain: retain && last,
                     ContextSet: contextSet?[i]));
             }
+            if (input.Count != 0) inputActivity?.TrySetResult(true);
             // Only admitted batches advance the FIFO comparison baseline.
             if (members is not null) activeContext = members.ToHashSet(StringComparer.Ordinal);
             queuedBytes += bytes;
@@ -188,6 +203,7 @@ public sealed class CodexAgentControl : IDisposable
                 if (receipt.Admitted && !closed && !interrupted)
                 {
                     input.Enqueue(new(item, request.SubmissionId.ToString(), true));
+                    inputActivity?.TrySetResult(true);
                     queuedBytes += bytes;
                 }
             }
@@ -234,6 +250,7 @@ public sealed class CodexAgentControl : IDisposable
                 history.Add(item.Item);
                 if (IsUser(item.Item)) clientIds.Add(item.ClientId);
             }
+            if (inputActivity?.Task.IsCompleted == true) inputActivity = null;
             queuedBytes = 0;
             return next ?? initial;
         }
@@ -255,7 +272,7 @@ public sealed class CodexAgentControl : IDisposable
     public void Interrupt()
     {
         bool cancel;
-        lock (gate) { if (closed) return; interrupted = true; cancel = tools == 0; }
+        lock (gate) { if (closed) return; interrupted = true; inputActivity?.TrySetResult(false); cancel = tools == 0; }
         if (cancel) Cancel();
     }
 
@@ -291,7 +308,7 @@ public sealed class CodexAgentControl : IDisposable
     public void Dispose()
     {
         bool release;
-        lock (gate) { closed = true; release = cancelers == 0 && !disposed; if (release) disposed = true; }
+        lock (gate) { closed = true; inputActivity?.TrySetResult(false); release = cancelers == 0 && !disposed; if (release) disposed = true; }
         if (release) lifetime.Dispose();
     }
 }
