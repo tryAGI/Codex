@@ -465,6 +465,7 @@ public sealed class ThreadRpcTests
                 Events.Enqueue((method, value));
                 RequiredRoot(value, method switch
                 {
+                    "thread/search/partial" => "ThreadSearchPartialNotification",
                     "thread/queue/changed" => "ThreadQueueChangedNotification",
                     "thread/goal/updated" => "ThreadGoalUpdatedNotification", "thread/goal/cleared" => "ThreadGoalClearedNotification",
                     "thread/attachment/updated" => "ThreadAttachmentUpdatedNotification",
@@ -1334,6 +1335,80 @@ public sealed class ThreadRpcTests
             ["cursor"] = new JsonObject { ["type"] = "item", ["itemId"] = "missing" } }), ct: TestContext.Current.CancellationToken));
         Assert.Equal(0, host.NotificationFailures);
         Assert.Equal(2, f.Provider.Requests.Count);
+    }
+
+    [Fact]
+    public async Task OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        await host.InvokeAsync("turn/start", Input(id, "😀 [Hello](https://hidden.test) hello"), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var cold = f.Host();
+        Task<JsonElement> Search(string term, string? cursor = null) =>
+            cold.InvokeAsync("thread/searchOccurrences", Args(new JsonObject
+            {
+                ["threadId"] = id.ToString(), ["searchTerm"] = term, ["limit"] = 1, ["cursor"] = cursor
+            }), ct);
+        var first = await Search("HELLO");
+        var hit = Assert.Single(first.GetProperty("data").EnumerateArray());
+        Assert.Equal("😀 Hello hello", hit.GetProperty("snippet").GetString());
+        Assert.Equal(3, hit.GetProperty("snippetMatchRange").GetProperty("start").GetInt32());
+        Assert.Equal(8, hit.GetProperty("snippetMatchRange").GetProperty("end").GetInt32());
+        var next = first.GetProperty("nextCursor").GetString();
+        Assert.NotNull(next);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => Search("hidden", next));
+        var second = Assert.Single((await Search("HELLO", next)).GetProperty("data").EnumerateArray());
+        Assert.Equal(9, second.GetProperty("snippetMatchRange").GetProperty("start").GetInt32());
+        Assert.Empty((await Search("hidden")).GetProperty("data").EnumerateArray());
+        var turns = await cold.InvokeAsync("thread/turns/list", Args(new JsonObject
+        {
+            ["threadId"] = id.ToString(), ["cursor"] = hit.GetProperty("turnCursor").GetString()
+        }), ct);
+        Assert.Equal(hit.GetProperty("turnId").GetGuid(), Assert.Single(turns.GetProperty("data").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Single(f.Provider.Requests);
+    }
+
+    [Fact]
+    public async Task StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var f = new Fixture();
+        var host = f.Host();
+        var id = await Create(host);
+        await host.InvokeAsync("turn/start", Input(id, "needle"), ct);
+        await f.Completed.Task.WaitAsync(Timeout, ct);
+        var owner = new CodexNativeRpcDispatcher(host);
+        var other = new CodexNativeRpcDispatcher(f.Host());
+        var search = Json("""{"id":3,"method":"thread/search/stream","params":{"searchTerm":"needle"}}""");
+        var cancel = Json("""{"id":4,"method":"thread/search/stream/cancel","params":{"requestId":3}}""");
+        Assert.Equal(-32600, (await owner.DispatchAsync(search, ct)).GetProperty("error").GetProperty("code").GetInt32());
+        owner.EnableStreamingSearch();
+        other.EnableStreamingSearch();
+        var entered = Signal();
+        var resume = Signal();
+        f.NotificationHook = (method, _) =>
+        {
+            if (method != "thread/search/partial") return Task.CompletedTask;
+            entered.TrySetResult();
+            return resume.Task.WaitAsync(Timeout, ct);
+        };
+        var running = owner.DispatchAsync(search, ct);
+        await entered.Task.WaitAsync(Timeout, ct);
+        await other.DispatchAsync(cancel, ct);
+        await owner.DispatchAsync(Json("""{"id":5,"method":"thread/search/cancel","params":{"requestId":3}}"""), ct);
+        Assert.False(running.IsCompleted);
+        Assert.Empty((await owner.DispatchAsync(cancel, ct)).GetProperty("result").EnumerateObject());
+        resume.TrySetResult();
+        Assert.Equal("thread search cancelled", (await running).GetProperty("error").GetProperty("message").GetString());
+        var partial = Assert.Single(f.Events, e => e.Method == "thread/search/partial");
+        Assert.Equal(3, partial.Params.GetProperty("requestId").GetInt32());
+        var final = (await owner.DispatchAsync(search, ct)).GetProperty("result");
+        Assert.True(JsonElement.DeepEquals(final, await host.InvokeAsync("thread/search", Json("""{"searchTerm":"needle"}"""), ct)));
+        Assert.Single(final.GetProperty("data").EnumerateArray());
+        Assert.Single(f.Provider.Requests);
     }
 
     [Fact]

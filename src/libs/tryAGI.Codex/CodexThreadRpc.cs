@@ -69,7 +69,7 @@ public sealed partial class CodexThreadRpc(
         or "project/list" or "project/read" or "project/move" or "project/update"
         or "project/create" or "project/import" or "project/delete"
         or "thread/start" or "thread/resume" or "thread/fork"
-        or "thread/list" or "thread/loaded/list" or "thread/read" or "thread/turns/list" or "thread/metadata/list" or "thread/items/list" or "thread/items/read" or "thread/name/set" or "thread/metadata/update" or "thread/revert" or "thread/archive" or "thread/unarchive" or "thread/delete" or "thread/readState/update"
+        or "thread/list" or "thread/loaded/list" or "thread/read" or "thread/turns/list" or "thread/search" or "thread/searchOccurrences" or "thread/metadata/list" or "thread/items/list" or "thread/items/read" or "thread/name/set" or "thread/metadata/update" or "thread/revert" or "thread/archive" or "thread/unarchive" or "thread/delete" or "thread/readState/update"
         or "thread/queue/add" or "thread/queue/list" or "thread/queue/update" or "thread/queue/delete" or "thread/queue/reorder" or "thread/queue/start"
         or "thread/goal/set" or "thread/goal/get" or "thread/goal/clear"
         or "thread/attachment/add" or "thread/attachment/list" or "thread/attachment/remove" or "thread/attachmentOwner/list"
@@ -84,7 +84,7 @@ public sealed partial class CodexThreadRpc(
     /// <exception cref="CodexThreadRpcException">The request failed.</exception>
     public async Task<JsonElement> InvokeAsync(string method, JsonElement? parameters, CancellationToken ct = default)
     {
-        if (Volatile.Read(ref stopping) && method is not ("thread/list" or "thread/loaded/list" or "thread/read" or "thread/turns/list" or "thread/metadata/list" or "thread/items/list" or "thread/items/read" or "thread/attachment/list" or "thread/attachmentOwner/list"))
+        if (Volatile.Read(ref stopping) && method is not ("thread/list" or "thread/loaded/list" or "thread/read" or "thread/turns/list" or "thread/search" or "thread/searchOccurrences" or "thread/metadata/list" or "thread/items/list" or "thread/items/read" or "thread/attachment/list" or "thread/attachmentOwner/list"))
             throw new CodexThreadRpcException(-32010, "Native thread host is draining.");
         var p = parameters is { ValueKind: JsonValueKind.Object } value ? value : parameters is null
             ? Json("{}") : throw Invalid("RPC parameters must be an object.");
@@ -104,6 +104,8 @@ public sealed partial class CodexThreadRpc(
                 "thread/loaded/list" => await ListAsync(p, true, ct).ConfigureAwait(false),
                 "thread/read" => await ReadAsync(p, ct).ConfigureAwait(false),
                 "thread/turns/list" => await HistoryAsync(p, false, ct).ConfigureAwait(false),
+                "thread/search" => await SearchAsync(p, null, ct).ConfigureAwait(false),
+                "thread/searchOccurrences" => await OccurrencesAsync(p, ct).ConfigureAwait(false),
                 "thread/metadata/list" => await ListTurnMetadataAsync(p, ct).ConfigureAwait(false),
                 "thread/items/list" => await HistoryAsync(p, true, ct).ConfigureAwait(false),
                 "thread/items/read" => await ReadItemsAsync(p, ct).ConfigureAwait(false),

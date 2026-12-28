@@ -18,6 +18,13 @@ public sealed class CodexNativeRpcDispatcher
 {
     private readonly IReadOnlyDictionary<string, Func<JsonElement?, CancellationToken, Task<JsonElement>>> routes;
     private readonly CodexDeviceLoginRpc? login;
+    private readonly CodexThreadRpc? threadSearch;
+    private readonly Dictionary<(bool Streaming, string Id), CancellationTokenSource> searches = [];
+    private int streamingEnabled;
+
+    /// <summary>Enable experimental search after negotiation. Use one dispatcher per connection
+    /// and pass its disconnect token to DispatchAsync. Partial results use this connection's thread notifier.</summary>
+    public void EnableStreamingSearch() => Interlocked.Exchange(ref streamingEnabled, 1);
 
     /// <summary>Creates a dispatcher from explicitly configured native capabilities. Additional routes
     /// must be exact client request names in the embedded protocol catalog and must not overlap.</summary>
@@ -27,6 +34,7 @@ public sealed class CodexNativeRpcDispatcher
         CodexRuntimeFeatureRpc? features = null, IEnumerable<CodexNativeRpcRoute>? additionalRoutes = null)
     {
         this.login = login;
+        threadSearch = threads;
         var registered = new Dictionary<string, Func<JsonElement?, CancellationToken, Task<JsonElement>>>(StringComparer.Ordinal);
         void Register(string method, Func<JsonElement?, CancellationToken, Task<JsonElement>> invoke)
         {
@@ -39,7 +47,13 @@ public sealed class CodexNativeRpcDispatcher
             foreach (var method in CodexAppServerProtocol.ClientRequests.Where(handles))
                 Register(method, (parameters, ct) => invoke(method, parameters, ct));
         }
-        if (threads is not null) RegisterFacade(CodexThreadRpc.Handles, threads.InvokeAsync);
+        if (threads is not null)
+        {
+            RegisterFacade(CodexThreadRpc.Handles, threads.InvokeAsync);
+            Register("thread/search/stream", (_, _) => throw InvalidRequest());
+            Register("thread/search/cancel", (p, _) => CancelSearchAsync(p, false));
+            Register("thread/search/stream/cancel", (p, _) => CancelSearchAsync(p, true));
+        }
         if (models is not null) RegisterFacade(CodexModelCatalogRpc.Handles, models.InvokeAsync);
         if (accounts is not null) RegisterFacade(CodexAccountRpc.Handles, accounts.InvokeAsync);
         if (login is not null) RegisterFacade(CodexDeviceLoginRpc.Handles, login.InvokeAsync);
@@ -114,12 +128,18 @@ public sealed class CodexNativeRpcDispatcher
             }
             if (id is null || method is null) throw InvalidRequest();
             envelopeValid = true;
-            var result = await InvokeAsync(method, parameters, cancellationToken).ConfigureAwait(false);
+            var result = threadSearch is not null && method is "thread/search" or "thread/search/stream"
+                ? await RunSearchAsync(threadSearch, id.Value, method == "thread/search/stream", parameters, cancellationToken).ConfigureAwait(false)
+                : await InvokeAsync(method, parameters, cancellationToken).ConfigureAwait(false);
             if (result.ValueKind == JsonValueKind.Undefined)
                 return Response(id, versioned, null, -32603, "Native RPC returned no result.");
             return Response(id, versioned, result);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (SearchCancelledException)
+        {
+            return Response(id, versioned, null, -32600, "thread search cancelled");
+        }
         catch (CodexConfigurationWriteException error)
         {
             var wire = error.Failure.ToString();
@@ -160,6 +180,44 @@ public sealed class CodexNativeRpcDispatcher
     /// <summary>Cancels a pending connection-bound device login on transport shutdown, if registered.</summary>
     public Task CancelPendingLoginAsync(CancellationToken cancellationToken = default)
         => login?.CancelPendingAsync(cancellationToken) ?? Task.CompletedTask;
+
+    private static string SearchId(JsonElement id) => id.ValueKind == JsonValueKind.String
+        ? "s" + id.GetString() : "n" + id.GetInt64().ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private async Task<JsonElement> RunSearchAsync(CodexThreadRpc host, JsonElement id, bool stream, JsonElement? parameters, CancellationToken ct)
+    {
+        if (stream && Volatile.Read(ref streamingEnabled) == 0 || parameters is not { ValueKind: JsonValueKind.Object } args)
+            throw InvalidRequest();
+        var key = (stream, SearchId(id));
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        lock (searches)
+        {
+            if (searches.Count >= 32 || !searches.TryAdd(key, source)) throw InvalidRequest();
+        }
+        try
+        {
+            return await host.SearchAsync(args, stream ? id : null, source.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && source.IsCancellationRequested)
+        {
+            throw new SearchCancelledException();
+        }
+        finally { lock (searches) searches.Remove(key); }
+    }
+
+    private sealed class SearchCancelledException : Exception;
+
+    private async Task<JsonElement> CancelSearchAsync(JsonElement? parameters, bool stream)
+    {
+        if (stream && Volatile.Read(ref streamingEnabled) == 0 || parameters is not { ValueKind: JsonValueKind.Object } args ||
+            args.EnumerateObject().Count() != 1 || !args.TryGetProperty("requestId", out var id) || !ValidId(id))
+            throw InvalidRequest();
+        Task? cancel;
+        lock (searches) cancel = searches.GetValueOrDefault((stream, SearchId(id)))?.CancelAsync();
+        if (cancel is not null) await cancel.ConfigureAwait(false);
+        using var empty = JsonDocument.Parse("{}");
+        return empty.RootElement.Clone();
+    }
 
     private static bool ValidId(JsonElement id) => id.ValueKind switch
     {

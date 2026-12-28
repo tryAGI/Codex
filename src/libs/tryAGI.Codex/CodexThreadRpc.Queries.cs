@@ -100,6 +100,182 @@ public sealed partial class CodexThreadRpc
         });
     }
 
+    private static string VisibleSearchText(JsonObject item)
+    {
+        var kind = item["type"]?.GetValue<string>();
+        var text = kind switch
+        {
+            "agentMessage" => item["text"]?.GetValue<string>() ?? "",
+            "userMessage" when item["content"] is JsonArray parts => string.Concat(parts.OfType<JsonObject>()
+                .Where(part => part["type"]?.GetValue<string>() == "text")
+                .Select(part => part["text"]?.GetValue<string>())),
+            _ => ""
+        };
+        // Keep link labels. A destination can contain nested parentheses or escaped delimiters.
+        if (text.Contains("](", StringComparison.Ordinal))
+        {
+            var result = new StringBuilder();
+            var copy = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] != '[') continue;
+                var label = text.IndexOf("](", i + 1, StringComparison.Ordinal);
+                if (label < 0) break;
+                var depth = 1;
+                var end = label + 2;
+                for (; end < text.Length && depth > 0; end++)
+                {
+                    if (text[end] == '\\' && end + 1 < text.Length) end++;
+                    else if (text[end] == '(') depth++;
+                    else if (text[end] == ')') depth--;
+                }
+                if (depth != 0) break;
+                result.Append(text, copy, i - copy).Append(text, i + 1, label - i - 1);
+                copy = end;
+                i = end - 1;
+            }
+            text = result.Append(text, copy, text.Length - copy).ToString();
+        }
+        return kind == "agentMessage" ? string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) : text;
+    }
+
+    private static (string Text, int Start, int End) Snippet(string text, int start, int end)
+    {
+        var left = start;
+        var right = end;
+        for (var n = 0; n < 48 && left > 0; n++)
+        {
+            left--;
+            if (left > 0 && char.IsSurrogatePair(text, left - 1)) left--;
+        }
+        for (var n = 0; n < 96 && right < text.Length; n++)
+            right += char.IsSurrogatePair(text, right) ? 2 : 1;
+        var prefix = left > 0 ? "... " : "";
+        return (prefix + text[left..right] + (right < text.Length ? " ..." : ""),
+            prefix.Length + start - left, prefix.Length + end - left);
+    }
+
+    private static IEnumerable<(Guid Turn, string Item, string Text, int Start, int End)> Matches(
+        CodexThreadDocument thread, string term, CancellationToken ct)
+    {
+        foreach (var turn in thread.Turns)
+        {
+            ct.ThrowIfCancellationRequested();
+            foreach (var item in Items(turn))
+            {
+                var text = VisibleSearchText(item);
+                var offset = 0;
+                while (offset < text.Length)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var start = text.IndexOf(term, offset, StringComparison.OrdinalIgnoreCase);
+                    if (start < 0) break;
+                    offset = start + term.Length;
+                    var hit = Snippet(text, start, offset);
+                    yield return (turn.Id, item["id"]?.GetValue<string>() ?? throw Invalid("Missing source item."),
+                        hit.Text, hit.Start, hit.End);
+                }
+            }
+        }
+    }
+
+    private static int SearchLimit(JsonElement p, int fallback, uint maximum)
+    {
+        if (!p.TryGetProperty("limit", out var size) || size.ValueKind == JsonValueKind.Null) return fallback;
+        return size.ValueKind == JsonValueKind.Number && size.TryGetUInt32(out var n)
+            ? (int)Math.Clamp(n, 1u, maximum) : throw Invalid("Invalid search limit.");
+    }
+
+    private async Task<JsonElement> OccurrencesAsync(JsonElement p, CancellationToken ct)
+    {
+        ValidateFields(p, ["threadId", "searchTerm", "cursor", "limit"]);
+        var thread = await store.ReadAsync(Id(p, "threadId"), ct).ConfigureAwait(false);
+        CodexThreadStore.RequireDurableThread(thread);
+        var term = Text(p, "searchTerm");
+        if (string.IsNullOrWhiteSpace(term)) throw Invalid("Missing search term.");
+        var limit = SearchLimit(p, 50, 250);
+        var scope = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+            FormattableString.Invariant($"occurrences:{thread.Id}:{thread.Revision}:{term}"))));
+        var offset = 0;
+        if (Text(p, "cursor") is { } cursor && (cursor.Length > 80 || !cursor.StartsWith(scope + ":", StringComparison.Ordinal) ||
+            !int.TryParse(cursor.AsSpan(scope.Length + 1), out offset) || offset <= 0))
+            throw Invalid("Invalid occurrence cursor.");
+        var data = new JsonArray();
+        var query = Element(new JsonObject { ["threadId"] = thread.Id.ToString(), ["sortDirection"] = "asc" });
+        string? next = null;
+        foreach (var match in Matches(thread, term, ct).Skip(offset))
+        {
+            if (data.Count == limit)
+            {
+                next = FormattableString.Invariant($"{scope}:{offset + limit}");
+                break;
+            }
+            var turn = Page("turns:" + thread.Id, query, [(match.Turn.ToString(), null)]);
+            data.Add((JsonNode)new JsonObject
+            {
+                ["turnId"] = match.Turn.ToString(), ["itemId"] = match.Item, ["snippet"] = match.Text,
+                ["snippetMatchRange"] = new JsonObject { ["start"] = match.Start, ["end"] = match.End },
+                ["turnCursor"] = turn.GetProperty("backwardsCursor").GetString()
+            });
+        }
+        if (offset > 0 && data.Count == 0) throw Invalid("Stale occurrence cursor.");
+        return Element(new JsonObject { ["data"] = data, ["nextCursor"] = next });
+    }
+
+    internal async Task<JsonElement> SearchAsync(JsonElement p, JsonElement? streamId, CancellationToken ct)
+    {
+        if (p.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(p.GetRawText()) > 1_048_576)
+            throw Invalid("Invalid search request.");
+        ValidateFields(p, ["includeAttachedThreads", "currentAccountOnly", "cursor", "limit", "sortKey",
+            "sortDirection", "sourceKinds", "archived", "searchTerm"]);
+        var term = Text(p, "searchTerm")?.Trim();
+        if (string.IsNullOrEmpty(term)) throw Invalid("Missing search term.");
+        if (streamId is not null && Encoding.UTF8.GetByteCount(term) > 65_536) throw Invalid("Search term too long.");
+        var includeAttached = Flag(p, "includeAttachedThreads");
+        _ = Flag(p, "currentAccountOnly");
+        var archived = Flag(p, "archived");
+        var allowed = true;
+        if (p.TryGetProperty("sourceKinds", out var sources) && sources.ValueKind != JsonValueKind.Null)
+        {
+            if (sources.ValueKind != JsonValueKind.Array || sources.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String))
+                throw Invalid("Invalid search sources.");
+            allowed = sources.GetArrayLength() == 0 || sources.EnumerateArray().Any(x => x.GetString() == "appServer");
+        }
+        var sort = Text(p, "sortKey") ?? "created_at";
+        if (sort is not ("created_at" or "updated_at" or "recency_at")) throw Invalid("Invalid search order.");
+        var descending = Direction(p) == "desc";
+        var limit = SearchLimit(p, 25, 100);
+        var docs = await list(ct).ConfigureAwait(false);
+        if (docs.Count > 1000) throw new CodexThreadRpcException(-32010, "Search catalog exceeds native bounds.");
+        var visible = docs.Where(t => allowed && store.OwnsThread(t) && (t.ArchivedAt is not null) == archived &&
+            (includeAttached || t.Attachments is not { Length: > 0 }) && !Flag(t.Settings, "ephemeral")).DistinctBy(t => t.Id);
+        long Position(CodexThreadDocument t) => (sort == "created_at" ? t.CreatedAt : t.UpdatedAt).UtcTicks;
+        var ordered = descending ? visible.OrderByDescending(Position).ThenByDescending(t => t.Id)
+            : visible.OrderBy(Position).ThenBy(t => t.Id);
+        var rows = new List<(string Id, JsonNode? Body)>();
+        var positions = new Dictionary<string, long>();
+        foreach (var doc in ordered)
+        {
+            ct.ThrowIfCancellationRequested();
+            var snippet = Matches(doc, term, ct).FirstOrDefault().Text;
+            if (snippet is null && doc.Name is { } name && name.IndexOf(term, StringComparison.OrdinalIgnoreCase) is var start && start >= 0)
+                snippet = Snippet(name, start, start + term.Length).Text;
+            if (snippet is null) continue;
+            var body = new JsonObject { ["thread"] = Thread(doc, false), ["snippet"] = snippet };
+            positions.Add(doc.Id.ToString(), Position(doc));
+            rows.Add((doc.Id.ToString(), body));
+            if (streamId is { } request && Text(p, "cursor") is null && rows.Count <= Math.Min(limit, 8))
+                await EmitAsync("thread/search/partial", new JsonObject
+                {
+                    ["requestId"] = JsonNode.Parse(request.GetRawText()), ["data"] = new JsonArray(body.DeepClone())
+                }).ConfigureAwait(false);
+        }
+        ct.ThrowIfCancellationRequested();
+        var query = Object(p);
+        query["limit"] = limit;
+        return Page("search", Element(query), rows.ToArray(), sortPositions: positions);
+    }
+
     private async Task<JsonElement> ReadAsync(JsonElement p, CancellationToken ct)
     {
         ValidateFields(p, ["threadId", "includeTurns"]);
