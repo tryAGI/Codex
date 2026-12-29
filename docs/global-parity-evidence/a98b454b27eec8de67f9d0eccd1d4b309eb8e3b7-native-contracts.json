@@ -1,0 +1,2278 @@
+{
+  "acceptanceEligible": true,
+  "artifactSha256": "bf777167cb0a2df63f4624ab9475dfa66ddbe7999b0be1e0630cc260aa94b142",
+  "cases": {
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerAccountSecuritySetupAction\", definition: \"AccountSecuritySetupAction\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerAccountSecuritySetupNotice\", definition: \"AccountSecuritySetupNotice\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerAgentMessageDelta\", definition: \"AgentMessageDeltaNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerConfigWriteResponse\", definition: \"ConfigWriteResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadArchiveResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadSetNameResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"TurnInterruptResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerErrorNotification\", definition: \"ErrorNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerFeedbackSaveParams\", definition: \"FeedbackSaveParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerFeedbackSaveResponse\", definition: \"FeedbackSaveResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerGetAccountSecuritySetupResponse\", definition: \"GetAccountSecuritySetupResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerModelProviderConfigWriteParams\", definition: \"ModelProviderConfigWriteParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerModelProviderConfigWriteResponse\", definition: \"ModelProviderConfigWriteResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerModelProviderDefaultSetParams\", definition: \"ModelProviderDefaultSetParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerModelProviderListParams\", definition: \"ModelProviderListParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerModelProviderListResponse\", definition: \"ModelProviderListResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerModelProviderSummary\", definition: \"ModelProviderSummary\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThread\", definition: \"Thread\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadAttachmentOwner\", definition: \"ThreadAttachmentOwner\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadAttachmentOwnerListParams\", definition: \"ThreadAttachmentOwnerListParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadAttachmentOwnerListResponse\", definition: \"ThreadAttachmentOwnerListResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadArchiveParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadUnarchiveParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNameNotification\", definition: \"ThreadNameUpdatedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadArchivedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadClosedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadUnarchivedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadPredictionUpdatedNotification\", definition: \"ThreadPredictionUpdatedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadReadState\", definition: \"ThreadReadState\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadReadStateChangedNotification\", definition: \"ThreadReadStateChangedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSampleTextDeltaNotification\", definition: \"ThreadSampleTextDeltaNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSearchPartialNotification\", definition: \"ThreadSearchPartialNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSearchResult\", definition: \"ThreadSearchResult\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSectionChangedNotification\", definition: \"ThreadSectionChangedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSetNameParams\", definition: \"ThreadSetNameParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadStartParams\", definition: \"ThreadStartParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadStartResponse\", definition: \"ThreadStartResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadUnarchiveResponse\", definition: \"ThreadUnarchiveResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurn\", definition: \"Turn\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurnError\", definition: \"TurnError\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurnInterruptParams\", definition: \"TurnInterruptParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurnNotification\", definition: \"TurnCompletedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurnNotification\", definition: \"TurnStartedNotification\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurnStartParams\", definition: \"TurnStartParams\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurnStartResponse\", definition: \"TurnStartResponse\", sent: False)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerTurnToolOutput\", definition: \"TurnToolOutput\", sent: True)": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.DelegatedTurnsKeepRootParentAndClientIdentifiersDistinct": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.DelegatedTurnsKeepRootParentAndClientIdentifiersDistinct",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.EmptyProviderListAndNullSecuritySetupAreDistinct": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.EmptyProviderListAndNullSecuritySetupAreDistinct",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.NotificationIdsAndNullableSectionMembershipSurviveRoundTrip": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.NotificationIdsAndNullableSectionMembershipSurviveRoundTrip",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.ProviderSettingsPreserveOmissionAndExplicitClears": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.ProviderSettingsPreserveOmissionAndExplicitClears",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.RequiredValuesCannotDisappearFromNotifications": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.RequiredValuesCannotDisappearFromNotifications",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerModelSchemaTests.StandaloneOutputPreservesAudioAndExplicitRetention": {
+      "method": "tryAGI.Codex.Tests.AppServerModelSchemaTests.StandaloneOutputPreservesAudioAndExplicitRetention",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerProtocolCatalogTests.CatalogMatchesNewestSchemaSnapshot": {
+      "method": "tryAGI.Codex.Tests.AppServerProtocolCatalogTests.CatalogMatchesNewestSchemaSnapshot",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerProtocolCatalogTests.EveryServedAndSentMethodExistsInTheCatalog": {
+      "method": "tryAGI.Codex.Tests.AppServerProtocolCatalogTests.EveryServedAndSentMethodExistsInTheCatalog",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerProtocolCatalogTests.NativeAndRealtimeDefaultsShareTheReviewedUpstreamPin": {
+      "method": "tryAGI.Codex.Tests.AppServerProtocolCatalogTests.NativeAndRealtimeDefaultsShareTheReviewedUpstreamPin",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods": {
+      "method": "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleRequestsUseExactWireNamesAndRetainExtensionData": {
+      "method": "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleRequestsUseExactWireNamesAndRetainExtensionData",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.IncompleteCreditFlagsAreNotFabricated": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.IncompleteCreditFlagsAreNotFabricated",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.ProjectionPreservesBucketsAndDoesNotInferEntitlement": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.ProjectionPreservesBucketsAndDoesNotInferEntitlement",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"auth_unavailable\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"mismatch\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"missing_identity\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"restricted\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: null)": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"amazonBedrock\", kind: AmazonBedrock)": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"apiKey\", kind: ApiKey)": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"gcp\", kind: Gcp)": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadPreservesWireShapeAndOnlyRefreshesManagedAuth": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadPreservesWireShapeAndOnlyRefreshesManagedAuth",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.AlternateThreadIdsAreCanonicalBeforeHostDispatch(input: \"019fc8ab1fb270008000000000000123\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.AlternateThreadIdsAreCanonicalBeforeHostDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.AlternateThreadIdsAreCanonicalBeforeHostDispatch(input: \"urn:uuid:019fc8ab-1fb2-7000-8000-000000000123\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.AlternateThreadIdsAreCanonicalBeforeHostDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.AlternateThreadIdsAreCanonicalBeforeHostDispatch(input: \"{019fc8ab-1fb2-7000-8000-000000000123}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.AlternateThreadIdsAreCanonicalBeforeHostDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost(method: \"account/rateLimits/read\", json: \"{\\\"accountId\\\":\\\"other\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost(method: \"account/read\", json: \"{\\\"refreshToken\\\":1}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost(method: \"account/read\", json: \"{\\\"refreshToken\\\":true,\\\"refreshToken\\\":false}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost(method: \"account/usage/read\", json: \"{\\\"threadId\\\":123}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.InvalidParametersNeverReachHost",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput(input: \" 019fc8ab-1fb2-7000-8000-000000000123\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput(input: \"(019fc8ab-1fb2-7000-8000-000000000123)\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput(input: \"019fc8ab-1fb2-7000-8000-00000000012z\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput(input: \"not-a-thread-id\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput(input: \"urn:uuid:019fc8ab1fb270008000000000000123\")": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.RateLimitsUseVerifiedIndependentBucketsAndKeepUnknownMetadataNull": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.RateLimitsUseVerifiedIndependentBucketsAndKeepUnknownMetadataNull",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.RejectsStaleObservationAndSwitchDuringReadEvenIfUserAndAccountAreSame": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.RejectsStaleObservationAndSwitchDuringReadEvenIfUserAndAccountAreSame",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.TokenUsagePreservesNativeDollarAndCreditAmountsWithoutInvention": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.TokenUsagePreservesNativeDollarAndCreditAmountsWithoutInvention",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.UnavailableBillingIsHiddenOnlyForTheOriginalThreadSelection(status: 403)": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.UnavailableBillingIsHiddenOnlyForTheOriginalThreadSelection",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAccountRpcTests.UnavailableBillingIsHiddenOnlyForTheOriginalThreadSelection(status: 404)": {
+      "method": "tryAGI.Codex.Tests.CodexAccountRpcTests.UnavailableBillingIsHiddenOnlyForTheOriginalThreadSelection",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.ConnectPerformsInitializeHandshakeAndRequestsRoundTrip": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.ConnectPerformsInitializeHandshakeAndRequestsRoundTrip",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.EndpointsAreValidatedAndProcessArgumentsBuilt": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.EndpointsAreValidatedAndProcessArgumentsBuilt",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.ErrorResponsesSurfaceCodeAndMessage": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.ErrorResponsesSurfaceCodeAndMessage",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.JsonNodeParametersAreSentAsWritten": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.JsonNodeParametersAreSentAsWritten",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.NotificationsAreStreamedInOrder": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.NotificationsAreStreamedInOrder",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.OverloadedRequestsAreRetried": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.OverloadedRequestsAreRetried",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRejectsAmbiguousCodesAndMalformedPages": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRejectsAmbiguousCodesAndMalformedPages",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.ResultsThatDoNotMatchTheirModelFailAsAppServerErrors": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.ResultsThatDoNotMatchTheirModelFailAsAppServerErrors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.ServerRequestsAreAnsweredByHandlerOrMethodNotFound": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.ServerRequestsAreAnsweredByHandlerOrMethodNotFound",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.TransportEndFailsPendingRequestsAndCompletesNotifications": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.TransportEndFailsPendingRequestsAndCompletesNotifications",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.TypedMethodsRoundTripAndKeepUndeclaredMembers": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.TypedMethodsRoundTripAndKeepUndeclaredMembers",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAppServerClientTests.TypedNotificationsReadOnlyTheirOwnMethod": {
+      "method": "tryAGI.Codex.Tests.CodexAppServerClientTests.TypedNotificationsReadOnlyTheirOwnMethod",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.AmbiguousRegistrationDoesNotAuthorizeRepublishing": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.AmbiguousRegistrationDoesNotAuthorizeRepublishing",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.BroaderCommandDecisionsAreNotTranslatedIntoAccept(variant: \"acceptForSession\")": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.BroaderCommandDecisionsAreNotTranslatedIntoAccept",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.BroaderCommandDecisionsAreNotTranslatedIntoAccept(variant: \"acceptWithExecpolicyAmendment\")": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.BroaderCommandDecisionsAreNotTranslatedIntoAccept",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.BroaderCommandDecisionsAreNotTranslatedIntoAccept(variant: \"applyNetworkPolicyAmendment\")": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.BroaderCommandDecisionsAreNotTranslatedIntoAccept",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.ChangedPayloadMethodDeadlineAndActionCannotRebindTransportIdentity": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.ChangedPayloadMethodDeadlineAndActionCannotRebindTransportIdentity",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.CrossConnectionAccountAndChangedActionCannotAnswer": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.CrossConnectionAccountAndChangedActionCannotAnswer",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.DisconnectCancellationAndExpiredRequestsCannotBeRevived": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.DisconnectCancellationAndExpiredRequestsCannotBeRevived",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.ExactReviewerResponseCommitsButOnlyStoreConsumptionAdmitsDispatch": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.ExactReviewerResponseCommitsButOnlyStoreConsumptionAdmitsDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.FileApprovalCancellationDoesNotGrantWrites": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.FileApprovalCancellationDoesNotGrantWrites",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.InvalidRequestCorrelationIsRejectedBeforeStorage": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.InvalidRequestCorrelationIsRejectedBeforeStorage",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.NumericAndStringIdsDoNotAliasAndExactDuplicateAdmitsOnce": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.NumericAndStringIdsDoNotAliasAndExactDuplicateAdmitsOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.OfferedChoicesAreEnforcedAndUnknownDecisionsFailClosed": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.OfferedChoicesAreEnforcedAndUnknownDecisionsFailClosed",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.PermissionGrantNeedsSeparateEnforcementAndEmptyTurnGrantDenies": {
+      "method": "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.PermissionGrantNeedsSeparateEnforcementAndEmptyTurnGrantDenies",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.FreeformMessageTrimsAndPreservesNoQuestionPayload": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.FreeformMessageTrimsAndPreservesNoQuestionPayload",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch(agent: Helper, children: True, restricted: False, questions: False, messages: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch(agent: Root, children: False, restricted: False, questions: True, messages: True)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch(agent: SpawnedChild, children: False, restricted: False, questions: False, messages: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch(agent: SpawnedChild, children: True, restricted: False, questions: False, messages: True)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch(agent: SpawnedChild, children: True, restricted: True, questions: False, messages: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"request_user_input_async\", arguments: \"{\\\"questions\\\":[]}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"request_user_input_async\", arguments: \"{\\\"questions\\\":[{\\\"title\\\":\\\" \\\"}]}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"request_user_input_async\", arguments: \"{\\\"questions\\\":[{\\\"title\\\":\\\"Q\\\",\\\"options\\\":[\\\" \\\"]}]}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"request_user_input_async\", arguments: \"{\\\"questions\\\":[{\\\"title\\\":\\\"Q\\\",\\\"options\\\":[]}]}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"request_user_input_async\", arguments: \"{\\\"questions\\\":[{\\\"title\\\":\\\"Q\\\",\\\"unexpected\\\":true}]}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"request_user_input_async\", arguments: \"{\\\"questions\\\":[{\\\"title\\\":\\\"Q\\\"}],\\\"approval\\\":true}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"send_message_to_user_async\", arguments: \"{\\\"message\\\":\\\" \\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem(name: \"send_message_to_user_async\", arguments: \"{\\\"message\\\":\\\"one\\\",\\\"message\\\":\\\"two\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.InvalidArgumentsNeverPrepareAnItem",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode(deferred: False, code: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode(deferred: False, code: True)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode(deferred: True, code: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode(deferred: True, code: True)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.PersistentInstructionsTrackCapabilityChangesAndRetireExactlyOnce": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.PersistentInstructionsTrackCapabilityChangesAndRetireExactlyOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.QuestionsPublishAsyncAgentMessageAndReturnAcceptedWithoutWaitingForAnswer": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.QuestionsPublishAsyncAgentMessageAndReturnAcceptedWithoutWaitingForAnswer",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: False, questions: False, feature: False, capability: \"send_user_message_async\", expectQuestion: False, expectMessage: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: False, questions: True, feature: False, capability: \"\", expectQuestion: False, expectMessage: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: False, questions: True, feature: False, capability: \"request_user_input_async\", expectQuestion: True, expectMessage: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: False, questions: True, feature: False, capability: \"send_message_to_user_async\", expectQuestion: False, expectMessage: True)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: False, questions: True, feature: False, capability: \"send_user_message_async\", expectQuestion: True, expectMessage: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: False, questions: True, feature: True, capability: \"\", expectQuestion: False, expectMessage: True)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: True, questions: True, feature: True, capability: \"request_user_input_async\", expectQuestion: False, expectMessage: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy(restricted: True, questions: True, feature: True, capability: \"send_message_to_user_async\", expectQuestion: False, expectMessage: False)": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RegistrationMatchesRootFeatureAndCatalogPolicy",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RestrictedOrDeniedPublicationCannotReturnAccepted": {
+      "method": "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.RestrictedOrDeniedPublicationCannotReturnAccepted",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.FeatureListUsesActualNativeRegistryAndLoadedThreadScope": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.FeatureListUsesActualNativeRegistryAndLoadedThreadScope",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.ReadProjectsCanonicalFieldsAndDottedOriginsWithoutNestedSecrets": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.ReadProjectsCanonicalFieldsAndDottedOriginsWithoutNestedSecrets",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.ReadsOnlySupportedManagedRequirementsAndRetainsUnknownSpeedState": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.ReadsOnlySupportedManagedRequirementsAndRetainsUnknownSpeedState",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess(method: \"config/read\", json: \"{\\\"cwd\\\":\\\"relative\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess(method: \"config/read\", json: \"{\\\"includeLayers\\\":true,\\\"includeLayers\\\":false}\")": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess(method: \"config/value/write\", json: \"{}\")": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess(method: \"configRequirements/read\", json: \"{\\\"cwd\\\":\\\"relative\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess(method: \"experimentalFeature/list\", json: \"{\\\"threadId\\\":\\\"unknown\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RejectsUnsupportedOrMalformedRequestsBeforeAccess",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RequiresExactAuthenticLayerMetadata": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.RequiresExactAuthenticLayerMetadata",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.ReturnsEffectivePublicConfigAndExactOriginsWithoutRawSecrets": {
+      "method": "tryAGI.Codex.Tests.CodexConfigurationReadRpcTests.ReturnsEffectivePublicConfigAndExactOriginsWithoutRawSecrets",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.EscapingSourcePathsAndScanBudgetFailClosed": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.EscapingSourcePathsAndScanBudgetFailClosed",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.NewQueryCancelsAndDrainsOldTraversalBeforePublishing": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.NewQueryCancelsAndDrainsOldTraversalBeforePublishing",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.RealStableSourceReturnsPinnedWireFieldsAndSkipsIgnoredAndExternalLinks": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.RealStableSourceReturnsPinnedWireFieldsAndSkipsIgnoredAndExternalLinks",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.ResultsAreBoundedStableAndUseGraphemePositions": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.ResultsAreBoundedStableAndUseGraphemePositions",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.ReusedOneShotCancellationTokenCancelsEarlierRequest": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.ReusedOneShotCancellationTokenCancelsEarlierRequest",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.RevokedRootCannotBeReusedByExistingSession": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.RevokedRootCannotBeReusedByExistingSession",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.SessionFailureDoesNotEmitSuccessfulCompletion": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.SessionFailureDoesNotEmitSuccessfulCompletion",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.SessionUpdatesAreIndependentAndClearSendsEmptySnapshot": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.SessionUpdatesAreIndependentAndClearSendsEmptySnapshot",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.SourceAuthorizationPrecedesTraversalAndUnauthorizedRootsAreNotInspected": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.SourceAuthorizationPrecedesTraversalAndUnauthorizedRootsAreNotInspected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSearchTests.StopDrainsInFlightNotificationAndForeignConnectionCannotControlSession": {
+      "method": "tryAGI.Codex.Tests.CodexFileSearchTests.StopDrainsInFlightNotificationAndForeignConnectionCannotControlSession",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.ContainmentRecognizesFilesystemRootAndRejectsSiblingPrefixes": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.ContainmentRecognizesFilesystemRootAndRejectsSiblingPrefixes",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.CopyLinkNeverCopiesItsTargetAndCannotOverwriteExistingLink": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.CopyLinkNeverCopiesItsTargetAndCannotOverwriteExistingLink",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.DeniedOrCancelledCallCannotTouchFiles": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.DeniedOrCancelledCallCannotTouchFiles",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.DirectoryCopyMergesPreservesLinksAndRejectsResolvedDescendants": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.DirectoryCopyMergesPreservesLinksAndRejectsResolvedDescendants",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.DirectoryCopyRejectsCaseAliasesOnCaseInsensitiveVolumes": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.DirectoryCopyRejectsCaseAliasesOnCaseInsensitiveVolumes",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation(encoded: \"Zg\")": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation(encoded: \"Zg==\\n\")": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation(encoded: \"Zh==\")": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation(encoded: \"____\")": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.InvalidBase64FailsBeforeAuthorizationOrTruncation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.MetadataAndListingFollowTargetsButRetainLinkIdentity": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.MetadataAndListingFollowTargetsButRetainLinkIdentity",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.MissingFieldsNullCopyOptionAndRelativePathsAreInvalid": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.MissingFieldsNullCopyOptionAndRelativePathsAreInvalid",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.PosixFifoReadDoesNotWaitForWriter": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.PosixFifoReadDoesNotWaitForWriter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.RawBytesRoundTripWithoutTextConversion(length: 0)": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.RawBytesRoundTripWithoutTextConversion",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.RawBytesRoundTripWithoutTextConversion(length: 257)": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.RawBytesRoundTripWithoutTextConversion",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.ReadRejectsDirectoryAndOversizedSparseFileWithoutPartialSuccess": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.ReadRejectsDirectoryAndOversizedSparseFileWithoutPartialSuccess",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.RecursiveDefaultsAndExclusiveSingleDirectoryMatchRust": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.RecursiveDefaultsAndExclusiveSingleDirectoryMatchRust",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.RemoveDefaultsIgnoreOnlyMissingAndNeverTraverseFinalDirectoryLink": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.RemoveDefaultsIgnoreOnlyMissingAndNeverTraverseFinalDirectoryLink",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexFileSystemTests.WriteDoesNotCreateParentsAndFollowsFinalSymlink": {
+      "method": "tryAGI.Codex.Tests.CodexFileSystemTests.WriteDoesNotCreateParentsAndFollowsFinalSymlink",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.CancelledHookPublishesStoppedAndNeverReturnsSuccess": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.CancelledHookPublishesStoppedAndNeverReturnsSuccess",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.EnvironmentAndInternalSubagentAreFencedAndBuiltinNotificationsHidden": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.EnvironmentAndInternalSubagentAreFencedAndBuiltinNotificationsHidden",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.OrderedHooksPublishCorrelatedLifecycleAndReadmitRewrittenInput": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.OrderedHooksPublishCorrelatedLifecycleAndReadmitRewrittenInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents(output: \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"Permission\"\u00b7\u00b7\u00b7) [testId:cf9268f5-399a-e907-3ae8-53f896a4e9ab]": {
+      "displayName": "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents(output: \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"Permission\"\u00b7\u00b7\u00b7)",
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents",
+      "outcome": "Passed",
+      "testId": "cf9268f5-399a-e907-3ae8-53f896a4e9ab"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents(output: \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"Permission\"\u00b7\u00b7\u00b7) [testId:e37bbd29-1863-d393-752d-e50073d4408f]": {
+      "displayName": "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents(output: \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"Permission\"\u00b7\u00b7\u00b7)",
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents",
+      "outcome": "Passed",
+      "testId": "e37bbd29-1863-d393-752d-e50073d4408f"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents(output: \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"Permission\"\u00b7\u00b7\u00b7) [testId:eba8bf8d-81bc-f44e-b142-6823985e3caa]": {
+      "displayName": "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents(output: \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"Permission\"\u00b7\u00b7\u00b7)",
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents",
+      "outcome": "Passed",
+      "testId": "eba8bf8d-81bc-f44e-b142-6823985e3caa"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents(output: \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"PreToolUse\"\u00b7\u00b7\u00b7)": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.PermissionHookRejectsUnsupportedRewritesAndWrongEvents",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.RewriteWithoutAdmissionFailsClosedAndStopsFurtherHooks": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.RewriteWithoutAdmissionFailsClosedAndStopsFurtherHooks",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.StopBlockRequestsMoreWorkRatherThanAuthorizingAnything": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.StopBlockRequestsMoreWorkRatherThanAuthorizingAnything",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.UntrustedOrUnsupportedHooksCannotExecute(trust: \"modified\", mode: \"sync\")": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.UntrustedOrUnsupportedHooksCannotExecute",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.UntrustedOrUnsupportedHooksCannotExecute(trust: \"trusted\", mode: \"async\")": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.UntrustedOrUnsupportedHooksCannotExecute",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexHookRuntimeTests.UntrustedOrUnsupportedHooksCannotExecute(trust: \"untrusted\", mode: \"sync\")": {
+      "method": "tryAGI.Codex.Tests.CodexHookRuntimeTests.UntrustedOrUnsupportedHooksCannotExecute",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.AuthorizationIsIndependentOfToolDiscoveryAndPreservesExactArguments": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.AuthorizationIsIndependentOfToolDiscoveryAndPreservesExactArguments",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.CancellationCorrelatesWireIdAndLateResultCannotCompleteAnotherRequest": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.CancellationCorrelatesWireIdAndLateResultCannotCompleteAnotherRequest",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.NegotiatesOnceAndCorrelatesConcurrentResponsesOutOfOrder": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.NegotiatesOnceAndCorrelatesConcurrentResponsesOutOfOrder",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.RefreshRejectsDuplicatesAndUnknownServerRequestsWithoutExecuting": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.RefreshRejectsDuplicatesAndUnknownServerRequestsWithoutExecuting",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.RefreshUsesPaginationAndInvalidationInTransportOrder": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.RefreshUsesPaginationAndInvalidationInTransportOrder",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.RepeatedCursorDoesNotPublishPartialCatalog": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.RepeatedCursorDoesNotPublishPartialCatalog",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.ResourcesAndPromptsRetainRawResultsAndRpcErrors": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.ResourcesAndPromptsRetainRawResultsAndRpcErrors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpClientTests.UnsupportedHandshakeFailsClosedWithoutInitializedOrToolCalls": {
+      "method": "tryAGI.Codex.Tests.CodexMcpClientTests.UnsupportedHandshakeFailsClosedWithoutInitializedOrToolCalls",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.AccountConnectionThreadAndEnvironmentAreDistinctPartitions": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.AccountConnectionThreadAndEnvironmentAreDistinctPartitions",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.CancellingOneWaiterDoesNotCancelSharedStartup": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.CancellingOneWaiterDoesNotCancelSharedStartup",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.ChainedReplacementCannotSkipUnsettledPredecessor": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.ChainedReplacementCannotSkipUnsettledPredecessor",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.ConfigurationAndStatusNeverConnectAndConcurrentOpenReusesExactGeneration": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.ConfigurationAndStatusNeverConnectAndConcurrentOpenReusesExactGeneration",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.FactoryCannotAccidentallyShareClientAcrossAccounts": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.FactoryCannotAccidentallyShareClientAcrossAccounts",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.InvalidScopeAndUnregisteredGenerationCannotStartFactory": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.InvalidScopeAndUnregisteredGenerationCannotStartFactory",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.ReplacementCancelsStartupAndFencesEvenLateReadyClient": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.ReplacementCancelsStartupAndFencesEvenLateReadyClient",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.RevisionFencesStaleOpensAndDisablingClosesPreviousConnection": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.RevisionFencesStaleOpensAndDisablingClosesPreviousConnection",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.StatusPageSelectsBeforeDiscoveryAndSeparatesHostScopes": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.StatusPageSelectsBeforeDiscoveryAndSeparatesHostScopes",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.StatusRejectsInvalidSelectorsAndRedactsCatalogErrors": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.StatusRejectsInvalidSelectorsAndRedactsCatalogErrors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.UnauthorizedStartupIsNotAutomaticallyRetriedOrAuthenticated": {
+      "method": "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.UnauthorizedStartupIsNotAutomaticallyRetriedOrAuthenticated",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.ExpiredSessionFailsClosedWithoutReinitialization": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.ExpiredSessionFailsClosedWithoutReinitialization",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.MismatchedSseResponseCannotBeDeliveredToAnotherCall": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.MismatchedSseResponseCannotBeDeliveredToAnotherCall",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.OptionalGetAndExplicitDeleteUseExactSession": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.OptionalGetAndExplicitDeleteUseExactSession",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.ParsesMultilineSseAndCorrelatesResponseAfterNotification": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.ParsesMultilineSseAndCorrelatesResponseAfterNotification",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsRedirectWithoutAnotherNetworkRequest": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsRedirectWithoutAnotherNetworkRequest",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsUnsafeEndpointBeforeCallingSender(endpoint: \"http://example.test/mcp\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsUnsafeEndpointBeforeCallingSender",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsUnsafeEndpointBeforeCallingSender(endpoint: \"https://example.test/mcp#fragment\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsUnsafeEndpointBeforeCallingSender",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsUnsafeEndpointBeforeCallingSender(endpoint: \"https://user:secret@example.test/mcp\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RejectsUnsafeEndpointBeforeCallingSender",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RoundTripsSessionHeadersNotificationsAndJsonResults": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.RoundTripsSessionHeadersNotificationsAndJsonResults",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.SessionChangeFailsClosedBeforeDeliveringResponse": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.SessionChangeFailsClosedBeforeDeliveringResponse",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.TruncatedSseCannotCompleteCall": {
+      "method": "tryAGI.Codex.Tests.CodexMcpHttpTransportTests.TruncatedSseCannotCompleteCall",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 400, text: \"\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 400, text: \"Bad Request\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 400, text: \"[ERROR] Expected initialize\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 404, text: \"legacy MCP endpoint\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 405, text: \"legacy MCP endpoint\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 406, text: \"\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 415, text: \"Unsupported Media Type\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 422, text: \"Unexpected message, expect initialize request\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.AuthenticationFailureCannotDowngradeOrRetry": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.AuthenticationFailureCannotDowngradeOrRetry",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ExpiredLegacySessionRequiresNewGenerationAndNeverReplaysTool": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ExpiredLegacySessionRequiresNewGenerationAndNeverReplaysTool",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ExplicitLegacyEvidenceFallsBackOnceAndUsesNegotiatedHeaders(reason: \"method\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ExplicitLegacyEvidenceFallsBackOnceAndUsesNegotiatedHeaders",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ExplicitLegacyEvidenceFallsBackOnceAndUsesNegotiatedHeaders(reason: \"unsupported\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ExplicitLegacyEvidenceFallsBackOnceAndUsesNegotiatedHeaders",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ExplicitLegacyEvidenceFallsBackOnceAndUsesNegotiatedHeaders(reason: \"versions\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ExplicitLegacyEvidenceFallsBackOnceAndUsesNegotiatedHeaders",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.HttpPrevalidationOptInNeverReplaysFailedToolPosts": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.HttpPrevalidationOptInNeverReplaysFailedToolPosts",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.LegacyInitializationNeedsSeparateApprovalAfterHttpPrevalidation": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.LegacyInitializationNeedsSeparateApprovalAfterHttpPrevalidation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ModernDiscoverUsesSelfContainedMetadataWithoutInitializeOrSession(sse: False)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ModernDiscoverUsesSelfContainedMetadataWithoutInitializeOrSession",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ModernDiscoverUsesSelfContainedMetadataWithoutInitializeOrSession(sse: True)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ModernDiscoverUsesSelfContainedMetadataWithoutInitializeOrSession",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ModernInputRequiredDoesNotMasqueradeAsCompletedToolResult": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ModernInputRequiredDoesNotMasqueradeAsCompletedToolResult",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.NegotiatedTaskKeepsIdentityAndDoesNotRepeatAcknowledgedInputOrCall": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.NegotiatedTaskKeepsIdentityAndDoesNotRepeatAcknowledgedInputOrCall",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: False, status: 404, text: \"legacy MCP endpoint\", challenge: null)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: True, status: 400, text: \"Bad Request\", challenge: \"WWW-Authenticate\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: True, status: 400, text: \"{\\\"error\\\":{\\\"code\\\":-32022}}\", challenge: null)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: True, status: 403, text: \"Bad Request\", challenge: null)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: True, status: 404, text: \"legacy MCP endpoint\", challenge: \"WWW-Authenticate\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: True, status: 405, text: \"unrelated failure\", challenge: null)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: True, status: 415, text: \"oversized\", challenge: null)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(enabled: True, status: 422, text: \"Unexpected message, expect initialize request\", challenge: \"Proxy-Authenticate\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.RemoteCancellationDismissesPendingTaskInputWithoutPostingAnAnswer": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.RemoteCancellationDismissesPendingTaskInputWithoutPostingAnAnswer",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.StdioRequiresExplicitModernMarkerAndOptIn": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.StdioRequiresExplicitModernMarkerAndOptIn",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults(scenario: \"changed\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults(scenario: \"remote-cancel\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults(scenario: \"timeout\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults(scenario: \"unnegotiated\")": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.ToolTaskNeverReplaysOrAcceptsForeignResults",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize(response: \"{\\\"code\\\":-32022,\\\"message\\\":\\\"unsupported\\\",\\\"data\\\":{\\\"su\"\u00b7\u00b7\u00b7, error: True, unrelated: False)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize(response: \"{\\\"code\\\":-32601,\\\"message\\\":\\\"method not found\\\"}\", error: True, unrelated: True)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize(response: \"{\\\"resultType\\\":\\\"complete\\\",\\\"supportedVersions\\\":[\\\"202\"\u00b7\u00b7\u00b7, error: False, unrelated: False) [testId:22d841d0-01ba-f722-fc1d-1ba494144542]": {
+      "displayName": "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize(response: \"{\\\"resultType\\\":\\\"complete\\\",\\\"supportedVersions\\\":[\\\"202\"\u00b7\u00b7\u00b7, error: False, unrelated: False)",
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize",
+      "outcome": "Passed",
+      "testId": "22d841d0-01ba-f722-fc1d-1ba494144542"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize(response: \"{\\\"resultType\\\":\\\"complete\\\",\\\"supportedVersions\\\":[\\\"202\"\u00b7\u00b7\u00b7, error: False, unrelated: False) [testId:ee54a4c2-aaff-8615-4a21-ac0a5fd89317]": {
+      "displayName": "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize(response: \"{\\\"resultType\\\":\\\"complete\\\",\\\"supportedVersions\\\":[\\\"202\"\u00b7\u00b7\u00b7, error: False, unrelated: False)",
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize",
+      "outcome": "Passed",
+      "testId": "ee54a4c2-aaff-8615-4a21-ac0a5fd89317"
+    },
+    "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize(response: \"{\\\"resultType\\\":\\\"complete\\\",\\\"supportedVersions\\\":[],\\\"c\"\u00b7\u00b7\u00b7, error: False, unrelated: False)": {
+      "method": "tryAGI.Codex.Tests.CodexMcpModernTests.UnprovenOrUncorrelatedDowngradeDoesNotSendInitialize",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.DynamicPaidProviderIsNeverSelectedImplicitlyAndFailureDoesNotFallback": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.DynamicPaidProviderIsNeverSelectedImplicitlyAndFailureDoesNotFallback",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ExplicitProviderSelectionFiltersApiModelsAndDoesNotChangeDefault": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ExplicitProviderSelectionFiltersApiModelsAndDoesNotChangeDefault",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderCatalogPreservesDisplayOrderWhilePrioritySelectsDefaultBeforePagination": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderCatalogPreservesDisplayOrderWhilePrioritySelectsDefaultBeforePagination",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderMismatchIsRejected": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderMismatchIsRejected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters(json: \"{\\\"cursor\\\":\\\"-1\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters(json: \"{\\\"cursor\\\":\\\"999\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters(json: \"{\\\"includeHidden\\\":\\\"false\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters(json: \"{\\\"limit\\\":-1}\")": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters(json: \"{\\\"limit\\\":1,\\\"limit\\\":2}\")": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.RejectsInvalidParameters",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.StaticCatalogProjectsRustWireShapeAndPriorityDefaultBeforePagination": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.StaticCatalogProjectsRustWireShapeAndPriorityDefaultBeforePagination",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogTests.AccountSwitchDuringDiscoveryDoesNotExposeOldCatalog": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogTests.AccountSwitchDuringDiscoveryDoesNotExposeOldCatalog",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogTests.CacheRevalidatesOnlyForMatchingAccountUserAndClientVersion": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogTests.CacheRevalidatesOnlyForMatchingAccountUserAndClientVersion",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogTests.CustomOriginCannotReceiveChatGptCredentials": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogTests.CustomOriginCannotReceiveChatGptCredentials",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogTests.MissingCapabilitiesStayUnknownAndDuplicateSlugsAreRejected": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogTests.MissingCapabilitiesStayUnknownAndDuplicateSlugsAreRejected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexModelCatalogTests.UnknownUserIdentityCannotReuseAnAccountCatalog": {
+      "method": "tryAGI.Codex.Tests.CodexModelCatalogTests.UnknownUserIdentityCannotReuseAnAccountCatalog",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.BuiltInShadowingCannotReachEvaluator": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.BuiltInShadowingCannotReachEvaluator",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.BuiltInsAndConfiguredProfilesHavePinnedOrderingPaginationAndDescriptions": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.BuiltInsAndConfiguredProfilesHavePinnedOrderingPaginationAndDescriptions",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration(input: \"{\\\"cursor\\\":\\\"-1\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration(input: \"{\\\"cursor\\\":\\\"01\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration(input: \"{\\\"grant\\\":true}\")": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration(input: \"{\\\"limit\\\":0}\")": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration(input: \"{\\\"limit\\\":1,\\\"limit\\\":2}\")": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration(input: \"{\\\"limit\\\":513}\")": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.InvalidWireRequestsDoNotReadConfiguration",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.MalformedAndCyclicProfilesNeverReachAuthorityEvaluator": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.MalformedAndCyclicProfilesNeverReachAuthorityEvaluator",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.RawProfileConstraintsReachHostButAreNotExposedInWireSummary": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.RawProfileConstraintsReachHostButAreNotExposedInWireSummary",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.SelectionRevalidatesWorkingDirectoryAndCurrentRevision": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.SelectionRevalidatesWorkingDirectoryAndCurrentRevision",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.UnauthorizedOrRelativeDirectoryCannotTriggerConfigurationRead": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.UnauthorizedOrRelativeDirectoryCannotTriggerConfigurationRead",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.UntrustedProjectLayerCannotInjectOrBroadenProfiles": {
+      "method": "tryAGI.Codex.Tests.CodexPermissionProfileCatalogTests.UntrustedProjectLayerCannotInjectOrBroadenProfiles",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.CancellationPropagatesBeforeAnyReviewDispatch": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.CancellationPropagatesBeforeAnyReviewDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.EscalationRequiresRecordedDenialExactActionAndSeparateConsumption": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.EscalationRequiresRecordedDenialExactActionAndSeparateConsumption",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.GuardianAssessmentIsCorrelatedAdvisoryAndDoesNotApprove(outcome: \"allow\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.GuardianAssessmentIsCorrelatedAdvisoryAndDoesNotApprove",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.GuardianAssessmentIsCorrelatedAdvisoryAndDoesNotApprove(outcome: \"deny\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.GuardianAssessmentIsCorrelatedAdvisoryAndDoesNotApprove",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter(target: \"{\\\"type\\\":\\\"baseBranch\\\",\\\"branch\\\":\\\"\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter(target: \"{\\\"type\\\":\\\"commit\\\",\\\"sha\\\":\\\"\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter(target: \"{\\\"type\\\":\\\"custom\\\",\\\"instructions\\\":\\\" \\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter(target: \"{\\\"type\\\":\\\"uncommittedChanges\\\",\\\"branch\\\":\\\"main\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter(target: \"{\\\"type\\\":\\\"unknown\\\"}\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.InvalidTargetsCannotReachAdapter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.MissingJournalTurnCannotBeReportedAsStarted": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.MissingJournalTurnCannotBeReportedAsStarted",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.NullAssessmentAndUnknownOrForeignAssessmentNeverGrantAuthority": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.NullAssessmentAndUnknownOrForeignAssessmentNeverGrantAuthority",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn(target: \"{\\\"type\\\":\\\"baseBranch\\\",\\\"branch\\\":\\\"main\\\"}\", type: \"baseBranch\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn(target: \"{\\\"type\\\":\\\"commit\\\",\\\"sha\\\":\\\"abc\\\",\\\"title\\\":\\\"Commit\\\"}\", type: \"commit\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn(target: \"{\\\"type\\\":\\\"custom\\\",\\\"instructions\\\":\\\"Review changes\\\"}\", type: \"custom\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn(target: \"{\\\"type\\\":\\\"uncommittedChanges\\\"}\", type: \"uncommittedChanges\")": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.ReviewStartRequiresCommittedCorrelatedInlineTurn",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.SeparateDeliveryAndUnauthenticatedCallerAreRejected": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.SeparateDeliveryAndUnauthenticatedCallerAreRejected",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexReviewRpcTests.UnknownOrAlreadyDeniedActionCannotBeEscalated": {
+      "method": "tryAGI.Codex.Tests.CodexReviewRpcTests.UnknownOrAlreadyDeniedActionCannotBeEscalated",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.AmbiguousNamesAndConnectorConflictsRequireExactPaths": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.AmbiguousNamesAndConnectorConflictsRequireExactPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.DirectoryPoolSeparatesCwdsAndFencesChangedGrantsAndEviction": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.DirectoryPoolSeparatesCwdsAndFencesChangedGrantsAndEviction",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.DisabledAndMissingStructuredSelectionNeverFallsBackByName": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.DisabledAndMissingStructuredSelectionNeverFallsBackByName",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.FrontmatterExtractsOnlyLeadingYamlAndNormalizesDecodedScalars": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.FrontmatterExtractsOnlyLeadingYamlAndNormalizesDecodedScalars",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.InFlightDiscoveryAndReadCannotPublishAfterInvalidation": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.InFlightDiscoveryAndReadCannotPublishAfterInvalidation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.InstructionsRequireCurrentAuthorityAndNoImplicitInvocationWhenDisabled": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.InstructionsRequireCurrentAuthorityAndNoImplicitInvocationWhenDisabled",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.NewAuthorityFencesPreviousScanBeforeWaitingForItsCompletion": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.NewAuthorityFencesPreviousScanBeforeWaitingForItsCompletion",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.PrepareTurnInputMatchesRustSkillFragmentAndFencesImplicitReads": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.PrepareTurnInputMatchesRustSkillFragmentAndFencesImplicitReads",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.RootOrderDeduplicationAndDisabledRootsDoNotLoad": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.RootOrderDeduplicationAndDisabledRootsDoNotLoad",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.SamePathDifferentFilesystemsCannotAliasWithoutExplicitResolver": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.SamePathDifferentFilesystemsCannotAliasWithoutExplicitResolver",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillRootsHonorProjectBoundaryAndSortAfterDiscovery": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillRootsHonorProjectBoundaryAndSortAfterDiscovery",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillsListDefaultsToSessionAndRefreshesOnForceOrGrantChange": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillsListDefaultsToSessionAndRefreshesOnForceOrGrantChange",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillsListFencesPriorDirectoriesAndRejectsInvalidInputBeforeDiscovery": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillsListFencesPriorDirectoriesAndRejectsInvalidInputBeforeDiscovery",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillsListPreservesRequestedCwdOrderAndProjectsOnlyPublicFields": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.SkillsListPreservesRequestedCwdOrderAndProjectsOnlyPublicFields",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexSkillCatalogTests.StructuredAndLinkedPathsWinOverPlainNamesInRustOrder": {
+      "method": "tryAGI.Codex.Tests.CodexSkillCatalogTests.StructuredAndLinkedPathsWinOverPlainNamesInRustOrder",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRegistryTests.CustomAndFunctionDefinitionsRetainKindsAndSnapshotInput": {
+      "method": "tryAGI.Codex.Tests.CodexToolRegistryTests.CustomAndFunctionDefinitionsRetainKindsAndSnapshotInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRegistryTests.DefaultMetadataMatchesRustNamespaceFixture": {
+      "method": "tryAGI.Codex.Tests.CodexToolRegistryTests.DefaultMetadataMatchesRustNamespaceFixture",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRegistryTests.DefaultNamespacesCollideButDistinctNamespacesAndCaseRemainSeparate": {
+      "method": "tryAGI.Codex.Tests.CodexToolRegistryTests.DefaultNamespacesCollideButDistinctNamespacesAndCaseRemainSeparate",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRegistryTests.NestedPolicyPreservesCorpusRankingAndFiltersBeforeLimit": {
+      "method": "tryAGI.Codex.Tests.CodexToolRegistryTests.NestedPolicyPreservesCorpusRankingAndFiltersBeforeLimit",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRegistryTests.SearchCoalescesNamespacesWithoutAdmittingDeferredTools": {
+      "method": "tryAGI.Codex.Tests.CodexToolRegistryTests.SearchCoalescesNamespacesWithoutAdmittingDeferredTools",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRegistryTests.SearchDefaultsAndLimitsAreDeterministic": {
+      "method": "tryAGI.Codex.Tests.CodexToolRegistryTests.SearchDefaultsAndLimitsAreDeterministic",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRegistryTests.SearchTraversesItemsAndVariantsAndOnlyIndexesCustomSyntax": {
+      "method": "tryAGI.Codex.Tests.CodexToolRegistryTests.SearchTraversesItemsAndVariantsAndOnlyIndexesCustomSyntax",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.CancelAndExpiryExcludeLateDynamicResponses": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.CancelAndExpiryExcludeLateDynamicResponses",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.ConcurrentResponsesCommitAtMostOneAndDeadlineIsRecheckedAfterAuthorization": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.ConcurrentResponsesCommitAtMostOneAndDeadlineIsRecheckedAfterAuthorization",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.ExactAdmissionAndTerminalResponseSurviveNewLedgerAndCannotBeReapplied": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.ExactAdmissionAndTerminalResponseSurviveNewLedgerAndCannotBeReapplied",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.FormElicitationRetainsExtensionsAndDeclineCannotSmuggleContent": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.FormElicitationRetainsExtensionsAndDeclineCannotSmuggleContent",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.HostDenialAndNativeVerificationProofAreIndependentOfElicitationAction": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.HostDenialAndNativeVerificationProofAreIndependentOfElicitationAction",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.InvalidWireResponsesAndDuplicateMembersFailWithoutMutatingRequest": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.InvalidWireResponsesAndDuplicateMembersFailWithoutMutatingRequest",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.LegacyUserInputDefaultsToBlockingAndDoesNotAutoResolve": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.LegacyUserInputDefaultsToBlockingAndDoesNotAutoResolve",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.NonblockingUserInputDoesNotRequireWaitingAndRejectsUnknownQuestionIds": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.NonblockingUserInputDoesNotRequireWaitingAndRejectsUnknownQuestionIds",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.SameConnectionIdCannotAliasDifferentThreadTurnItemOrKind": {
+      "method": "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.SameConnectionIdCannotAliasDifferentThreadTurnItemOrKind",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadArchiveStoreTests.ArchiveRejectsOpenRealtimeEphemeralAndForeignAccount": {
+      "method": "tryAGI.Codex.Tests.ThreadArchiveStoreTests.ArchiveRejectsOpenRealtimeEphemeralAndForeignAccount",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadArchiveStoreTests.ArchiveSurvivesReloadAndFencesExecutionWithoutDeletingHistory": {
+      "method": "tryAGI.Codex.Tests.ThreadArchiveStoreTests.ArchiveSurvivesReloadAndFencesExecutionWithoutDeletingHistory",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ActiveCheckpointAmbiguousCommitRemainsObservableButCannotBeReinstalled": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ActiveCheckpointAmbiguousCommitRemainsObservableButCannotBeReinstalled",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ActiveSpeculationOverlapsNextInferenceAndReusesCandidateWithToolSuffix": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ActiveSpeculationOverlapsNextInferenceAndReusesCandidateWithToolSuffix",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ActiveSpeculationWaitsForDurableSteeringCaptureAndPreservesItExactlyOnce": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ActiveSpeculationWaitsForDurableSteeringCaptureAndPreservesItExactlyOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.BackgroundAdoptionPreservesAppendedClosedTurnsAndRejectsInterveningCheckpoint": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.BackgroundAdoptionPreservesAppendedClosedTurnsAndRejectsInterveningCheckpoint",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.BackgroundAdoptionRejectsChangedReceiptAndStoredSettings": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.BackgroundAdoptionRejectsChangedReceiptAndStoredSettings",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.BackgroundCompactionDoesNotBlockCompletedTurnAndHardThresholdReusesPendingRequest": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.BackgroundCompactionDoesNotBlockCompletedTurnAndHardThresholdReusesPendingRequest",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CancelledInvalidAndAmbiguousWritesNeverAuthorizeAnotherInference": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CancelledInvalidAndAmbiguousWritesNeverAuthorizeAnotherInference",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CarryoverAtCheckpointBoundaryRemainsInNextSeedExactlyOnce": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CarryoverAtCheckpointBoundaryRemainsInNextSeedExactlyOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CasInstallRestartContinuationAndForkPreserveOriginalHistory": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CasInstallRestartContinuationAndForkPreserveOriginalHistory",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation(inline: False, failure: \"after\")": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation(inline: False, failure: \"before\")": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation(inline: True, failure: \"after\")": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation(inline: True, failure: \"before\")": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.CompactionAccountingSurvivesLedgerFailureBeforeCheckpointInstallation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ConcurrentTurnAndSteerRejectStaleBackgroundCandidate": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ConcurrentTurnAndSteerRejectStaleBackgroundCandidate",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.DiscardedBackgroundCheckpointStillHasIndependentAccountingReceipt": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.DiscardedBackgroundCheckpointStillHasIndependentAccountingReceipt",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCandidateCannotInstallAfterConcurrentInput": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCandidateCannotInstallAfterConcurrentInput",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionPreservesOriginalToolJournalAndSettlesEveryRequest(incomplete: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionPreservesOriginalToolJournalAndSettlesEveryRequest",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionPreservesOriginalToolJournalAndSettlesEveryRequest(incomplete: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionPreservesOriginalToolJournalAndSettlesEveryRequest",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionRecapturesOnlyRequiredRealtimeWorldState(lifecycle: \"attached\")": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionRecapturesOnlyRequiredRealtimeWorldState",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionRecapturesOnlyRequiredRealtimeWorldState(lifecycle: \"detached\")": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionRecapturesOnlyRequiredRealtimeWorldState",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionRecapturesOnlyRequiredRealtimeWorldState(lifecycle: \"ended\")": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.InlineCompactionRecapturesOnlyRequiredRealtimeWorldState",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.LateReceiptChangesCoveredPrefixAndInvalidatesOnlyTheProjection": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.LateReceiptChangesCoveredPrefixAndInvalidatesOnlyTheProjection",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.MultipleInlineCheckpointsKeepAllOriginalOutputAndExecutedIds": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.MultipleInlineCheckpointsKeepAllOriginalOutputAndExecutedIds",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.PreTurnDetachedCompactionChargesOnlyCapturedGoalAndPreservesAdoptionFence(replaceGoal: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.PreTurnDetachedCompactionChargesOnlyCapturedGoalAndPreservesAdoptionFence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.PreTurnDetachedCompactionChargesOnlyCapturedGoalAndPreservesAdoptionFence(replaceGoal: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.PreTurnDetachedCompactionChargesOnlyCapturedGoalAndPreservesAdoptionFence",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.Rust0172NativeDetachedCompactionPreservesCapturedJournalAndProjectsMissingAudio": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.Rust0172NativeDetachedCompactionPreservesCapturedJournalAndProjectsMissingAudio",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SchedulerDeduplicatesAndDiscardsChangedAuthOwner": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SchedulerDeduplicatesAndDiscardsChangedAuthOwner",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SchedulerShutdownCancelsAndAwaitsItsOwnedAttempt": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SchedulerShutdownCancelsAndAwaitsItsOwnedAttempt",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SpeculativeActivePrefixPreservesAppendedOutputAtSafeBoundary(closeTurn: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SpeculativeActivePrefixPreservesAppendedOutputAtSafeBoundary",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SpeculativeActivePrefixPreservesAppendedOutputAtSafeBoundary(closeTurn: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SpeculativeActivePrefixPreservesAppendedOutputAtSafeBoundary",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SpeculativeCompactionRecapturesActiveRealtimeModeAfterAdoption": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.SpeculativeCompactionRecapturesActiveRealtimeModeAfterAdoption",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ThresholdCompactionRunsBeforeNewTurnAndRecordsUsageEvenOnFailure(incomplete: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ThresholdCompactionRunsBeforeNewTurnAndRecordsUsageEvenOnFailure",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ThresholdCompactionRunsBeforeNewTurnAndRecordsUsageEvenOnFailure(incomplete: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ThresholdCompactionRunsBeforeNewTurnAndRecordsUsageEvenOnFailure",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.ChangedApprovedRevisionAndNewSpawnRequireFreshApproval": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.ChangedApprovedRevisionAndNewSpawnRequireFreshApproval",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.LocalActiveTurnIsDrainedOnlyAfterAuthorizationAndForeignHostCannotDelete": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.LocalActiveTurnIsDrainedOnlyAfterAuthorizationAndForeignHostCannotDelete",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.MissingOrDeniedAuthorizationDoesNotWriteOrNotify": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.MissingOrDeniedAuthorizationDoesNotWriteOrNotify",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.RejectsMalformedScopeAndOpenRealtimeWithoutDeletingAnything": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.RejectsMalformedScopeAndOpenRealtimeWithoutDeletingAnything",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay(nonIoFailure: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay(nonIoFailure: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadDeletionTests.TransactionRechecksForeignWriterAndUnknownCommitDoesNotReplay",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.ConfirmedEmptyInterruptionCountsButHostContextDoesNotConstituteProgress": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.ConfirmedEmptyInterruptionCountsButHostContextDoesNotConstituteProgress",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.DetachedGoalUsageAndOriginalTerminalShareOneCas(incomplete: False, missingInput: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.DetachedGoalUsageAndOriginalTerminalShareOneCas",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.DetachedGoalUsageAndOriginalTerminalShareOneCas(incomplete: True, missingInput: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.DetachedGoalUsageAndOriginalTerminalShareOneCas",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.DetachedGoalUsageAndOriginalTerminalShareOneCas(incomplete: True, missingInput: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.DetachedGoalUsageAndOriginalTerminalShareOneCas",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalContinuationRejectsNewDispatchAfterPauseOrBudgetLimit": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalContinuationRejectsNewDispatchAfterPauseOrBudgetLimit",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalEmptyContinuationCircuitBreakerPersistsAndExplicitRestartResetsIt": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalEmptyContinuationCircuitBreakerPersistsAndExplicitRestartResetsIt",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalForkCopiesDurableSnapshotButNotEphemeralAndSuppressesIntermediateAttention": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalForkCopiesDurableSnapshotButNotEphemeralAndSuppressesIntermediateAttention",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferenceLateResponseDoesNotChargeReplacementGenerationOrInheritedReceipt": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferenceLateResponseDoesNotChargeReplacementGenerationOrInheritedReceipt",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferenceLostSettlementAcknowledgmentCannotChargeTwiceAfterRestart": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferenceLostSettlementAcknowledgmentCannotChargeTwiceAfterRestart",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferencePartialUsageAndToolOutputsDoNotInventTokenDeltas": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferencePartialUsageAndToolOutputsDoNotInventTokenDeltas",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferenceUsageCommitsWithTheOriginalDispatchAndCountsOnlyUncachedTokens": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalInferenceUsageCommitsWithTheOriginalDispatchAndCountsOnlyUncachedTokens",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalLifecycleDoesNotAttributeLostOwnerOrReplacedGoalTerminal": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalLifecycleDoesNotAttributeLostOwnerOrReplacedGoalTerminal",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalRequiresExplicitHostAuthorityAndDoesNotTreatOriginAsConsent",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalSteeringContextIsDurableAndOnlyReinjectedWhenProjectionNeedsIt": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalSteeringContextIsDurableAndOnlyReinjectedWhenProjectionNeedsIt",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalTimeAcknowledgementLossAndRecoveryPreserveOnlyConfirmedIntervals": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalTimeAcknowledgementLossAndRecoveryPreserveOnlyConfirmedIntervals",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalTimeStopsAtBudgetAndDoesNotChargeAReplacement": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalTimeStopsAtBudgetAndDoesNotChargeAReplacement",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadGoalTests.GoalTimeUsesMonotonicIntervalsAndExcludesPauseAndIdle": {
+      "method": "tryAGI.Codex.Tests.ThreadGoalTests.GoalTimeUsesMonotonicIntervalsAndExcludesPauseAndIdle",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadReadStateTests.ActiveGoalSuppressesOrdinaryResultsUntilPaused": {
+      "method": "tryAGI.Codex.Tests.ThreadReadStateTests.ActiveGoalSuppressesOrdinaryResultsUntilPaused",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead": {
+      "method": "tryAGI.Codex.Tests.ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadReadStateTests.IneligibleSourcesAreExcludedAndArchivedThreadsRetainReceipts": {
+      "method": "tryAGI.Codex.Tests.ThreadReadStateTests.IneligibleSourcesAreExcludedAndArchivedThreadsRetainReceipts",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification": {
+      "method": "tryAGI.Codex.Tests.ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable": {
+      "method": "tryAGI.Codex.Tests.ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadReadStateTests.TerminalReceiptsKeepEarliestUnreadAndSuppressHiddenResultsAndReplay": {
+      "method": "tryAGI.Codex.Tests.ThreadReadStateTests.TerminalReceiptsKeepEarliestUnreadAndSuppressHiddenResultsAndReplay",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.AdditionalContextRequiresExplicitDeveloperAuthority": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.AdditionalContextRequiresExplicitDeveloperAuthority",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.AdditionalContextSurvivesOmissionUntilReplacementOrClear": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.AdditionalContextSurvivesOmissionUntilReplacementOrClear",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveInterruptsOwnedTurnAndRejectsForeignWriter": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveInterruptsOwnedTurnAndRejectsForeignWriter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveRestoresDurableHistoryAndAttachmentOwnerVisibilityWithoutReplay": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveRestoresDurableHistoryAndAttachmentOwnerVisibilityWithoutReplay",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.AttachmentDefaultPagesAndOwnerDiscoveryAreAccountScoped": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.AttachmentDefaultPagesAndOwnerDiscoveryAreAccountScoped",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CatalogContinuationKeepsOriginalSortBoundaryWhenAnchorMovesOrDisappears": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CatalogContinuationKeepsOriginalSortBoundaryWhenAnchorMovesOrDisappears",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CatalogPaginationAndReverseAnchorsAreBoundToFilters": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CatalogPaginationAndReverseAnchorsAreBoundToFilters",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: False, questions: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: False, questions: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: True, questions: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: True, questions: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance(enabled: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance(enabled: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationCatalogUsesEffectiveModelAndHonorsEmptyAndDisabledGuidance",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: True, profile: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: True, profile: null)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationListMatchesRustPresetOrderAndNullableWireFields": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationListMatchesRustPresetOrderAndNullableWireFields",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"code\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"custom\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"default\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"execute\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced(alias: \"pair_programming\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationModeHasPrecedenceSurvivesResumeAndCanBeReplaced",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements(restricted: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements(restricted: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationUnsetEffortReplacesAccountChoiceAndRespectsRequirements",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.CompetingQueuedStartsAcrossHostsRunTheProviderOnce": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.CompetingQueuedStartsAcrossHostsRunTheProviderOnce",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ConfigUsesEffectivePrecedenceAndProviderSettingsBeforeAnyWrite(method: \"thread/fork\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ConfigUsesEffectivePrecedenceAndProviderSettingsBeforeAnyWrite",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ConfigUsesEffectivePrecedenceAndProviderSettingsBeforeAnyWrite(method: \"thread/resume\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ConfigUsesEffectivePrecedenceAndProviderSettingsBeforeAnyWrite",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ConfigUsesEffectivePrecedenceAndProviderSettingsBeforeAnyWrite(method: \"thread/start\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ConfigUsesEffectivePrecedenceAndProviderSettingsBeforeAnyWrite",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ContextMarkerUsesTheExcessBeforeRounding": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ContextMarkerUsesTheExcessBeforeRounding",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors(input: \"a\ud83d\ude00b\ud83d\ude00c\", expected: \"a\u20262 tokens truncated\u2026c\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors(input: \"\u00e9\u4e2d\ud83d\ude00\u00e9\", expected: \"\u00e9\u20262 tokens truncated\u2026\u00e9\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors(input: \"\ud83d\ude00\", expected: \"\ud83d\ude00\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors(input: \"\ud83d\ude00\ud83d\ude00\ud83d\ude00\", expected: \"\u20262 tokens truncated\u2026\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ContextTruncationMatchesRustUtf8Vectors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.DisconnectedNotificationSubscriberDoesNotReplayCompletedWork": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.DisconnectedNotificationSubscriberDoesNotReplayCompletedWork",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.EphemeralLifecycleNeverWritesStorageAndForkStorageIsExplicit": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.EphemeralLifecycleNeverWritesStorageAndForkStorageIsExplicit",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ExplicitNamePersistsBeforeFirstTurnAcrossHostsAndForks": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ExplicitNamePersistsBeforeFirstTurnAcrossHostsAndForks",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ForkAndHistoryKeepIdentityAndNeverStartProviderWork": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ForkAndHistoryKeepIdentityAndNeverStartProviderWork",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataPatchesPreserveOmittedFieldsAndClearExplicitNulls": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataPatchesPreserveOmittedFieldsAndClearExplicitNulls",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"alice@[2001:db8::1]:dir name/repo\", expected: \"[2001:db8::1]:dir name/repo\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"file://alice:secret@localhost/repo.git\", expected: \"file://localhost/repo.git\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"git@github.com:org/repo.git\", expected: \"git@github.com:org/repo.git\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"hg::https://alice:secret@example.invalid/org/a%2Fb\"\u00b7\u00b7\u00b7, expected: \"hg::https://example.invalid/org/a%2Fb.git\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"https://alice%40example.com:secret%3Atoken@github.\"\u00b7\u00b7\u00b7, expected: \"https://github.com/org/repo.git\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"https://example.com?@github.com/a/b\", expected: \"https://example.com?@github.com/a/b\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"https://secret-token@github.com/org/repo.git\", expected: \"https://github.com/org/repo.git\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"ssh://git:secret@github.com/org/repo.git\", expected: \"ssh://git@github.com/org/repo.git\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths(input: \"ssh://user:synthetic?value@example.com/org/repo\", expected: \"ssh://example.com/org/repo\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataRemovesCredentialsWithoutRewritingPaths",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetAtLastRequestFinishesLocallyWithoutNewToolEffectsOrInference": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetAtLastRequestFinishesLocallyWithoutNewToolEffectsOrInference",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpApprovalCannotBeReusedAfterObjectiveChange": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpApprovalCannotBeReusedAfterObjectiveChange",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpCannotDispatchToolsEvenWhenProviderReturnsAnOldTool": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpCannotDispatchToolsEvenWhenProviderReturnsAnOldTool",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpRequiresAuthorityAndSuppressesSubstantiveTools(authorized: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpRequiresAuthorityAndSuppressesSubstantiveTools",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpRequiresAuthorityAndSuppressesSubstantiveTools(authorized: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalBudgetWrapUpRequiresAuthorityAndSuppressesSubstantiveTools",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalClockAndInferenceKeepTheOriginalMutationSnapshot": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalClockAndInferenceKeepTheOriginalMutationSnapshot",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationDenialAndStaleAuthorizationCannotLaunchInference": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationDenialAndStaleAuthorizationCannotLaunchInference",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationUnknownAdmissionDoesNotReplayAcrossResume": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationUnknownAdmissionDoesNotReplayAcrossResume",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationUsesExistingRunnerAndStopsWhenBudgetIsReached": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationUsesExistingRunnerAndStopsWhenBudgetIsReached",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationYieldsToDurableUserQueue": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalContinuationYieldsToDurableUserQueue",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalForkDeferralSurvivesColdResumeUntilExplicitTurn": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalForkDeferralSurvivesColdResumeUntilExplicitTurn",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderAllowanceExhaustionStopsOriginalGoalEvenAtBudgetBoundary(duringWrapUp: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderAllowanceExhaustionStopsOriginalGoalEvenAtBudgetBoundary",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderAllowanceExhaustionStopsOriginalGoalEvenAtBudgetBoundary(duringWrapUp: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderAllowanceExhaustionStopsOriginalGoalEvenAtBudgetBoundary",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderUsageIsCommittedByRealThreadRunnerBeforeTerminalReadState": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderUsageIsCommittedByRealThreadRunnerBeforeTerminalReadState",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderUsageSurvivesConcurrentPauseDuringInference": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalProviderUsageSurvivesConcurrentPauseDuringInference",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalSteeringSamplesUpdatedObjectiveAndRejectsOldGoalCompletion": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalSteeringSamplesUpdatedObjectiveAndRejectsOldGoalCompletion",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolAuthorizationCannotMutateAChangedGoalSnapshot": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolAuthorizationCannotMutateAChangedGoalSnapshot",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolCanCompleteAutomaticTurnAtBudgetBoundaryWithoutExtraInference": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolCanCompleteAutomaticTurnAtBudgetBoundaryWithoutExtraInference",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolLostCommitAcknowledgmentRecoversExactResultWithoutReapplyingMutation": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolLostCommitAcknowledgmentRecoversExactResultWithoutReapplyingMutation",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolsRejectUnfinishedReplacementInvalidStatusAndUnapprovedPause": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolsRejectUnfinishedReplacementInvalidStatusAndUnapprovedPause",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolsUseNativeDispatcherAndAtomicallyCreateReadAndComplete": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.GoalToolsUseNativeDispatcherAndAtomicallyCreateReadAndComplete",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.IndependentTurnsStartTogetherAndHostNotificationsAreIdentityFenced": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.IndependentTurnsStartTogetherAndHostNotificationsAreIdentityFenced",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InlineAudioSurvivesProviderDispatchAndHistory": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InlineAudioSurvivesProviderDispatchAndHistory",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InlineToolAudioReachesProviderWithoutFetchingFiles": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InlineToolAudioReachesProviderWithoutFetchingFiles",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InterruptProtectsDispatchedToolAndNextTurnStillCompletes": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InterruptProtectsDispatchedToolAndNextTurnStillCompletes",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InterruptionAfterJournalAdmissionButBeforeDispatchNeverStartsCallback": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InterruptionAfterJournalAdmissionButBeforeDispatchNeverStartsCallback",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches(mode: \"default\", effort: \"high\", instructions: \"untrusted instructions\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches(mode: \"plan\", effort: \"invalid\", instructions: null)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches(mode: \"unknown\", effort: \"medium\", instructions: null)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidCollaborationNeverMutatesSettingsOrDispatches",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch(url: \"data:audio/wav;base64,\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch(url: \"data:audio/wav;base64,?\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch(url: \"data:image/png;base64,AQID\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch(url: \"https://example.org/test.wav\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidInlineAudioFailsBeforeDispatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidPlanDoesNotPublish(arguments: \"{\\\"plan\\\":[{\\\"step\\\":\\\"a\\\",\\\"status\\\":\\\"bad\\\"}]}\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidPlanDoesNotPublish",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.InvalidPlanDoesNotPublish(arguments: \"{\\\"plan\\\":[{\\\"step\\\":\\\"a\\\",\\\"status\\\":\\\"in_progress\\\"},{\\\"ste\"\u00b7\u00b7\u00b7)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.InvalidPlanDoesNotPublish",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ItemHistorySupportsThreadWideAscendingPagesAndExclusiveTurnAnchors": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ItemHistorySupportsThreadWideAscendingPagesAndExclusiveTurnAnchors",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ItemReadReturnsCanonicalStoredOrderWithoutReplayOrMissingItems": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ItemReadReturnsCanonicalStoredOrderWithoutReplayOrMissingItems",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.LiveGoalProgressDoesNotHoldInferenceAndCoalescesToLatestGoalSnapshot": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.LiveGoalProgressDoesNotHoldInferenceAndCoalescesToLatestGoalSnapshot",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.LiveGoalProgressRejectsOutOfOrderCommitAcknowledgementAndDoesNotRereadHistory": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.LiveGoalProgressRejectsOutOfOrderCommitAcknowledgementAndDoesNotRereadHistory",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ManagedModelSurvivesResumeCollaborationAndActiveSettingsChanges": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ManagedModelSurvivesResumeCollaborationAndActiveSettingsChanges",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.MetadataPaginationIsScopedAndDistinguishesUnavailableFromEmpty": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.MetadataPaginationIsScopedAndDistinguishesUnavailableFromEmpty",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NamedEmptyPaginatedThreadResumesImmediatelyAndExecutesAfterRestart": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NamedEmptyPaginatedThreadResumesImmediatelyAndExecutesAfterRestart",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationActiveUpdateEnforcesTheAdmittedRequirements": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationActiveUpdateEnforcesTheAdmittedRequirements",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationExplicitNullTierClearsLowerLayersAndSurvivesRefresh(method: \"thread/fork\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationExplicitNullTierClearsLowerLayersAndSurvivesRefresh",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationExplicitNullTierClearsLowerLayersAndSurvivesRefresh(method: \"thread/resume\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationExplicitNullTierClearsLowerLayersAndSurvivesRefresh",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationExplicitNullTierClearsLowerLayersAndSurvivesRefresh(method: \"thread/start\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationExplicitNullTierClearsLowerLayersAndSurvivesRefresh",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationFreshSnapshotReplacesPreviousRequirements": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationFreshSnapshotReplacesPreviousRequirements",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread(failure: \"duplicate\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread(failure: \"order\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread(failure: \"requirements\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread(failure: \"untrusted-user\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationInvalidSourcesFailBeforeCreatingAThread",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationKeepsExplicitTurnChoicesAcrossLaterAccountRefresh": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationKeepsExplicitTurnChoicesAcrossLaterAccountRefresh",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLayersRefreshDefaultsAndRetainOnlyExplicitChoices(method: \"thread/fork\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLayersRefreshDefaultsAndRetainOnlyExplicitChoices",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLayersRefreshDefaultsAndRetainOnlyExplicitChoices(method: \"thread/resume\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLayersRefreshDefaultsAndRetainOnlyExplicitChoices",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLayersRefreshDefaultsAndRetainOnlyExplicitChoices(method: \"thread/start\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLayersRefreshDefaultsAndRetainOnlyExplicitChoices",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLegacyWorkerChoicesAreNotReplacedByAccountDefaults": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLegacyWorkerChoicesAreNotReplacedByAccountDefaults",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLoadingCannotCreateThreadsAfterHostShutdown(method: \"thread/fork\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLoadingCannotCreateThreadsAfterHostShutdown",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLoadingCannotCreateThreadsAfterHostShutdown(method: \"thread/resume\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLoadingCannotCreateThreadsAfterHostShutdown",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLoadingCannotCreateThreadsAfterHostShutdown(method: \"thread/start\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationLoadingCannotCreateThreadsAfterHostShutdown",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationOwnedWorkerCannotBypassThreadRequirements": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationOwnedWorkerCannotBypassThreadRequirements",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationRequirementsCannotBeBypassedByRpcOrTurnOverrides(method: \"thread/fork\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationRequirementsCannotBeBypassedByRpcOrTurnOverrides",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationRequirementsCannotBeBypassedByRpcOrTurnOverrides(method: \"thread/resume\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationRequirementsCannotBeBypassedByRpcOrTurnOverrides",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationRequirementsCannotBeBypassedByRpcOrTurnOverrides(method: \"thread/start\")": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.NativeConfigurationRequirementsCannotBeBypassedByRpcOrTurnOverrides",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.OwnedWorkerSharesCatalogControlsAndProjectsPixelsOnlyInJournal": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.OwnedWorkerSharesCatalogControlsAndProjectsPixelsOnlyInJournal",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.PersistentAndPerTurnTiersAreDistinctAndForkOverridesAreAtomic": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.PersistentAndPerTurnTiersAreDistinctAndForkOverridesAreAtomic",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.PinnedSectionAndAppearanceByteLimitAreEnforced": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.PinnedSectionAndAppearanceByteLimitAreEnforced",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.PlanAndModerationComeFromExecutedToolAndProviderMetadata": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.PlanAndModerationComeFromExecutedToolAndProviderMetadata",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.PlanModeLeavesGoalRunningWithoutChargingItOrSkippingProviderAdmission": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.PlanModeLeavesGoalRunningWithoutChargingItOrSkippingProviderAdmission",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDeletionBetweenValidationAndCommitRejectsEntirePatch": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDeletionBetweenValidationAndCommitRejectsEntirePatch",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueAdmissionLostAcknowledgmentDoesNotReplayProviderOrConsumeAnotherSubmission": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueAdmissionLostAcknowledgmentDoesNotReplayProviderOrConsumeAnotherSubmission",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueAuthorizedProviderMetadataIsNestedAndCannotOverrideCoreIdentity": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueAuthorizedProviderMetadataIsNestedAndCannotOverrideCoreIdentity",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueAutomaticWakeDoesNotRetryUncertainAdmission": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueAutomaticWakeDoesNotRetryUncertainAdmission",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueAutomaticWakeDrainsLoadedIdleAndCompletedTurnsInOrder": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueAutomaticWakeDrainsLoadedIdleAndCompletedTurnsInOrder",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueAutomaticWakeRemainsPausedAfterInterruptAcrossAddAndColdResume": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueAutomaticWakeRemainsPausedAfterInterruptAcrossAddAndColdResume",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueColdResumeWakesPersistedInputButMetadataReadsNeverExecute": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueColdResumeWakesPersistedInputButMetadataReadsNeverExecute",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueuePreservesProgramChoiceAndWarnsOnceUntilAuthorized": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueuePreservesProgramChoiceAndWarnsOnceUntilAuthorized",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueProviderMetadataDenialBoundsAndStaleAuthorizationNeverConsumeSubmission": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueProviderMetadataDenialBoundsAndStaleAuthorizationNeverConsumeSubmission",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueueStartConsumesSelectedSubmissionWithTurnAdmissionAndBusyPreservesRemaining": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueueStartConsumesSelectedSubmissionWithTurnAdmissionAndBusyPreservesRemaining",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.QueuedMediaResolvesFromThreadDirectoryOnlyThroughCurrentHostAuthority": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.QueuedMediaResolvesFromThreadDirectoryOnlyThroughCurrentHostAuthority",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ResumeConfigRejoinsActiveTurnWithoutChangingItsJournalRevision": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ResumeConfigRejoinsActiveTurnWithoutChangingItsJournalRevision",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.RetentionBindsOnlyCapturedSteeringToItsExactJournalPosition": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.RetentionBindsOnlyCapturedSteeringToItsExactJournalPosition",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.RevertPreservesDeliveryKeyUsingExactSnapshot": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.RevertPreservesDeliveryKeyUsingExactSnapshot",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.SearchPagesExcludeForeignAccountsBeforeRankingAndBindTheQuery": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.SearchPagesExcludeForeignAccountsBeforeRankingAndBindTheQuery",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.SearchUsesOriginalOffsetsForUnicodeExpansionsAndRenderedAgentText": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.SearchUsesOriginalOffsetsForUnicodeExpansionsAndRenderedAgentText",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ShutdownDrainsActiveTurnAndFencesNewExecution": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ShutdownDrainsActiveTurnAndFencesNewExecution",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.StandaloneRetentionIsAtomicAndNeverSentToTheProvider(retain: False)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.StandaloneRetentionIsAtomicAndNeverSentToTheProvider",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.StandaloneRetentionIsAtomicAndNeverSentToTheProvider(retain: True)": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.StandaloneRetentionIsAtomicAndNeverSentToTheProvider",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.SteeringAndLiveSettingsReachNextCaptureWithoutChangingDefaults": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.SteeringAndLiveSettingsReachNextCaptureWithoutChangingDefaults",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.StoredReadsDoNotLoadOrExecuteAndPolicyRejectionDoesNotWrite": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.StoredReadsDoNotLoadOrExecuteAndPolicyRejectionDoesNotWrite",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.ThreadIdentityFiltersPrecedePagingAndValidateEveryEntry": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.ThreadIdentityFiltersPrecedePagingAndValidateEveryEntry",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.TimelineRecoversOpeningVoiceStateAndPagesOldestFirstWithinNewestPage": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.TimelineRecoversOpeningVoiceStateAndPagesOldestFirstWithinNewestPage",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.TurnHostSettingsPersistAndRejectEscalationBeforeWrites": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.TurnHostSettingsPersistAndRejectEscalationBeforeWrites",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.TypedExecFailuresRequireThreeTurnsAndObservedToolSuccessResetsCounter": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.TypedExecFailuresRequireThreeTurnsAndObservedToolSuccessResetsCounter",
+      "outcome": "Passed"
+    },
+    "tryAGI.Codex.Tests.ThreadRpcTests.UserSuppliedToolOutputIsInputNotAnExecutedToolReceipt": {
+      "method": "tryAGI.Codex.Tests.ThreadRpcTests.UserSuppliedToolOutputIsInputNotAnExecutedToolReceipt",
+      "outcome": "Passed"
+    }
+  },
+  "csharpCommit": "a98b454b27eec8de67f9d0eccd1d4b309eb8e3b7",
+  "exitCode": 0,
+  "lane": "offline",
+  "schemaVersion": 1,
+  "scope": "global",
+  "sourceCleanAtEnd": true,
+  "sourceCleanAtStart": true,
+  "sourceTree": "8f5ee771cfe5788965dc87209df89a797df4591668669247093f69f81496f923",
+  "sourceTreeAtEnd": "8f5ee771cfe5788965dc87209df89a797df4591668669247093f69f81496f923",
+  "upstreamCommit": "cc8ab2ea5654c15673ca3095fee461c88429a0c3"
+}
