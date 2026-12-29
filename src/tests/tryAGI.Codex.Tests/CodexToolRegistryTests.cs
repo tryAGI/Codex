@@ -16,6 +16,67 @@ public sealed class CodexToolRegistryTests
             Json($$"""{"type":"{{kind}}","name":"{{name}}","description":"example","parameters":{"type":"object"} }"""),
             exposure, SearchText: searchText);
 
+    // Rust 0.180.0 tools/src/tool_search_tests.rs
+    // default_search_text_uses_model_visible_namespace_metadata_once
+    [Fact]
+    public void NestedPolicyPreservesCorpusRankingAndFiltersBeforeLimit()
+    {
+        var registry = new CodexToolRegistry([
+            Tool(null, "a", CodexToolExposure.Deferred, searchText: "red"),
+            Tool(null, "b", CodexToolExposure.Deferred, searchText: "blue"),
+            Tool(null, "c", CodexToolExposure.DeferredModelOnly, searchText: "red blue blue blue"),
+            Tool(null, "d", CodexToolExposure.DeferredModelOnly, searchText: "red"),
+            Tool(null, "e", CodexToolExposure.Hidden, searchText: "blue")]);
+        var all = registry.Search("red blue");
+        Assert.Equal("c", all[0].Identity.Name);
+        Assert.Equal("b", Assert.Single(registry.Search("red blue", 1, codeMode: true)).Identity.Name);
+        Assert.Equal(all.Where(item => item.Exposure == CodexToolExposure.Deferred),
+            registry.Search("red blue", codeMode: true));
+    }
+
+    [Fact]
+    public void DefaultMetadataMatchesRustNamespaceFixture()
+    {
+        var tool = new CodexRegisteredTool(new("codex_app", "automation_update"), Json("""
+            {"type":"function","name":"automation_update","description":" Create or update automations. ",
+             "strict":true,"output_schema":{"description":"privateOutput"},
+             "parameters":{"type":"object","description":"Automation options.","properties":{
+               "mode":{"description":"Update mode.","enum":["internalValue"]},
+               "schedule":{"description":"Schedule settings.","properties":{
+                 "timezone":{"description":"IANA timezone."}}}}}}
+            """), CodexToolExposure.Deferred, "Manage Codex automations.");
+        Assert.Equal("codex_app Manage Codex automations. automation_update automation update Create or update automations. Automation options. mode Update mode. schedule Schedule settings. timezone IANA timezone.",
+            CodexToolRegistry.SearchText(tool));
+        var registry = new CodexToolRegistry([tool]);
+        Assert.Empty(registry.Search("privateOutput strict object internalValue"));
+        var spec = Assert.Single(registry.SearchModelTools("IANA")).GetProperty("tools")[0];
+        Assert.True(spec.GetProperty("strict").GetBoolean());
+        Assert.False(spec.TryGetProperty("output_schema", out _));
+        Assert.True(tool.Definition.TryGetProperty("output_schema", out _));
+    }
+
+    [Fact]
+    public void SearchTraversesItemsAndVariantsAndOnlyIndexesCustomSyntax()
+    {
+        var function = new CodexRegisteredTool(new(null, "add_row"), Json("""
+            {"type":"function","name":"add_row","parameters":{"items":{"anyOf":[
+              {"description":" first "},{"properties":{"second":{"description":"value"}}}]}}}
+            """), CodexToolExposure.Deferred);
+        var custom = new CodexRegisteredTool(new(null, "apply_patch"), Json("""
+            {"type":"custom","name":"apply_patch","description":"Apply a patch",
+             "format":{"type":"grammar","syntax":"lark","definition":"hiddenGrammar"}}
+            """), CodexToolExposure.Deferred);
+        Assert.Equal("add_row add row first second value", CodexToolRegistry.SearchText(function));
+        Assert.Equal("apply_patch Apply a patch lark", CodexToolRegistry.SearchText(custom));
+        var registry = new CodexToolRegistry([function, custom]);
+        Assert.Empty(registry.Search("functions hiddenGrammar anyOf grammar"));
+        Assert.Equal(custom.Identity, Assert.Single(registry.Search("lark")).Identity);
+        Assert.Equal(function.Identity, Assert.Single(registry.Search("second")).Identity);
+        var overridden = new CodexToolRegistry([custom with { SearchText = "override" }]);
+        Assert.Empty(overridden.Search("lark"));
+        Assert.Single(overridden.Search("override"));
+    }
+
     [Fact]
     public void DefaultNamespacesCollideButDistinctNamespacesAndCaseRemainSeparate()
     {

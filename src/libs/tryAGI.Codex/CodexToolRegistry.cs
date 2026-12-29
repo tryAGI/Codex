@@ -54,6 +54,8 @@ public sealed class CodexToolRegistry
 
     private readonly Dictionary<CodexToolIdentity, CodexRegisteredTool> tools = [];
 
+    private readonly Lazy<(CodexRegisteredTool Item, string[] Words)[]> searchIndex;
+
     /// <summary>Validates and snapshots definitions, rejecting ambiguous identities before exposure.</summary>
     public CodexToolRegistry(IEnumerable<CodexRegisteredTool> registrations)
     {
@@ -70,6 +72,10 @@ public sealed class CodexToolRegistry
             if (!tools.TryAdd(item.Identity, item with { Definition = item.Definition.Clone() }))
                 throw new ArgumentException("Ambiguous duplicate registered tool identity.", nameof(registrations));
         }
+        // Use one immutable corpus for model and nested searches. Visibility
+        // affects selection, not term frequencies or average document length.
+        searchIndex = new(() => tools.Values.Where(item => IsDeferred(item.Exposure))
+            .Select(item => (item, Tokenize(item.SearchText ?? SearchText(item)).ToArray())).ToArray());
     }
 
     /// <summary>All registrations in host-supplied order, including hidden tools.</summary>
@@ -101,9 +107,7 @@ public sealed class CodexToolRegistry
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         var terms = Tokenize(query).Distinct(StringComparer.Ordinal).ToArray();
-        var candidates = tools.Values.Where(item => IsDeferred(item.Exposure) &&
-            (!codeMode || item.Exposure == CodexToolExposure.Deferred))
-            .Select(item => (Item: item, Words: Tokenize(item.SearchText ?? SearchText(item)).ToArray())).ToArray();
+        var candidates = searchIndex.Value;
         if (terms.Length == 0 || candidates.Length == 0) return [];
         var averageLength = Math.Max(1, candidates.Average(x => x.Words.Length));
         var weights = terms.Select(term =>
@@ -121,7 +125,8 @@ public sealed class CodexToolRegistry
                     (frequency + 1.2 * (0.25 + 0.75 * candidate.Words.Length / averageLength));
             }
             return (candidate.Item, Score: score);
-        }).Where(x => x.Score > 0).OrderByDescending(x => x.Score)
+        }).Where(x => x.Score > 0 && (!codeMode || x.Item.Exposure == CodexToolExposure.Deferred))
+            .OrderByDescending(x => x.Score)
             .ThenBy(x => x.Item.Identity.Namespace, StringComparer.Ordinal)
             .ThenBy(x => x.Item.Identity.Name, StringComparer.Ordinal)
             .Take(limit).Select(x => x.Item).ToArray();
@@ -139,9 +144,55 @@ public sealed class CodexToolRegistry
     private static bool IsDeferred(CodexToolExposure exposure) =>
         exposure is CodexToolExposure.Deferred or CodexToolExposure.DeferredModelOnly;
 
-    private static string SearchText(CodexRegisteredTool item) =>
-        string.Join(" ", item.Identity.Namespace, item.Identity.Name, item.NamespaceDescription,
-            CodexRealtimeProtocol.Text(item.Definition, "description"), item.Definition.GetRawText());
+    // Rust tools/src/tool_search.rs builds text before wrapping top-level tools
+    // in "functions". Do not index serialized flags, outputs or grammar bodies.
+    internal static string SearchText(CodexRegisteredTool item)
+    {
+        var parts = new List<string>();
+        void Add(string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) parts.Add(value.Trim());
+        }
+
+        void AppendSchema(JsonElement schema)
+        {
+            if (schema.ValueKind != JsonValueKind.Object) return;
+            Add(CodexRealtimeProtocol.Text(schema, "description"));
+            if (schema.TryGetProperty("properties", out var properties) && properties.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in properties.EnumerateObject())
+                {
+                    Add(property.Name);
+                    AppendSchema(property.Value);
+                }
+            }
+            if (schema.TryGetProperty("items", out var items)) AppendSchema(items);
+            if (schema.TryGetProperty("anyOf", out var variants) && variants.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var variant in variants.EnumerateArray()) AppendSchema(variant);
+            }
+        }
+
+        if (item.Identity.Namespace != "functions")
+        {
+            Add(item.Identity.Namespace);
+            Add(item.NamespaceDescription);
+        }
+        var spec = item.Definition;
+        var function = CodexRealtimeProtocol.Text(spec, "type") == "function";
+        Add(item.Identity.Name);
+        if (function) Add(item.Identity.Name.Replace('_', ' '));
+        Add(CodexRealtimeProtocol.Text(spec, "description"));
+        if (function)
+        {
+            if (spec.TryGetProperty("parameters", out var parameters)) AppendSchema(parameters);
+        }
+        else if (spec.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.Object)
+        {
+            Add(CodexRealtimeProtocol.Text(format, "syntax"));
+        }
+        return string.Join(" ", parts);
+    }
 
     private static IEnumerable<string> Tokenize(string value)
     {
