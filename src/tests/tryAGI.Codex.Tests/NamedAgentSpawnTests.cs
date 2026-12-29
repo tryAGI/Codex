@@ -19,7 +19,7 @@ public sealed class NamedAgentSpawnTests
 
     // Models the embedding host's required transaction using the existing thread journal.
     // A shared lock covers the graph, metadata, mailbox and document CAS together.
-    private sealed class Storage : ICodexPendingSpawnStorage
+    private sealed class Storage : ICodexPendingSpawnStorage, ICodexNamedAgentLifecycleStorage
     {
         private readonly object gate = new();
         private readonly Dictionary<Guid, JsonElement> documents = [];
@@ -216,6 +216,31 @@ public sealed class NamedAgentSpawnTests
             }
         }
 
+        public Task<bool> AuthorizeWakeAsync(Guid rootThreadId, Guid recipientThreadId, Guid claimId, Guid turnId,
+            string ownerId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<CodexAgentWakeGrantState?> ReadWakeAuthorizationAsync(Guid rootThreadId, Guid recipientThreadId,
+            Guid claimId, Guid turnId, string ownerId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> FenceUnadmittedWakeAsync(Guid rootThreadId, Guid recipientThreadId, Guid claimId,
+            Guid turnId, string ownerId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> CompareCloseNamedAgentSubtreeAsync(string accountId, Guid rootThreadId, Guid childThreadId,
+            string expectedGraphRevision, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CheckTree(accountId, rootThreadId);
+            lock (gate)
+            {
+                if (expectedGraphRevision != Revision || mailboxes[childThreadId].Claim is not null ||
+                    edges.Values.Any(edge => edge.ParentThreadId == childThreadId) ||
+                    Decode(documents[childThreadId]).Turns.Any(t => t.Status == "inProgress"))
+                    return Task.FromResult(false);
+                Close(childThreadId);
+                return Task.FromResult(true);
+            }
+        }
+
         internal bool RejectCleanup { get; set; }
 
         public Task<bool> CompareClosePendingSpawnAsync(string accountId, CodexNamedAgentIdentity child,
@@ -312,6 +337,87 @@ public sealed class NamedAgentSpawnTests
                         ParentThreadId = Root.ToString(), ParentTurnId = ParentTurn.ToString(), RootTurnId = RootTurn.ToString(),
                     },
                 }, (_, _) => throw new InvalidOperationException("No tools"), cancellationToken: Ct);
+    }
+
+    [Theory]
+    [InlineData("complete")]
+    [InlineData("denied")]
+    [InlineData("changed")]
+    [InlineData("closed")]
+    [InlineData("unknown")]
+    [InlineData("self")]
+    [InlineData("invalid")]
+    public async Task V1CloseUsesExactDispatchAndApprovedRevision(string scenario)
+    {
+        var fixture = new Fixture();
+        var store = fixture.Store;
+        var spawn = await fixture.PrepareAsync();
+        var child = await store.SpawnNamedAgentAsync(spawn, Ct);
+        var settled = await store.SettleAsync(Root, spawn.ExpectedParentRevision, ParentTurn, Owner,
+            "spawn-call", "succeeded", Json("{}"), Ct);
+        var parent = await store.CompleteAsync(Root, settled.Revision, ParentTurn, Owner, "completed", [], Ct);
+        await fixture.WakeAsync(child, []);
+        if (scenario == "closed") fixture.Database.Close(child.ThreadId);
+        var authorized = 0;
+        var tool = new CodexAgentCloseToolV1(new CodexNamedAgentRuntime(store, Root, 1), Root, (request, _) =>
+        {
+            Assert.Equal("account", request.AccountId);
+            Assert.Equal(Root, request.RootThreadId);
+            Assert.Equal(Root, request.CallerThreadId);
+            Assert.Equal(Id(55), request.TurnId);
+            Assert.Equal("close-call", request.CallId);
+            Assert.Equal(child.ThreadId, request.TargetThreadId);
+            authorized++;
+            if (scenario == "changed") fixture.Database.AdvanceGraph();
+            return ValueTask.FromResult(scenario != "denied");
+        });
+        var target = scenario switch
+        {
+            "invalid" => "bad",
+            "self" => Root.ToString(),
+            "unknown" => Id(99).ToString(),
+            _ => child.ThreadId.ToString(),
+        };
+        var wire = System.Text.Json.Nodes.JsonNode.Parse("""{"type":"response.completed","response":{"id":"closing","model":"parent","output":[{"type":"function_call","namespace":"multi_agent_v1","name":"close_agent","id":"close-item","call_id":"close-call"}]}}""");
+        var call = wire?["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+        call["arguments"] = new System.Text.Json.Nodes.JsonObject { ["target"] = target }.ToJsonString();
+        var requests = new List<JsonElement>();
+        var runner = new CodexThreadAgent(store, new Credentials(), new Budget(), clientFactory: (credentials, usage) =>
+            new CodexClient(credentials, handler: new Handler(requests, wire?.ToJsonString()), usageObserver: usage));
+        var options = new CodexResponseOptions("parent", "instructions")
+        {
+            Identity = new("session", Root.ToString(), Id(55).ToString()), Tools = tool.Tools,
+        };
+        CodexToolOutput? observed = null;
+        var result = await runner.RunAsync(Root, parent.Revision, Id(55), Owner, options,
+            [Json("""{"role":"user","content":"close"}""")], async (invocation, ct) =>
+            {
+                Assert.False(tool.Handles(invocation with { Namespace = null }));
+                var answer = await tool.ExecuteAsync(invocation, ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tool.ExecuteAsync(invocation, ct));
+                observed = answer;
+                return answer;
+            }, cancellationToken: Ct);
+        Assert.NotNull(observed);
+        Assert.Equal(scenario is "complete" or "denied" or "changed" ? 1 : 0, authorized);
+        Assert.Equal(scenario == "complete" ? CodexToolOutcome.CompletedSuccess : CodexToolOutcome.CompletedUnsuccessful,
+            observed.Outcome);
+        var edge = Assert.Single((await store.ReadSpawnGraphAsync(Root, Ct)).Edges);
+        Assert.Equal(scenario is "closed" or "complete" ? CodexThreadSpawnEdgeStatus.Closed : CodexThreadSpawnEdgeStatus.Open,
+            edge.Status);
+        var artifacts = result.Thread.Turns[^1].NativeBackingArtifacts ?? [];
+        if (scenario is not ("complete" or "changed"))
+        {
+            Assert.Empty(artifacts);
+            return;
+        }
+        var activity = Assert.Single(artifacts);
+        Assert.NotNull(activity.StartedAtMs);
+        Assert.NotNull(activity.CompletedAtMs);
+        Assert.Equal("closeAgent", activity.Item.GetProperty("tool").GetString());
+        Assert.Equal(scenario == "complete" ? "completed" : "failed", activity.Item.GetProperty("status").GetString());
+        if (scenario == "complete")
+            Assert.Equal("done", Json(observed.Text).GetProperty("previous_status").GetProperty("completed").GetString());
     }
 
     [Theory]

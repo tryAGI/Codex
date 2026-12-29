@@ -154,6 +154,37 @@ public sealed partial class CodexThreadStore
             return;
         }
         if (raw.Length != 0) throw new InvalidDataException("Native backing artifact collides with a model item.");
+        if (type == "collabAgentToolCall" && CodexRealtimeProtocol.Text(item, "tool") == "closeAgent")
+        {
+            var close = turn.Output.SingleOrDefault(value => CodexRealtimeProtocol.Text(value, "type") == "function_call" &&
+                CodexRealtimeProtocol.Text(value, "call_id") == source.CallId &&
+                CodexRealtimeProtocol.Text(value, "name") == "close_agent" &&
+                CodexRealtimeProtocol.Text(value, "namespace") == CodexAgentWaitToolV1.Scope);
+            if (source.Kind != "tool" || artifact.ItemId != source.CallId || close.ValueKind != JsonValueKind.Object ||
+                CodexRealtimeProtocol.Text(close, "arguments") is not { } arguments ||
+                !CodexAgentCloseToolV1.TryTarget(arguments, out var target) || target == threadId ||
+                CodexRealtimeProtocol.Text(item, "senderThreadId") != threadId.ToString("D") ||
+                !item.TryGetProperty("receiverThreadIds", out var receivers) || receivers.ValueKind != JsonValueKind.Array ||
+                receivers.GetArrayLength() != 1 || receivers[0].ValueKind != JsonValueKind.String ||
+                receivers[0].GetString() != target.ToString("D") ||
+                !item.TryGetProperty("agentsStates", out var states) || states.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid V1 close activity.");
+            if (artifact.Stage == CodexNativeArtifactStage.Started)
+            {
+                if (status != "inProgress" || states.EnumerateObject().Any())
+                    throw new InvalidDataException("Invalid V1 close start.");
+                return;
+            }
+            if (status == "failed" && !states.EnumerateObject().Any()) return;
+            if (states.EnumerateObject().Count() != 1 || !states.TryGetProperty(target.ToString("D"), out var state) ||
+                state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("message", out var message) ||
+                message.ValueKind is not (JsonValueKind.Null or JsonValueKind.String) ||
+                CodexRealtimeProtocol.Text(state, "status") is not { } terminal ||
+                terminal is not ("completed" or "errored" or "shutdown" or "interrupted" or "not_found") ||
+                status != (terminal is "errored" or "not_found" ? "failed" : "completed"))
+                throw new InvalidDataException("Invalid V1 close result.");
+            return;
+        }
         if (type == "collabAgentToolCall")
         {
             if (source.Kind != "tool" || artifact.ItemId != source.CallId ||
