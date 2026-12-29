@@ -127,7 +127,7 @@ public sealed class CodexFileModelCatalogCache
 
     internal sealed class Lease(CodexFileModelCatalogCache owner, string path, string digest, FileStream gate) : IDisposable
     {
-        internal async Task<CodexModelCatalogSnapshot?> ReadAsync(string clientVersion, int maximumBytes, CancellationToken ct)
+        internal async Task<CodexModelCatalogSnapshot?> ReadAsync(string clientVersion, int maximumBytes, CancellationToken ct, string providerId = "openai")
         {
             ct.ThrowIfCancellationRequested();
             try
@@ -142,13 +142,13 @@ public sealed class CodexFileModelCatalogCache
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object ||
                     !Matches(root, "identity", digest) || !Matches(root, "client_version", clientVersion) ||
-                    !Matches(root, "provider_id", "openai") ||
+                    !Matches(root, "provider_id", providerId) ||
                     !root.TryGetProperty("fetched_at", out var fetched) ||
                     fetched.ValueKind != JsonValueKind.String || !fetched.TryGetDateTimeOffset(out var observed) ||
                     observed == DateTimeOffset.MinValue || observed > owner.Clock.GetUtcNow()) return null;
                 var tag = root.TryGetProperty("etag", out var etag) && etag.ValueKind == JsonValueKind.String ? etag.GetString() : null;
                 if (tag is not null && (!EntityTagHeaderValue.TryParse(tag, out var parsed) || parsed.Tag == "*")) return null;
-                return new("openai", clientVersion, observed, tag, CodexClient.ParseModelCatalog(root));
+                return new(providerId, clientVersion, observed, tag, CodexClient.ParseModelCatalog(root));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
             { return null; }

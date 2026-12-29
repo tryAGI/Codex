@@ -18,6 +18,126 @@ public sealed class CodexModelCatalogRpcTests
         ]}
         """;
 
+    private sealed class DiscoveryHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(reply(request));
+        }
+    }
+
+    private static CodexModelDiscoverySelection Selection(CodexModelDiscoveryMode mode) =>
+        new(new("owner", "epoch", "account", "user", "grants", "route", "private@example.test", "plan"), mode);
+
+    [Theory]
+    [InlineData(CodexProviderAuthMode.OpenAiApiKey, "https://api.openai.com/v1/")]
+    [InlineData(CodexProviderAuthMode.CustomCredential, "https://catalog.example.test/custom/")]
+    public async Task ExplicitDiscoveryRollbackAndRestartGateNetworkAndScopedDisk(CodexProviderAuthMode auth, string url)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var selection = Selection(CodexModelDiscoveryMode.Disabled);
+            var credentials = 0;
+            var requests = 0;
+            var route = new CodexProviderRoute("explicit", auth, new Uri(url));
+            CodexProviderModelDiscovery Create() => new(route, CodexProviderNetworkPolicy.Restricted([route.BaseUri.Host], ct),
+                "0.180.0", new(directory.FullName), Json(Catalog), _ => Task.FromResult(selection),
+                (selected, scope, _) =>
+                {
+                    Assert.Equal(route, selected);
+                    Assert.Equal(selection.Scope, scope);
+                    credentials++;
+                    return Task.FromResult("synthetic-key");
+                },
+                new DiscoveryHandler(request =>
+                {
+                    requests++;
+                    Assert.Equal(HttpMethod.Get, request.Method);
+                    Assert.Equal(url + "models?client_version=0.180.0", request.RequestUri?.AbsoluteUri);
+                    Assert.Equal("Bearer synthetic-key", request.Headers.Authorization?.ToString());
+                    if (requests == 2)
+                    {
+                        Assert.Equal("\"v1\"", Assert.Single(request.Headers.IfNoneMatch).Tag);
+                        return new HttpResponseMessage(System.Net.HttpStatusCode.NotModified);
+                    }
+                    var response = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("""{"models":[{"slug":"dynamic","visibility":"list","supported_in_api":true,"future":42}]}"""),
+                    };
+                    response.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue("\"v1\"");
+                    return response;
+                }));
+            using (var first = Create())
+            {
+                var rpc = new CodexModelCatalogRpc([first.Source], route.Id);
+                await Assert.ThrowsAsync<CodexProviderRouteException>(() => rpc.InvokeAsync("model/list", cancellationToken: ct));
+                var parameters = Json("""{"modelProvider":"explicit"}""");
+                var bundled = await rpc.InvokeAsync("model/list", parameters, ct);
+                Assert.Equal("visible-later", Assert.Single(bundled.GetProperty("data").EnumerateArray()).GetProperty("id").GetString());
+                Assert.Equal(0, credentials);
+                selection = Selection(CodexModelDiscoveryMode.Online);
+                var live = await rpc.InvokeAsync("model/list", parameters, ct);
+                Assert.Equal("dynamic", Assert.Single(live.GetProperty("data").EnumerateArray()).GetProperty("id").GetString());
+                selection = Selection(CodexModelDiscoveryMode.Disabled);
+                Assert.Null((await first.Source.ReadAsync(ct)).Find("dynamic"));
+                Assert.Equal(1, requests);
+            }
+            using var reopened = Create();
+            Assert.Null((await reopened.Source.ReadAsync(ct)).Find("dynamic"));
+            foreach (var mode in new[] { CodexModelDiscoveryMode.Offline, CodexModelDiscoveryMode.OnlineIfUncached })
+            {
+                selection = Selection(mode);
+                var snapshot = await reopened.Source.ReadAsync(ct);
+                Assert.Equal(42, Assert.Single(snapshot.Models).Raw.GetProperty("future").GetInt32());
+                Assert.Equal(1, requests);
+            }
+            selection = Selection(CodexModelDiscoveryMode.Online);
+            Assert.NotNull((await reopened.Source.ReadAsync(ct)).Find("dynamic"));
+            Assert.Equal(2, requests);
+            selection = new(selection.Scope with { EntitlementRevision = "other" }, CodexModelDiscoveryMode.Offline);
+            Assert.Null((await reopened.Source.ReadAsync(ct)).Find("dynamic"));
+            Assert.Equal(2, credentials);
+            var stored = await File.ReadAllTextAsync(Assert.Single(directory.GetFiles("*.json")).FullName, ct);
+            Assert.DoesNotContain("synthetic-key", stored);
+            Assert.DoesNotContain("private@example.test", stored);
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public async Task DiscoveryRejectsChangedSelectionBeforePublishingAndNeverFallsBackOnHttpFailure()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var selection = Selection(CodexModelDiscoveryMode.Online);
+            var route = new CodexProviderRoute("custom", CodexProviderAuthMode.CustomCredential, new Uri("https://catalog.example.test/"));
+            var calls = 0;
+            using var source = new CodexProviderModelDiscovery(route, CodexProviderNetworkPolicy.Restricted([route.BaseUri.Host], ct),
+                "0.180.0", new(directory.FullName), Json(Catalog), _ => Task.FromResult(selection),
+                (_, _, _) => Task.FromResult("synthetic-key"), new DiscoveryHandler(_ =>
+                {
+                    if (++calls == 1)
+                    {
+                        selection = selection with { Scope = selection.Scope with { SelectionEpoch = "switched" } };
+                        return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(Catalog) };
+                    }
+                    return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden) { Content = new StringContent("private-body") };
+                }));
+            await Assert.ThrowsAsync<CodexProtocolException>(() => source.Source.ReadAsync(ct));
+            Assert.Empty(directory.GetFiles("*.json"));
+            var exception = await Assert.ThrowsAsync<CodexProtocolException>(() => source.Source.ReadAsync(ct));
+            Assert.DoesNotContain("private-body", exception.Message);
+            Assert.Equal(2, calls);
+            Assert.Empty(directory.GetFiles("*.json"));
+        }
+        finally { directory.Delete(true); }
+    }
+
     [Fact]
     public async Task ProviderCatalogPreservesDisplayOrderWhilePrioritySelectsDefaultBeforePagination()
     {
