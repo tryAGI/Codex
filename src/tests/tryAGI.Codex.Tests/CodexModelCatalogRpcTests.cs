@@ -18,6 +18,147 @@ public sealed class CodexModelCatalogRpcTests
         ]}
         """;
 
+    private sealed class ProviderHost : ICodexModelProviderSettings
+    {
+        public string Default { get; set; } = "openai";
+        public int Mutations { get; private set; }
+        public CodexAppServerProviderSettingsPatch? LastPatch { get; private set; }
+        public bool Editable { get; set; } = true;
+        public bool RejectCommit { get; set; }
+        public string? Url { get; set; }
+        public bool BuiltinOnly { get; set; }
+
+        public Task<CodexModelProviderSnapshot> ReadAsync(CancellationToken cancellationToken)
+        {
+            var providers = new List<CodexAppServerModelProviderSummary> { new("openai", "OpenAI", false, new("openai"), Url) };
+            if (!BuiltinOnly)
+            {
+                providers.Add(new("amazon-bedrock", "Amazon Bedrock", Editable, new("bedrock")));
+                providers.Add(new("amazon-bedrock-runtime", "Runtime", Editable, new("bedrock")));
+                providers.Add(new("gcp", "Google Cloud Vertex AI", Editable, new("gcp")));
+                providers.Add(new("proxy", "Proxy", Editable, new("customGateway", new("externallyConfigured")), "https://user:secret@example.test"));
+            }
+            return Task.FromResult(new CodexModelProviderSnapshot("v1", new(Editable, providers.ToArray(), Default),
+                new(Default == "openai", Default != "amazon-bedrock-runtime")));
+        }
+
+        public Task<CodexAppServerConfigWriteResponse> SetDefaultAsync(string expectedRevision, string providerId,
+            CancellationToken cancellationToken)
+        {
+            Assert.Equal("v1", expectedRevision);
+            Mutations++;
+            Default = providerId;
+            return Task.FromResult(new CodexAppServerConfigWriteResponse("/fixture/config.toml", "ok", "v2"));
+        }
+
+        public Task<CodexAppServerModelProviderSummary> WriteAsync(string expectedRevision,
+            CodexAppServerProviderSettingsPatch patch, CancellationToken cancellationToken)
+        {
+            Assert.Equal("v1", expectedRevision);
+            Mutations++;
+            if (RejectCommit) throw new IOException("Uncertain write.");
+            LastPatch = patch;
+            return Task.FromResult(patch switch
+            {
+                CodexAppServerBedrockPatch b => new CodexAppServerModelProviderSummary(b.ProviderId, "Bedrock", true, new("bedrock")),
+                CodexAppServerGcpPatch => new CodexAppServerModelProviderSummary("gcp", "GCP", true, new("gcp")),
+                _ => new CodexAppServerModelProviderSummary("proxy", "Proxy", true, new("customGateway", new("externallyConfigured"))),
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData("openai", true, true)]
+    [InlineData("amazon-bedrock", false, true)]
+    [InlineData("amazon-bedrock-runtime", false, false)]
+    public async Task ProviderCapabilitiesFollowTheEffectiveHostSelection(string id, bool image, bool search)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var host = new ProviderHost();
+        var rpc = new CodexModelProviderRpc(host);
+        var write = await rpc.InvokeAsync("modelProvider/default/set", Json($$"""{"providerId":"{{id}}"}"""), ct);
+        Assert.Equal("v2", write.GetProperty("version").GetString());
+        var method = CodexAppServerMethods.ModelProviderCapabilitiesRead;
+        var result = await rpc.InvokeAsync(method.Name, Json("{}"), ct);
+        var capabilities = result.Deserialize(method.ResultType);
+        Assert.NotNull(capabilities);
+        Assert.Equal(image, capabilities.ImageGeneration);
+        Assert.Equal(search, capabilities.WebSearch);
+        Assert.Equal(1, host.Mutations);
+        Assert.Throws<JsonException>(() => Json("""{"webSearch":false}""").Deserialize(method.ResultType));
+    }
+
+    [Fact]
+    public async Task ProviderListPreservesUnlistedDefaultAndHidesSensitiveUrls()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var host = new ProviderHost { BuiltinOnly = true, Default = "ollama", Url = "https://proxy.example.test/v1" };
+        var rpc = new CodexModelProviderRpc(host);
+        var result = await rpc.InvokeAsync("modelProvider/list", cancellationToken: ct);
+        Assert.Equal("ollama", result.GetProperty("defaultProviderId").GetString());
+        Assert.Equal(host.Url, Assert.Single(result.GetProperty("data").EnumerateArray()).GetProperty("baseUrl").GetString());
+        host.BuiltinOnly = false;
+        host.Url += "?token=secret";
+        var list = await rpc.InvokeAsync("modelProvider/list", cancellationToken: ct);
+        Assert.DoesNotContain("secret", list.GetRawText());
+        var data = list.GetProperty("data");
+        Assert.Equal(new[] { "amazon-bedrock", "amazon-bedrock-runtime", "gcp", "openai", "proxy" },
+            data.EnumerateArray().Select(x => x.GetProperty("id").GetString()));
+        Assert.All(data.EnumerateArray(), x => Assert.Equal(JsonValueKind.Null, x.GetProperty("baseUrl").ValueKind));
+        Assert.Equal(JsonValueKind.Null, data[2].GetProperty("settings").GetProperty("credentialFile").ValueKind);
+        Assert.Equal(0, host.Mutations);
+    }
+
+    [Fact]
+    public async Task ProviderWritesPreserveOmissionsAndCannotChangeDefaultOrReplay()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var host = new ProviderHost();
+        var rpc = new CodexModelProviderRpc(host);
+        const string method = "modelProvider/config/write";
+        await rpc.InvokeAsync(method, Json("""{"settings":{"providerId":"amazon-bedrock","profile":null,"type":"bedrock"}}"""), ct);
+        var aws = Assert.IsType<CodexAppServerBedrockPatch>(host.LastPatch);
+        Assert.True(aws.Profile.IsSet);
+        Assert.Null(aws.Profile.Value);
+        Assert.False(aws.Region.IsSet);
+        await rpc.InvokeAsync(method, Json("""{"settings":{"type":"gcp","providerId":"gcp","location":"global"}}"""), ct);
+        var gcp = Assert.IsType<CodexAppServerGcpPatch>(host.LastPatch);
+        Assert.Equal("global", gcp.Location.Value);
+        Assert.False(gcp.CredentialFile.IsSet);
+        var edit = Json("""{"settings":{"type":"customGateway","providerId":"proxy","name":"Renamed"}}""");
+        await rpc.InvokeAsync(method, edit, ct);
+        Assert.False(Assert.IsType<CodexAppServerGatewayPatch>(host.LastPatch).EnvKey.IsSet);
+        host.Editable = false;
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => rpc.InvokeAsync(method, edit, ct));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => rpc.InvokeAsync("modelProvider/default/set",
+            Json("""{"providerId":"gcp"}"""), ct));
+        host.Editable = true;
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => rpc.InvokeAsync(method,
+            Json("""{"settings":{"type":"customGateway","providerId":"openai","name":"Renamed"}}"""), ct));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => rpc.InvokeAsync(method,
+            Json("""{"settings":{"type":"customGateway","type":"bedrock","providerId":"amazon-bedrock"}}"""), ct));
+        host.RejectCommit = true;
+        await Assert.ThrowsAsync<IOException>(() => rpc.InvokeAsync(method, edit, ct));
+        Assert.Equal(4, host.Mutations);
+        Assert.Equal("openai", host.Default);
+    }
+
+    [Fact]
+    public async Task ExplicitModelSelectionDistinguishesRequestedDefaultAndConfirmedValues()
+    {
+        var source = CodexModelCatalogSource.ForStatic("openai", CodexProviderAuthMode.ChatGptSubscription, "0.180.0", Json(Catalog));
+        var catalog = await source.ReadAsync(TestContext.Current.CancellationToken);
+        var choice = CodexModelProviderRpc.Select(catalog, "chat-only", inputModality: "text");
+        Assert.Null(choice.RequestedEffort);
+        Assert.Equal("medium", choice.EffectiveEffort);
+        Assert.Null(choice.ConfirmedModel);
+        Assert.Equal("future", CodexModelProviderRpc.Select(catalog, "chat-only", "future").EffectiveEffort);
+        Assert.Throws<CodexThreadRpcException>(() => CodexModelProviderRpc.Select(catalog, "chat-only", "low"));
+        Assert.Throws<CodexThreadRpcException>(() => CodexModelProviderRpc.Select(catalog, "chat-only", inputModality: "image"));
+        Assert.Throws<CodexThreadRpcException>(() => CodexModelProviderRpc.Select(catalog, "chat-only", requireApiSupport: true));
+        Assert.Throws<CodexThreadRpcException>(() => CodexModelProviderRpc.Select(catalog, "unknown"));
+    }
+
     private sealed class DiscoveryHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
