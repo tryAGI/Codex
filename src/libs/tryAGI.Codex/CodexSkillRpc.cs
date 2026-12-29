@@ -9,6 +9,94 @@ public sealed record CodexSkillListingScope(CodexSkillCatalog Catalog, CodexSkil
     IReadOnlyList<CodexSkillRoot> Roots, IReadOnlyCollection<CodexSkillPath> DisabledPaths,
     bool ConfigToolsEnabled = false);
 
+/// <summary>Ordered host-authorized candidates. Layers run from highest priority to lowest.
+/// Repository ancestry runs from the verified project marker down to the working directory.
+/// Without a marker only the final (cwd) candidate is eligible. Paths are opaque to this SDK.</summary>
+public sealed record CodexSkillRootPlan(IReadOnlyList<CodexSkillRoot> Layers,
+    IReadOnlyList<CodexSkillRoot> Plugins, IReadOnlyList<CodexSkillPath> Extra,
+    IReadOnlyList<CodexSkillPath> RepositoryAncestry, bool HasProjectMarker, bool RepositoryEnabled)
+{
+    /// <summary>Select roots in Rust discovery order, retaining the first grant per filesystem path.</summary>
+    public IReadOnlyList<CodexSkillRoot> SelectRoots()
+    {
+        var roots = new List<CodexSkillRoot>();
+        var seen = new HashSet<CodexSkillPath>();
+        void Add(CodexSkillRoot root)
+        {
+            if (root.Enabled && seen.Add(root.Identity)) roots.Add(root);
+        }
+        foreach (var layer in Layers)
+            if (RepositoryEnabled || layer.Scope != CodexSkillScope.Repo) Add(layer);
+        foreach (var plugin in Plugins) Add(plugin);
+        foreach (var path in Extra) Add(new(path, CodexSkillScope.User));
+        if (RepositoryEnabled && RepositoryAncestry.Count != 0)
+        {
+            var start = HasProjectMarker ? 0 : RepositoryAncestry.Count - 1;
+            for (var i = start; i < RepositoryAncestry.Count; i++)
+                Add(new(RepositoryAncestry[i], CodexSkillScope.Repo));
+        }
+        return roots.AsReadOnly();
+    }
+}
+
+/// <summary>Bounded pool for a host session. Pass a fresh authorized plan on every lookup.
+/// Eviction invalidates outstanding snapshots. Call Invalidate on revocation or filesystem changes.</summary>
+public sealed class CodexSkillCatalogPool
+{
+    private readonly int capacity;
+    private readonly Lock gate = new();
+    private readonly LinkedList<(CodexSkillDiscoveryContext Context, CodexSkillCatalog Catalog)> entries = new();
+
+    /// <summary>Set the maximum number of simultaneously cached directory authorities.</summary>
+    public CodexSkillCatalogPool(int capacity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        this.capacity = capacity;
+    }
+
+    /// <summary>Reuse an exact directory authority or invalidate its previous grant before replacement.</summary>
+    public CodexSkillListingScope Bind(CodexSkillDiscoveryContext context, CodexSkillRootPlan plan,
+        IReadOnlyCollection<CodexSkillPath> disabledPaths, bool configToolsEnabled = false)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(disabledPaths);
+        var roots = plan.SelectRoots();
+        var disabled = disabledPaths.ToArray();
+        lock (gate)
+        {
+            CodexSkillCatalog? catalog = null;
+            for (var node = entries.First; node is not null; node = node.Next)
+            {
+                var previous = node.Value.Context;
+                if (previous.WorkingDirectory != context.WorkingDirectory) continue;
+                entries.Remove(node);
+                if (previous == context) catalog = node.Value.Catalog;
+                else node.Value.Catalog.Invalidate();
+                break;
+            }
+            if (entries.Count == capacity && entries.Last is { } oldest)
+            {
+                entries.RemoveLast();
+                oldest.Value.Catalog.Invalidate();
+            }
+            catalog ??= new();
+            entries.AddFirst((context, catalog));
+            return new(catalog, context, roots, disabled, configToolsEnabled);
+        }
+    }
+
+    /// <summary>Fence all cached snapshots, including outstanding discovery and instruction reads.</summary>
+    public void Invalidate()
+    {
+        lock (gate)
+        {
+            foreach (var item in entries) item.Catalog.Invalidate();
+            entries.Clear();
+        }
+    }
+}
+
 /// <summary>Native skills/list for one account and connection. The resolver authorizes every
 /// requested cwd, including relative paths, and refreshes plugin roots on forceReload.
 /// The host must check grants at load time and fence final transport delivery against revocation.</summary>
@@ -90,6 +178,14 @@ public sealed class CodexSkillRpc
             used[scope.Catalog] = snapshot;
             var skills = snapshot.Entries.Where(entry => scope.ConfigToolsEnabled ||
                 entry.Root.Scope != CodexSkillScope.System || entry.Document.Name != "match-settings-to-the-task")
+                .OrderBy(entry => entry.Root.Scope switch
+                {
+                    CodexSkillScope.Repo => 0, CodexSkillScope.User => 1,
+                    CodexSkillScope.System => 2, CodexSkillScope.Admin => 3,
+                    _ => throw new InvalidOperationException("Unknown skill scope."),
+                })
+                .ThenBy(entry => entry.Document.Name, StringComparer.Ordinal)
+                .ThenBy(entry => entry.Document.CanonicalPath, StringComparer.Ordinal)
                 .Select(entry => Project(entry, snapshot.IsEnabled(entry))).ToArray();
             entries.Add(new(cwd, skills, snapshot.Errors.Select(e => new SkillListError(e.Source.Path, e.Message)).ToArray()));
         }

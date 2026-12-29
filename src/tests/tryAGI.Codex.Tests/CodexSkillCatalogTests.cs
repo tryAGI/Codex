@@ -18,6 +18,57 @@ public sealed class CodexSkillCatalogTests
     }
 
     [Fact]
+    public async Task SkillRootsHonorProjectBoundaryAndSortAfterDiscovery()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var plan = new CodexSkillRootPlan(
+            [Root("/project"), Root("/admin") with { Scope = CodexSkillScope.Admin },
+             Root("/system") with { Scope = CodexSkillScope.System }],
+            [Root("/plugin") with { Scope = CodexSkillScope.User, PluginId = "plugin" }],
+            [new("host", "/plugin"), new("host", "/extra")],
+            [new("remote", "/parent"), new("remote", "/cwd")], false, true);
+        Assert.Equal(new[] { "/project", "/admin", "/system", "/plugin", "/extra", "/cwd" },
+            plan.SelectRoots().Select(r => r.Identity.Path));
+        Assert.Equal("plugin", plan.SelectRoots()[3].PluginId);
+        Assert.DoesNotContain((plan with { RepositoryEnabled = false }).SelectRoots(), r => r.Scope == CodexSkillScope.Repo);
+        var pool = new CodexSkillCatalogPool(2);
+        var rpc = new CodexSkillRpc(Context, (_, _, _) => Task.FromResult(pool.Bind(Context,
+            plan with { HasProjectMarker = true }, [])), (request, _) =>
+            {
+                var path = request.Root.Identity.Path;
+                return Task.FromResult(Inventory(Skill(path[1..], path + "/SKILL.md")));
+            }, context => context == Context);
+        var response = await rpc.InvokeAsync("skills/list", cancellationToken: ct);
+        Assert.Equal(new[] { "cwd", "parent", "project", "extra", "plugin", "system", "admin" },
+            response.GetProperty("data")[0].GetProperty("skills").EnumerateArray()
+                .Select(s => s.GetProperty("name").GetString()));
+    }
+
+    [Fact]
+    public async Task DirectoryPoolSeparatesCwdsAndFencesChangedGrantsAndEviction()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pool = new CodexSkillCatalogPool(2);
+        var plan = new CodexSkillRootPlan([Root("/a")], [], [], [], false, true);
+        var first = pool.Bind(Context, plan, []);
+        var snapshot = await first.Catalog.DiscoverAsync(Context, first.Roots, [],
+            (_, _) => Task.FromResult(Inventory()), ct);
+        var second = pool.Bind(Context with { WorkingDirectory = "/b" }, plan, []);
+        Assert.NotSame(first.Catalog, second.Catalog);
+        Assert.Same(first.Catalog, pool.Bind(Context, plan, []).Catalog);
+        var changed = pool.Bind(Context with { AccessKey = "changed" }, plan, []);
+        Assert.NotSame(first.Catalog, changed.Catalog);
+        Assert.False(first.Catalog.IsCurrent(snapshot));
+        var next = await changed.Catalog.DiscoverAsync(changed.Context, changed.Roots, [],
+            (_, _) => Task.FromResult(Inventory()), ct);
+        pool.Bind(Context with { WorkingDirectory = "/c" }, plan, []);
+        Assert.True(changed.Catalog.IsCurrent(next));
+        pool.Bind(Context with { WorkingDirectory = "/d" }, plan, []);
+        Assert.False(changed.Catalog.IsCurrent(next));
+        pool.Invalidate();
+    }
+
+    [Fact]
     public async Task PrepareTurnInputMatchesRustSkillFragmentAndFencesImplicitReads()
     {
         var ct = TestContext.Current.CancellationToken;
