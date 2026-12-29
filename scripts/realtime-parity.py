@@ -136,7 +136,7 @@ def row(path, line, kind, symbol, lane, owner=None, applicability="pending"):
 
 def scan(path, source):
     rows = {}
-    realtime_wire = "/realtime_websocket/" in path and "/protocol" in path and not path.endswith("_tests.rs")
+    realtime_wire = "/realtime_websocket/" in path and not path.endswith("_tests.rs")
     if realtime_wire or path.endswith("/realtime_call.rs") or "responses_websocket" in path or path.endswith("/common.rs") or "/sse/responses" in path or "/requests/responses" in path or "app-server-protocol/" in path:
         for m in WIRE.finditer(source):
             r = row(path, line_number(source, m.start()), "wire-symbol", m.group(1), "wire")
@@ -144,6 +144,9 @@ def scan(path, source):
     # Test modules contain helpers; only attributes naming tests qualify.
     for m in TEST_FN.finditer(source):
         prefix = source[max(0, m.start() - 1500):m.start()]
+        # Rust allows documentation and ordinary comments between attributes
+        # and the function. Keep source offsets intact for the pinned link.
+        prefix = re.sub(r"(?m)^[ \t]*//[^\n]*", "", prefix)
         attrs = re.search(r"((?:\s*#\[[^\]]+\])+\s*)$", prefix)
         if attrs and re.search(r"#\[(?:(?:\w+::)*test(?:\s*\(|\s*\])|rstest|test_case)", attrs.group(1)):
             r = row(path, line_number(source, m.start()), "rust-test", m.group(1), "behavior", 50)
@@ -177,6 +180,22 @@ def scan(path, source):
             else:
                 continue
             rows.setdefault(r["id"], r)
+    # Transport modules also build outbound messages and select protocol
+    # branches. Keep repeated method names distinct within a source file.
+    transport = ("/realtime_websocket/" in path or path.endswith((
+        "/request_processors/realtime_history.rs", "/endpoint/responses.rs",
+        "/responses_websocket/connector.rs", "/responses_websocket_probe.rs",
+        "/responses_headers.rs", "/endpoint/realtime_call.rs")))
+    if transport and not path.endswith("_tests.rs"):
+        occurrences = collections.Counter()
+        for m in FUNCTION.finditer(source):
+            name = m.group(1)
+            if f"rust-test:{path.removeprefix('codex-rs/')}:{name}" in rows:
+                continue
+            occurrences[name] += 1
+            symbol = name if occurrences[name] == 1 else f"{name}#{occurrences[name]}"
+            r = row(path, line_number(source, m.start()), "rust-function", symbol, "behavior")
+            rows[r["id"]] = r
     # State-machine candidate entry points are explicitly distinct from tests.
     if path.startswith("codex-rs/core/src/") and ("realtime" in path or "compact_remote" in path or path.endswith("/client.rs")) and not path.endswith("_tests.rs"):
         for m in FUNCTION.finditer(source):
@@ -366,6 +385,21 @@ def report(data):
 def self_test(data):
     """Verify the checker cannot convert unsupported evidence into acceptance."""
     import copy
+
+    fixture = """
+#[tokio::test(flavor = "multi_thread")]
+// Ordinary note
+#[ignore = "upstream"]
+/// A documented scenario
+async fn documented() {}
+// #[test]
+fn helper() {}
+fn send() { emit("session.update"); }
+fn send() {}
+"""
+    sample_rows = scan("codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs", fixture)
+    assert [r["symbol"] for r in sample_rows if r["kind"] == "rust-test"] == ["documented"]
+    assert {r["symbol"] for r in sample_rows} == {"documented", "helper", "send", "send#2", "session.update"}
 
     # App Server's realtime RPC uses camelCase segments, unlike provider wire events.
     rpc_methods = ("appendAudio", "appendText", "appendSpeech", "listVoices", "itemAdded", "outputAudio/delta")

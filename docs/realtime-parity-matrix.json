@@ -4697,6 +4697,2856 @@
       "evidence": null
     },
     {
+      "id": "rust-function:app-server/src/request_processors/realtime_history.rs:thread_realtime_list",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "thread_realtime_list",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/app-server/src/request_processors/realtime_history.rs#L13",
+      "ownerIssue": 41,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexThreadStore.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:add_auth_headers",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "add_auth_headers",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L365",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:append_query_pair",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "append_query_pair",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L240",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:configure_realtime_call_request",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "configure_realtime_call_request",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L218",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:create",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "create",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L97",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:create_with_headers",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "create_with_headers",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L109",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:create_with_session",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "create_with_session",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L100",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:create_with_session_and_headers",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "create_with_session_and_headers",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L135",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:decode_call_id_from_location",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "decode_call_id_from_location",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L264",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:decode_sdp_response",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "decode_sdp_response",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L256",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:execute",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "execute",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L347",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:fmt",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "fmt",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L43",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:frameless_bidi_session_config",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "frameless_bidi_session_config",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L410",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:is_realtime_call_id_segment",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "is_realtime_call_id_segment",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L283",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:new",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "new",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L56",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:new#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "new#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L325",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:path",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "path",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L68",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:path_for_session",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "path_for_session",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L72",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:provider",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "provider",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L373",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:realtime_session_config",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "realtime_session_config",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L390",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:realtime_session_json",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "realtime_session_json",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L251",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:realtime_v2_session_config",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "realtime_v2_session_config",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L403",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:stream",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "stream",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L355",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:uses_backend_request_shape",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "uses_backend_request_shape",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L83",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:validate_avas_session_config",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "validate_avas_session_config",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L231",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:with_location",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_location",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L328",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:with_telemetry",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_telemetry",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L62",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_call.rs:without_location",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "without_location",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_call.rs#L337",
+      "ownerIssue": 27,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexClient.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:append_handoff_input",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "append_handoff_input",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L850",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:append_transcript_delta",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "append_transcript_delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L781",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:apply_transcript_done",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "apply_transcript_done",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L813",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:close",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "close",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L236",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:close#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "close#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L313",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:close#3",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "close#3",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L454",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:close_transport",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "close_transport",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L483",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:closed_error",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "closed_error",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L214",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:connect",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "connect",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L914",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:connect_existing_call_sideband",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "connect_existing_call_sideband",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L959",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:connect_realtime_websocket_url",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "connect_realtime_websocket_url",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1075",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:connect_sideband",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "connect_sideband",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L990",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:connect_webrtc_sideband",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "connect_webrtc_sideband",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L938",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:connect_webrtc_sideband_once",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "connect_webrtc_sideband_once",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1037",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:contains_transcript_entry",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "contains_transcript_entry",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L866",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:drop",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "drop",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L243",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:events",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "events",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L325",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:map_realtime_websocket_connect_error",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "map_realtime_websocket_connect_error",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1178",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:merge_request_headers",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "merge_request_headers",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1191",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:new",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "new",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L87",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:new#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "new#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L329",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:new#3",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "new#3",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L888",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:next_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "next_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L317",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:next_event#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "next_event#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L560",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:normalize_realtime_path",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "normalize_realtime_path",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1315",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:policy_error",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "policy_error",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L221",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:realtime_termination_is_transport_error",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "realtime_termination_is_transport_error",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1586",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:request",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "request",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L203",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L228",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_audio_frame",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_audio_frame",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L292",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_audio_frame#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_audio_frame#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L361",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_conversation_function_call_output",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_conversation_function_call_output",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L303",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_conversation_function_call_output#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_conversation_function_call_output#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L415",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_conversation_handoff_append",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_conversation_handoff_append",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L387",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_conversation_item_create",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_conversation_item_create",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L295",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_conversation_item_create#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_conversation_item_create#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L373",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_json",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_json",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L495",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_json_frame",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_json_frame",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L530",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_payload",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_payload",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L536",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_response_create",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_response_create",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L429",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_session_update",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_session_update",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L434",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:send_standalone_handoff",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "send_standalone_handoff",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L401",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:take_completed_transcript",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "take_completed_transcript",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L727",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:take_entries",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "take_entries",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L285",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:take_transcript_tail",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "take_transcript_tail",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L556",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:take_transcript_tail#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "take_transcript_tail#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L770",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:test_client",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "test_client",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1383",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:transcript_entries_bytes",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "transcript_entries_bytes",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L774",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:transcript_state",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "transcript_state",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L553",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:update_active_transcript",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "update_active_transcript",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L648",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:wait_for_session_started",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "wait_for_session_started",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L630",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:webrtc_sideband_session_ended",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "webrtc_sideband_session_ended",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1170",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:webrtc_sideband_url",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "webrtc_sideband_url",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1060",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_config",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "websocket_config",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1222",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_from_api_url",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "websocket_url_from_api_url",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1226",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:websocket_url_from_api_url_for_call",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "websocket_url_from_api_url_for_call",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1278",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:with_auth",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_auth",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L904",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:with_context_append_channel",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_context_append_channel",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L357",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:with_http_client_factory",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_http_client_factory",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L898",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:with_session_id_header",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_session_id_header",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1206",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:with_webrtc_sideband_base_url",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_webrtc_sideband_base_url",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L910",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods.rs:writer",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "writer",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L321",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods/sideband.rs:close_sideband_input",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "close_sideband_input",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods/sideband.rs#L149",
+      "ownerIssue": 32,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeConnection.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/SidebandTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods/sideband.rs:from_sideband",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "from_sideband",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods/sideband.rs#L20",
+      "ownerIssue": 32,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeConnection.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/SidebandTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:conversation_function_call_output_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "conversation_function_call_output_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L90",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:conversation_handoff_append_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "conversation_handoff_append_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L54",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:conversation_item_create_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "conversation_item_create_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L39",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:normalized_session_mode",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "normalized_session_mode",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L27",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:session_update_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "session_update_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L112",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:session_update_session_json",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "session_update_session_json",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L134",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:standalone_handoff_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "standalone_handoff_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L73",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_common.rs:websocket_intent",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "websocket_intent",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_common.rs#L159",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs:context_append_chunks",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "context_append_chunks",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs#L97",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs:delegation_context_append_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "delegation_context_append_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs#L11",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs:input_text_content",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "input_text_content",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs#L90",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs:session_context_append_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "session_context_append_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs#L23",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs:session_json",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "session_json",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs#L48",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs:session_update_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "session_update_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs#L33",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v1.rs:conversation_handoff_append_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "conversation_handoff_append_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v1.rs#L40",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v1.rs:conversation_item_create_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "conversation_item_create_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v1.rs#L17",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v1.rs:session_update_session",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "session_update_session",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v1.rs#L50",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v1.rs:websocket_intent",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "websocket_intent",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v1.rs#L77",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v2.rs:conversation_function_call_output_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "conversation_function_call_output_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v2.rs#L61",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v2.rs:conversation_item_create_message",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "conversation_item_create_message",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v2.rs#L38",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v2.rs:output_modality_value",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "output_modality_value",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v2.rs#L169",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v2.rs:session_update_session",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "session_update_session",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v2.rs#L74",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/methods_v2.rs:websocket_intent",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "websocket_intent",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods_v2.rs#L176",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol.rs:parse_realtime_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_realtime_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol.rs#L261",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_common.rs:parse_error_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_error_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_common.rs#L67",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_common.rs:parse_realtime_payload",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_realtime_payload",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_common.rs#L6",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_common.rs:parse_session_updated_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_session_updated_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_common.rs#L26",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_common.rs:parse_transcript_delta_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_transcript_delta_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_common.rs#L45",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_common.rs:parse_transcript_done_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_transcript_done_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_common.rs#L56",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs:parse_delegation_created",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_delegation_created",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs#L70",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs:parse_frameless_bidi_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_frameless_bidi_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs#L14",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs:parse_output_audio_delta",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_output_audio_delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs#L35",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs:parse_transcript_item",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_transcript_item",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs#L45",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs:parse_turn_done",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_turn_done",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_frameless_bidi.rs#L55",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v1.rs:parse_conversation_item_done_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_conversation_item_done_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v1.rs#L92",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v1.rs:parse_realtime_event_v1",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_realtime_event_v1",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v1.rs#L11",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v2.rs:extract_input_transcript",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "extract_input_transcript",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v2.rs#L190",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v2.rs:parse_conversation_item_done_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_conversation_item_done_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v2.rs#L126",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v2.rs:parse_handoff_requested_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_handoff_requested_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v2.rs#L141",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v2.rs:parse_noop_requested_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_noop_requested_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v2.rs#L167",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v2.rs:parse_output_audio_delta_event",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_output_audio_delta_event",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v2.rs#L95",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v2.rs:parse_realtime_event_v2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_realtime_event_v2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v2.rs#L23",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/realtime_websocket/protocol_v2.rs:parse_response_event_response_id",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "parse_response_event_response_id",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/protocol_v2.rs#L80",
+      "ownerIssue": 31,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/RealtimeGaProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses.rs:new",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "new",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses.rs#L47",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses.rs:stream",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "stream",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses.rs#L152",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses.rs:stream_encoded",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "stream_encoded",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses.rs#L164",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses.rs:stream_request",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "stream_request",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses.rs#L64",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses.rs:stream_request_with_observer",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "stream_request_with_observer",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses.rs#L85",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses.rs:with_telemetry",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "with_telemetry",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses.rs#L53",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses_websocket/connector.rs:connect_with_connector",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "connect_with_connector",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses_websocket/connector.rs#L25",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses_websocket_probe.rs:before_upgrade",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "before_upgrade",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses_websocket_probe.rs#L81",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses_websocket_probe.rs:fmt",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "fmt",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses_websocket_probe.rs#L18",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses_websocket_probe.rs:fmt#2",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "fmt#2",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses_websocket_probe.rs#L43",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/endpoint/responses_websocket_probe.rs:fmt#3",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "fmt#3",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/responses_websocket_probe.rs#L95",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/responses_headers.rs:json_header_value",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "json_header_value",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/responses_headers.rs#L23",
+      "ownerIssue": 43,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponsesIdentity.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/src/responses_headers.rs:json_headers_to_http_headers",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "json_headers_to_http_headers",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/responses_headers.rs#L9",
+      "ownerIssue": 43,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponsesIdentity.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/tests/responses_websocket_probe.rs:add_auth_headers",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "add_auth_headers",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/tests/responses_websocket_probe.rs#L25",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-function:codex-api/tests/responses_websocket_probe.rs:probe_client",
+      "lane": "behavior",
+      "kind": "rust-function",
+      "symbol": "probe_client",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/tests/responses_websocket_probe.rs#L29",
+      "ownerIssue": 44,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexResponses.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
       "id": "rust-function:core/src/client.rs:active_websocket_generation",
       "lane": "behavior",
       "kind": "rust-function",
@@ -21626,6 +24476,26 @@
       "evidence": null
     },
     {
+      "id": "rust-test:core/tests/suite/compact.rs:manual_compact_non_context_failure_retries_then_emits_task_error",
+      "lane": "behavior",
+      "kind": "rust-test",
+      "symbol": "manual_compact_non_context_failure_retries_then_emits_task_error",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/tests/suite/compact.rs#L5294",
+      "ownerIssue": 50,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexCompaction.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexCompactionTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "skipped",
+      "implementation": null,
+      "test": null,
+      "evidence": null,
+      "rationale": "Upstream ignores this known-incorrect manual compaction scenario pending a behavior change. No local pass is claimed."
+    },
+    {
       "id": "rust-test:core/tests/suite/compact.rs:manual_compact_records_durable_and_local_token_usage",
       "lane": "behavior",
       "kind": "rust-test",
@@ -22234,6 +25104,25 @@
       "evidence": null
     },
     {
+      "id": "rust-test:core/tests/suite/compact.rs:snapshot_request_shape_pre_turn_compaction_strips_incoming_model_switch",
+      "lane": "behavior",
+      "kind": "rust-test",
+      "symbol": "snapshot_request_shape_pre_turn_compaction_strips_incoming_model_switch",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/tests/suite/compact.rs#L6701",
+      "ownerIssue": 50,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexCompaction.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexCompactionTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
       "id": "rust-test:core/tests/suite/compact.rs:summarize_context_three_requests_and_instructions",
       "lane": "behavior",
       "kind": "rust-test",
@@ -22562,6 +25451,44 @@
       "kind": "rust-test",
       "symbol": "remote_compact_v2_trims_tool_search_output_to_empty_tools_array",
       "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/tests/suite/compact_remote_trimming.rs#L151",
+      "ownerIssue": 50,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexCompaction.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexCompactionTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-test:core/tests/suite/compact_resume_fork.rs:compact_resume_after_second_compaction_preserves_history",
+      "lane": "behavior",
+      "kind": "rust-test",
+      "symbol": "compact_resume_after_second_compaction_preserves_history",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/tests/suite/compact_resume_fork.rs#L351",
+      "ownerIssue": 50,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexCompaction.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexCompactionTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "rust-test:core/tests/suite/compact_resume_fork.rs:compact_resume_and_fork_preserve_model_history_view",
+      "lane": "behavior",
+      "kind": "rust-test",
+      "symbol": "compact_resume_and_fork_preserve_model_history_view",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/tests/suite/compact_resume_fork.rs#L196",
       "ownerIssue": 50,
       "implementationCandidates": [
         "src/libs/tryAGI.Codex/CodexCompaction.cs"
@@ -30709,6 +33636,462 @@
       ],
       "testCandidates": [
         "src/tests/tryAGI.Codex.Tests/CodexResponsesIdentityTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.handoff.append",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.handoff.append",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2501",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.handoff.requested",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.handoff.requested",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1460",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.input_transcript.delta",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.input_transcript.delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1714",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.input_transcript.turn_marked",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.input_transcript.turn_marked",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1770",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.item.added",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.item.added",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1430",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.item.create",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.item.create",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2466",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.item.created",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.item.created",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1968",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.item.done",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.item.done",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1445",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.item.input_audio_transcription.completed",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.item.input_audio_transcription.completed",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1752",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.item.input_audio_transcription.delta",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.item.input_audio_transcription.delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1732",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.output_audio.delta",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.output_audio.delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1408",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:conversation.output_transcript.delta",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "conversation.output_transcript.delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1786",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:input_audio_buffer.append",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "input_audio_buffer.append",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2456",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:input_audio_buffer.speech_started",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "input_audio_buffer.speech_started",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2049",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.audio.delta",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.audio.delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2028",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.cancelled",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.cancelled",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2067",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.created",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.created",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2109",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.done",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.done",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2085",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.output_audio.delta",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.output_audio.delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2008",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.output_audio_transcript.delta",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.output_audio_transcript.delta",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1804",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.output_audio_transcript.done",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.output_audio_transcript.done",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1822",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:response.output_text.done",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "response.output_text.done",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1950",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:session.update",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "session.update",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L2415",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "wire-symbol:codex-api/src/endpoint/realtime_websocket/methods.rs:session.updated",
+      "lane": "wire",
+      "kind": "wire-symbol",
+      "symbol": "session.updated",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs#L1391",
+      "ownerIssue": 29,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRealtimeProtocol.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
       ],
       "applicability": "applicable",
       "status": "unverified",
