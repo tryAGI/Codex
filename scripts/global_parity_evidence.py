@@ -6,7 +6,7 @@ from realtime_parity_evidence import run
 
 # Only local schema, synthetic HTTP, pure tool-registry and temp-file tests.
 CLASSES = (
-    "ThreadRpcTests", "AppServerProtocolCatalogTests",
+    "ThreadRpcTests", "AppServerProtocolCatalogTests", "CodexAppServerClientTests",
     "ThreadDeletionTests", "ThreadReadStateTests", "ThreadCompactionCheckpointTests",
     "AppServerModelSchemaTests", "AppServerThreadLifecycleContractTests",
     "CodexAccountRateLimitsTests", "CodexModelCatalogTests",
