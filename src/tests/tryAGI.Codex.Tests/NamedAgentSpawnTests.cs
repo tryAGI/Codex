@@ -699,6 +699,93 @@ public sealed class NamedAgentSpawnTests
     }
 
     [Theory]
+    [InlineData("default", """{"message":"do work"}""", true)]
+    [InlineData("lost", """{"message":"do work","fork_context":true}""", true)]
+    [InlineData("hidden", """{"items":[{"type":"text","text":"do work"}]}""", true)]
+    [InlineData("override", """{"message":"do work","agent_type":" research ","model":"requested","reasoning_effort":"ultra","service_tier":"fast"}""", true)]
+    [InlineData("disabled", """{"message":"do work","model":"requested"}""", false)]
+    [InlineData("deny", """{"message":"do work"}""", false)]
+    [InlineData("v2", """{"message":"do work","task_name":"worker"}""", false)]
+    [InlineData("mixed", """{"message":"do work","items":[]}""", false)]
+    [InlineData("media", """{"items":[{"type":"local_image","path":"a.png"}]}""", false)]
+    public async Task V1SpawnToolBindsOneAuthorizedChildToLiveDispatch(string scenario, string extra, bool accepted)
+    {
+        var f = new Fixture();
+        var store = f.Store;
+        var parent = await store.CreateAsync(Root, Json("""{"model":"parent"}"""), Ct);
+        f.Database.LoseNextSpawnReply = scenario == "lost";
+        var intents = new List<CodexAgentSpawnIntent>();
+        var tool = new CodexAgentSpawnToolV1(store, Root, Root, new CodexAgentSpawnPolicy((intent, _) =>
+        {
+            intents.Add(intent);
+            return Task.FromResult<CodexAgentSpawnGrant?>(scenario == "deny" ? null :
+                new CodexAgentSpawnGrant(Id(2), Json("""{"model":"approved","sandbox":"read-only"}"""), 2, "worker", "Ada"));
+        })
+        {
+            AgentTypes = true, ModelOverrides = scenario == "override", ServiceTier = true,
+            EnvironmentIds = true, HideMetadata = scenario == "hidden",
+        });
+        var wire = System.Text.Json.Nodes.JsonNode.Parse("""{"type":"response.completed","response":{"id":"spawn","model":"parent","output":[{"type":"function_call","namespace":"multi_agent_v1","name":"spawn_agent","id":"item","call_id":"spawn-call"}]}}""");
+        var call = wire?["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+        call["arguments"] = extra;
+        var requests = new List<JsonElement>();
+        var runner = new CodexThreadAgent(store, new Credentials(), new Budget(), clientFactory: (credentials, usage) =>
+            new CodexClient(credentials, handler: new Handler(requests, wire?.ToJsonString()), usageObserver: usage));
+        var options = new CodexResponseOptions("parent", "instructions")
+        {
+            Identity = new("session", Root.ToString(), ParentTurn.ToString()), Tools = tool.Tools,
+        };
+        CodexToolOutput? observed = null;
+        var result = await runner.RunAsync(Root, parent.Revision, ParentTurn, Owner, options,
+            [Json("""{"role":"user","content":"delegate"}""")], async (invocation, ct) =>
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tool.ExecuteAsync(invocation with { Input = "{}" }, ct));
+                var answer = await tool.ExecuteAsync(invocation, ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tool.ExecuteAsync(invocation, ct));
+                observed = answer;
+                return answer;
+            }, cancellationToken: Ct);
+        Assert.NotNull(observed);
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(accepted ? 1 : 0, f.Database.SpawnCommits);
+        var artifacts = result.Thread.Turns[^1].NativeBackingArtifacts ?? [];
+        if (!accepted)
+        {
+            Assert.Equal(scenario == "deny" ? 1 : 0, intents.Count);
+            Assert.Empty(artifacts);
+            Assert.Equal(CodexToolOutcome.CompletedUnsuccessful, observed.Outcome);
+            return;
+        }
+        var intent = Assert.Single(intents);
+        Assert.Equal(ParentTurn, intent.ParentTurnId);
+        Assert.Equal("account", intent.AccountId);
+        if (scenario == "override")
+        {
+            Assert.Equal("requested", intent.Model);
+            Assert.Equal("ultra", intent.ReasoningEffort);
+            Assert.Equal("research", intent.AgentType);
+            Assert.Equal("fast", intent.ServiceTier);
+        }
+        Assert.Null(intent.EnvironmentIds);
+        Assert.Equal(CodexToolOutcome.CompletedSuccess, observed.Outcome);
+        var answerJson = Json(observed.Text);
+        Assert.Equal(Id(2), answerJson.GetProperty("agent_id").GetGuid());
+        Assert.False(answerJson.TryGetProperty("task_name", out _));
+        Assert.Equal(scenario == "hidden" ? null : "Ada", answerJson.GetProperty("nickname").GetString());
+        var child = (await store.ReadAgentIdentitiesAsync(Root, Ct)).GetRecorded(Id(2));
+        Assert.Equal("spawn-call", child.SpawnOrigin?.SourceDispatchId);
+        Assert.Equal(scenario == "lost", child.SpawnOrigin?.FullHistory);
+        var document = await store.ReadAsync(Id(2), Ct);
+        Assert.Empty(document.Turns);
+        Assert.Equal("approved", document.Settings.GetProperty("model").GetString());
+        var mailbox = await store.ReadAgentMailboxAsync(Root, Id(2), Ct);
+        Assert.True(mailbox.HasWakeRequest);
+        Assert.Equal("do work", Assert.Single(mailbox.Pending).Content);
+        Assert.Equal("spawn-call", Assert.Single(artifacts).ItemId);
+        Assert.False((await store.ObserveNamedAgentStartedAsync(Root, Id(2), result.Thread.Revision, Ct)).Admitted);
+    }
+
+    [Theory]
     [InlineData("default", "", true)]
     [InlineData("lost", ""","fork_turns":"3" """, true)]
     [InlineData("hidden", ""","fork_turns":"none","environment_ids":[] """, true)]

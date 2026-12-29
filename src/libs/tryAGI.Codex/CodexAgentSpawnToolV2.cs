@@ -116,14 +116,20 @@ public sealed class CodexAgentSpawnToolV2
 
     /// <summary>Resolve and authorize a single live admitted dispatch. A lost acknowledgement
     /// may be reconciled by readback only. An uncertain spawn is never sent again.</summary>
-    public async Task<CodexToolOutput> ExecuteAsync(CodexToolCall call, CancellationToken cancellationToken = default)
+    public Task<CodexToolOutput> ExecuteAsync(CodexToolCall call, CancellationToken cancellationToken = default)
+        => ExecuteCoreAsync(call, false, cancellationToken);
+
+    internal async Task<CodexToolOutput> ExecuteCoreAsync(CodexToolCall call, bool v1, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(call);
         if (!Handles(call)) throw new InvalidOperationException("Expected V2 spawn_agent.");
         var (context, turn) = await admission.ClaimAsync(call, cancellationToken).ConfigureAwait(false);
         var directory = await store.ReadAgentIdentitiesAsync(root, cancellationToken).ConfigureAwait(false);
         var caller = directory.GetActive(parent);
-        var error = Parse(context, call.Input, out var intent);
+        var input = call.Input;
+        if (v1 && CodexAgentSpawnToolV1.Normalize(context, call.Input, out input) is { } failure)
+            return Error(failure);
+        var error = Parse(context, input, out var intent);
         if (intent is null) return Error(error);
         string path;
         try { path = CodexAgentPath.Join(caller.Path, intent.TaskName); }
@@ -152,6 +158,11 @@ public sealed class CodexAgentSpawnToolV2
         await context.ObserveAsync(CodexNativeArtifactStage.Completed,
             CodexThreadStore.NamedAgentActivityItem(child, "started", call.Id, child.SpawnOrigin?.InitialModel,
                 child.SpawnOrigin?.InitialReasoningEffort), cancellationToken).ConfigureAwait(false);
+        if (v1)
+            return new(new JsonObject
+            {
+                ["agent_id"] = child.ThreadId.ToString("D"), ["nickname"] = Policy.HideMetadata ? null : child.Nickname,
+            }.ToJsonString()) { Outcome = CodexToolOutcome.CompletedSuccess };
         var answer = new JsonObject { ["task_name"] = child.Path };
         if (!Policy.HideMetadata) answer["nickname"] = child.Nickname;
         return new(answer.ToJsonString()) { Outcome = CodexToolOutcome.CompletedSuccess };
