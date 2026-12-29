@@ -19,7 +19,7 @@ public sealed class NamedAgentSpawnTests
 
     // Models the embedding host's required transaction using the existing thread journal.
     // A shared lock covers the graph, metadata, mailbox and document CAS together.
-    private sealed class Storage : ICodexPendingSpawnStorage, ICodexNamedAgentLifecycleStorage
+    private sealed class Storage : ICodexAgentFollowupStorage, ICodexPendingSpawnStorage, ICodexNamedAgentLifecycleStorage
     {
         private readonly object gate = new();
         private readonly Dictionary<Guid, JsonElement> documents = [];
@@ -131,6 +131,16 @@ public sealed class NamedAgentSpawnTests
                 if (operation == CodexAgentMailboxOperation.Enqueue)
                 {
                     var mail = next.Pending[^1];
+                    if (mail.FollowupOrigin is { } origin)
+                    {
+                        if (mail.Mode != CodexAgentMailMode.Followup || mail.SenderThreadId != origin.ThreadId ||
+                            !documents.TryGetValue(mail.SenderThreadId, out var issuer) ||
+                            Decode(issuer).Turns.LastOrDefault() is not { } initiating ||
+                            !origin.Matches(initiating, requirePending: true))
+                            return Task.FromResult(false);
+                        mailboxes[next.RecipientThreadId] = next;
+                        return Task.FromResult(true);
+                    }
                     if (mail.CompletedResult is not { } result || !identities.TryGetValue(mail.SenderThreadId, out var sender) ||
                         sender.ParentThreadId != next.RecipientThreadId ||
                         !documents.TryGetValue(mail.SenderThreadId, out var body) ||
@@ -418,6 +428,118 @@ public sealed class NamedAgentSpawnTests
         Assert.Equal(scenario == "complete" ? "completed" : "failed", activity.Item.GetProperty("status").GetString());
         if (scenario == "complete")
             Assert.Equal("done", Json(observed.Text).GetProperty("previous_status").GetProperty("completed").GetString());
+    }
+
+    [Theory]
+    [InlineData("text")]
+    [InlineData("interrupt")]
+    [InlineData("unsupported")]
+    [InlineData("items")]
+    [InlineData("empty")]
+    [InlineData("both")]
+    [InlineData("closed")]
+    [InlineData("denied")]
+    [InlineData("changed")]
+    [InlineData("wrongReceipt")]
+    public async Task V1SendInputBindsSubmissionToOriginalTurn(string scenario)
+    {
+        var fixture = new Fixture();
+        var store = fixture.Store;
+        var spawn = await fixture.PrepareAsync();
+        var child = await store.SpawnNamedAgentAsync(spawn, Ct);
+        var settled = await store.SettleAsync(Root, spawn.ExpectedParentRevision, ParentTurn, Owner,
+            "spawn-call", "succeeded", Json("{}"), Ct);
+        var parent = await store.CompleteAsync(Root, settled.Revision, ParentTurn, Owner, "completed", [], Ct);
+        await fixture.WakeAsync(child, []);
+        if (scenario == "closed") fixture.Database.Close(child.ThreadId);
+        var submitted = 0;
+        var authorized = 0;
+        var id = CodexAgentMessageToolsV2.DeliveryId(Root, Id(55), "send-call");
+        Task<Guid> Submit(CodexAgentInputRequest request, CancellationToken token)
+        {
+            submitted++;
+            Assert.Equal(id, request.SubmissionId);
+            Assert.Equal(scenario == "interrupt", request.Interrupt);
+            if (scenario == "items")
+            {
+                Assert.Null(request.Message);
+                Assert.Equal("look", request.Items[0].GetProperty("text").GetString());
+                Assert.Equal("local_image", request.Items[1].GetProperty("type").GetString());
+            }
+            return Task.FromResult(scenario == "wrongReceipt" ? Id(99) : id);
+        }
+        var tool = new CodexAgentSendInputToolV1(store, Root, Root, (request, _) =>
+        {
+            authorized++;
+            Assert.Equal("account", request.AccountId);
+            Assert.Equal(child.ThreadId, request.TargetThreadId);
+            Assert.Equal(Id(55), request.TurnId);
+            Assert.Equal(Root, request.SenderThreadId);
+            if (scenario == "changed") fixture.Database.AdvanceGraph();
+            return ValueTask.FromResult(scenario != "denied");
+        }, scenario is "items" or "interrupt" or "wrongReceipt" ? Submit : null);
+        var wire = System.Text.Json.Nodes.JsonNode.Parse("""{"type":"response.completed","response":{"id":"sending","model":"parent","output":[{"type":"function_call","namespace":"multi_agent_v1","name":"send_input","id":"send-item","call_id":"send-call"}]}}""");
+        var call = wire?["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+        var args = new System.Text.Json.Nodes.JsonObject { ["target"] = child.ThreadId.ToString() };
+        if (scenario != "items") args["message"] = scenario == "empty" ? "  " : "continue";
+        if (scenario is "items" or "both")
+            args["items"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"type":"text","text":"look"},{"type":"local_image","path":"a.png"}]""");
+        if (scenario is "interrupt" or "unsupported") args["interrupt"] = true;
+        call["arguments"] = args.ToJsonString();
+        var requests = new List<JsonElement>();
+        var runner = new CodexThreadAgent(store, new Credentials(), new Budget(), clientFactory: (credentials, usage) =>
+            new CodexClient(credentials, handler: new Handler(requests, wire?.ToJsonString()), usageObserver: usage));
+        var options = new CodexResponseOptions("parent", "instructions")
+        {
+            Identity = new("session", Root.ToString(), Id(55).ToString()), Tools = tool.Tools,
+        };
+        CodexToolOutput? observed = null;
+        var result = await runner.RunAsync(Root, parent.Revision, Id(55), Owner, options,
+            [Json("""{"role":"user","content":"send"}""")], async (invocation, ct) =>
+            {
+                Assert.False(tool.Handles(invocation with { Namespace = null }));
+                if (scenario == "wrongReceipt")
+                {
+                    await Assert.ThrowsAsync<CodexProtocolException>(() => tool.ExecuteAsync(invocation, ct));
+                    await Assert.ThrowsAsync<InvalidOperationException>(() => tool.ExecuteAsync(invocation, ct));
+                    return new CodexToolOutput("unconfirmed") { Outcome = CodexToolOutcome.CompletedUnsuccessful };
+                }
+                var answer = await tool.ExecuteAsync(invocation, ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tool.ExecuteAsync(invocation, ct));
+                observed = answer;
+                return answer;
+            }, cancellationToken: Ct);
+        Assert.Equal(scenario is "items" or "interrupt" or "wrongReceipt" ? 1 : 0, submitted);
+        Assert.Equal(scenario is "closed" or "empty" or "both" or "unsupported" ? 0 : 1, authorized);
+        var mailbox = await store.ReadAgentMailboxAsync(Root, child.ThreadId, Ct);
+        if (scenario == "text")
+        {
+            var mail = Assert.Single(mailbox.Pending);
+            Assert.Equal(id, mail.Id);
+            Assert.Equal("continue", mail.Content);
+            Assert.Equal("send-call", mail.FollowupOrigin?.DispatchId);
+        }
+        else Assert.Empty(mailbox.Pending);
+        var artifacts = result.Thread.Turns[^1].NativeBackingArtifacts ?? [];
+        if (scenario == "wrongReceipt")
+        {
+            Assert.Null(Assert.Single(artifacts).CompletedAtMs);
+            return;
+        }
+        Assert.NotNull(observed);
+        if (scenario is not ("text" or "items" or "interrupt"))
+        {
+            Assert.Equal(CodexToolOutcome.CompletedUnsuccessful, observed.Outcome);
+            if (scenario == "changed") Assert.Equal("failed", Assert.Single(artifacts).Item.GetProperty("status").GetString());
+            else Assert.Empty(artifacts);
+            return;
+        }
+        Assert.Equal(id, Json(observed.Text).GetProperty("submission_id").GetGuid());
+        var activity = Assert.Single(artifacts);
+        Assert.NotNull(activity.StartedAtMs);
+        Assert.NotNull(activity.CompletedAtMs);
+        Assert.Equal("sendInput", activity.Item.GetProperty("tool").GetString());
+        Assert.Equal("completed", activity.Item.GetProperty("status").GetString());
     }
 
     [Theory]

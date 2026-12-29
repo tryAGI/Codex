@@ -185,6 +185,27 @@ public sealed partial class CodexThreadStore
                 throw new InvalidDataException("Invalid V1 close result.");
             return;
         }
+        if (type == "collabAgentToolCall" && CodexRealtimeProtocol.Text(item, "tool") == "sendInput")
+        {
+            var send = turn.Output.SingleOrDefault(value => CodexRealtimeProtocol.Text(value, "type") == "function_call" &&
+                CodexRealtimeProtocol.Text(value, "call_id") == source.CallId &&
+                CodexRealtimeProtocol.Text(value, "name") == "send_input" &&
+                CodexRealtimeProtocol.Text(value, "namespace") == CodexAgentWaitToolV1.Scope);
+            if (source.Kind != "tool" || artifact.ItemId != source.CallId || send.ValueKind != JsonValueKind.Object ||
+                CodexRealtimeProtocol.Text(send, "arguments") is not { } arguments ||
+                CodexAgentSendInputToolV1.Parse(arguments, out var target, out var message, out _, out _) is not null ||
+                CodexRealtimeProtocol.Text(item, "senderThreadId") != threadId.ToString("D") ||
+                !item.TryGetProperty("prompt", out var prompt) || prompt.ValueKind is not (JsonValueKind.String or JsonValueKind.Null) ||
+                prompt.GetString() != message ||
+                !item.TryGetProperty("receiverThreadIds", out var receivers) || receivers.ValueKind != JsonValueKind.Array ||
+                receivers.GetArrayLength() != 1 || receivers[0].ValueKind != JsonValueKind.String ||
+                receivers[0].GetString() != target.ToString("D") ||
+                !item.TryGetProperty("agentsStates", out var states) || states.ValueKind != JsonValueKind.Object ||
+                states.EnumerateObject().Any() ||
+                (artifact.Stage == CodexNativeArtifactStage.Started ? status != "inProgress" : status is not ("completed" or "failed")))
+                throw new InvalidDataException("Invalid V1 send activity.");
+            return;
+        }
         if (type == "collabAgentToolCall")
         {
             if (source.Kind != "tool" || artifact.ItemId != source.CallId ||
