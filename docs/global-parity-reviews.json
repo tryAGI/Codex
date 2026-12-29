@@ -2102,6 +2102,178 @@
           ]
         }
       }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:account/read": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+        "ownerIssue": 87,
+        "scope": "native-behavior",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.InvokeAsync",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.Account",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.SameSelection"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRpcTests.cs::CodexAccountRpcTests.AccountReadPreservesWireShapeAndOnlyRefreshesManagedAuth",
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRpcTests.cs::CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/account.rs::get_account_with_chatgpt",
+          "codex-rs/app-server/tests/suite/v2/account.rs::get_account_with_api_key",
+          "codex-rs/app-server/tests/suite/v2/account_gcp.rs::gcp_account_is_reported_without_resolving_credentials"
+        ],
+        "rationale": "Managed refresh and account variants use an injected selection. The offline tests do not perform login or verify provider credentials.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+          "receipt": "docs/global-parity-evidence/77e5e55267622156b7ed9926111d3c0992a6285e-native-contracts.json",
+          "receiptSha256": "4052f27c90eba3cf74d8b829ea8d1cde54cf4893b2985a224f19a628f78dbfa6",
+          "cases": [
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"amazonBedrock\", kind: AmazonBedrock)",
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"apiKey\", kind: ApiKey)",
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"gcp\", kind: Gcp)",
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadPreservesWireShapeAndOnlyRefreshesManagedAuth"
+          ]
+        }
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:account/rateLimits/read": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+        "ownerIssue": 87,
+        "scope": "native-behavior",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.InvokeAsync",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.RateLimits",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.RateLimit",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.VerifyObservationAsync",
+          "src/libs/tryAGI.Codex/CodexAccountRateLimits.cs::CodexClient.ProjectAccountLimits",
+          "src/libs/tryAGI.Codex/CodexAccountUsage.cs::CodexClient.ReadAccountUsageAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRpcTests.cs::CodexAccountRpcTests.RateLimitsUseVerifiedIndependentBucketsAndKeepUnknownMetadataNull",
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRpcTests.cs::CodexAccountRpcTests.RejectsStaleObservationAndSwitchDuringReadEvenIfUserAndAccountAreSame",
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRateLimitsTests.cs::CodexAccountRateLimitsTests.ProjectionPreservesBucketsAndDoesNotInferEntitlement",
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRateLimitsTests.cs::CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected",
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRateLimitsTests.cs::CodexAccountRateLimitsTests.IncompleteCreditFlagsAreNotFabricated"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/rate_limits.rs::get_account_rate_limits_returns_snapshot",
+          "codex-rs/app-server/tests/suite/v2/rate_limits.rs::get_account_rate_limits_filters_banner_by_identity",
+          "codex-rs/app-server/tests/suite/v2/rate_limits_identity_tests.rs::identity_is_rechecked_after_backend_response"
+        ],
+        "rationale": "Verified bucket projection preserves missing fields, distinguishes denied access from reset times and rejects stale selection epochs. HTTP quota fixtures run separately from this receipt. No provider effect is certified.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+          "receipt": "docs/global-parity-evidence/77e5e55267622156b7ed9926111d3c0992a6285e-native-contracts.json",
+          "receiptSha256": "4052f27c90eba3cf74d8b829ea8d1cde54cf4893b2985a224f19a628f78dbfa6",
+          "cases": [
+            "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.IncompleteCreditFlagsAreNotFabricated",
+            "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.ProjectionPreservesBucketsAndDoesNotInferEntitlement",
+            "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"auth_unavailable\")",
+            "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"mismatch\")",
+            "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"missing_identity\")",
+            "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: \"restricted\")",
+            "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.UnverifiedAccountUsageIsNeverProjected(validation: null)",
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.RateLimitsUseVerifiedIndependentBucketsAndKeepUnknownMetadataNull",
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.RejectsStaleObservationAndSwitchDuringReadEvenIfUserAndAccountAreSame"
+          ]
+        }
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:account/usage/read": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+        "ownerIssue": 87,
+        "scope": "native-behavior",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.InvokeAsync",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.Usage",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.VerifyObservationAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRpcTests.cs::CodexAccountRpcTests.TokenUsagePreservesNativeDollarAndCreditAmountsWithoutInvention"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/account_thread_usage.rs::account_thread_usage_uses_active_workspace_and_canonical_thread_ids",
+          "codex-rs/app-server/tests/suite/v2/account_thread_usage.rs::account_thread_usage_hides_unavailable_billing_routes"
+        ],
+        "rationale": "Host observations preserve daily token activity, estimated credits, native USD charges and unknown estimates. The fixture rejects a mismatched thread but does not establish canonical Rust ID validation or backend routing.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+          "receipt": "docs/global-parity-evidence/77e5e55267622156b7ed9926111d3c0992a6285e-native-contracts.json",
+          "receiptSha256": "4052f27c90eba3cf74d8b829ea8d1cde54cf4893b2985a224f19a628f78dbfa6",
+          "cases": [
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.TokenUsagePreservesNativeDollarAndCreditAmountsWithoutInvention"
+          ]
+        }
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:account/updated": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+        "ownerIssue": 87,
+        "scope": "native-behavior",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.NotifyAccountUpdatedAsync",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.SameSelection"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRpcTests.cs::CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/src/outgoing_message.rs::verify_account_updated_notification_serialization"
+        ],
+        "rationale": "The caller explicitly publishes a selection change. The offline callback verifies auth mode, absence of email and rejection after selection change. Delivery by the host is a separate effect.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+          "receipt": "docs/global-parity-evidence/77e5e55267622156b7ed9926111d3c0992a6285e-native-contracts.json",
+          "receiptSha256": "4052f27c90eba3cf74d8b829ea8d1cde54cf4893b2985a224f19a628f78dbfa6",
+          "cases": [
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner"
+          ]
+        }
+      }
+    },
+    "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:account/rateLimits/updated": {
+      "native-sdk": {
+        "status": "source-reviewed",
+        "reviewedCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+        "ownerIssue": 87,
+        "scope": "native-behavior",
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.NotifyRateLimitsUpdatedAsync",
+          "src/libs/tryAGI.Codex/CodexAccountRpc.cs::CodexAccountRpc.SameSelection"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/CodexAccountRpcTests.cs::CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/src/outgoing_message.rs::verify_account_rate_limits_notification_serialization"
+        ],
+        "rationale": "A verified observation publishes only the requested bucket without granting ordinary usage. A stale owner cannot publish. Delivery by the host is a separate effect.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "77e5e55267622156b7ed9926111d3c0992a6285e",
+          "receipt": "docs/global-parity-evidence/77e5e55267622156b7ed9926111d3c0992a6285e-native-contracts.json",
+          "receiptSha256": "4052f27c90eba3cf74d8b829ea8d1cde54cf4893b2985a224f19a628f78dbfa6",
+          "cases": [
+            "tryAGI.Codex.Tests.CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner"
+          ]
+        }
+      }
     }
   }
 }
