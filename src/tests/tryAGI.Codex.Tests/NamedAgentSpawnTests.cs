@@ -89,7 +89,21 @@ public sealed class NamedAgentSpawnTests
 
         public Task<bool> CompareExchangeSpawnEdgeAsync(string accountId, Guid rootThreadId, string expectedGraphRevision,
             CodexThreadSpawnEdge edge, CancellationToken cancellationToken)
-            => throw new InvalidOperationException("Spawn must use the atomic creation transaction.");
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            CheckTree(accountId, rootThreadId);
+            lock (gate)
+            {
+                if (!edges.TryGetValue(edge.ChildThreadId, out var previous))
+                    throw new InvalidOperationException("Spawn must use the atomic creation transaction.");
+                if (Revision != expectedGraphRevision || previous.Status != CodexThreadSpawnEdgeStatus.Closed ||
+                    edge != (previous with { Status = CodexThreadSpawnEdgeStatus.Open }))
+                    return Task.FromResult(false);
+                edges[edge.ChildThreadId] = edge;
+                graphRevision++;
+                return Task.FromResult(true);
+            }
+        }
 
         public Task<CodexAgentIdentitySnapshot> ReadAgentIdentitySnapshotAsync(string accountId, Guid rootThreadId,
             CancellationToken cancellationToken)
@@ -347,6 +361,90 @@ public sealed class NamedAgentSpawnTests
                         ParentThreadId = Root.ToString(), ParentTurnId = ParentTurn.ToString(), RootTurnId = RootTurn.ToString(),
                     },
                 }, (_, _) => throw new InvalidOperationException("No tools"), cancellationToken: Ct);
+    }
+
+    [Theory]
+    [InlineData("complete")]
+    [InlineData("denied")]
+    [InlineData("changed")]
+    [InlineData("active")]
+    [InlineData("unknown")]
+    [InlineData("self")]
+    [InlineData("invalid")]
+    public async Task V1ResumeUsesExactDispatchAndApprovedRevision(string scenario)
+    {
+        var fixture = new Fixture();
+        var store = fixture.Store;
+        var spawn = await fixture.PrepareAsync();
+        var child = await store.SpawnNamedAgentAsync(spawn, Ct);
+        var settled = await store.SettleAsync(Root, spawn.ExpectedParentRevision, ParentTurn, Owner,
+            "spawn-call", "succeeded", Json("{}"), Ct);
+        var parent = await store.CompleteAsync(Root, settled.Revision, ParentTurn, Owner, "completed", [], Ct);
+        await fixture.WakeAsync(child, []);
+        if (scenario != "active") fixture.Database.Close(child.ThreadId);
+        var authorized = 0;
+        var tool = new CodexAgentResumeToolV1(store, Root, Root, (request, _) =>
+        {
+            Assert.Equal("account", request.AccountId);
+            Assert.Equal(Root, request.RootThreadId);
+            Assert.Equal(Root, request.CallerThreadId);
+            Assert.Equal(1, request.TargetDepth);
+            Assert.Equal(Id(55), request.TurnId);
+            Assert.Equal("resume-call", request.CallId);
+            Assert.Equal(child.ThreadId, request.TargetThreadId);
+            authorized++;
+            if (scenario == "changed") fixture.Database.AdvanceGraph();
+            return ValueTask.FromResult(scenario != "denied");
+        });
+        var target = scenario switch
+        {
+            "invalid" => "bad",
+            "self" => Root.ToString(),
+            "unknown" => Id(99).ToString(),
+            _ => child.ThreadId.ToString(),
+        };
+        var wire = System.Text.Json.Nodes.JsonNode.Parse("""{"type":"response.completed","response":{"id":"closing","model":"parent","output":[{"type":"function_call","namespace":"multi_agent_v1","name":"resume_agent","id":"resume-item","call_id":"resume-call"}]}}""");
+        var call = wire?["response"]?["output"]?[0]?.AsObject() ?? throw new InvalidDataException();
+        call["arguments"] = new System.Text.Json.Nodes.JsonObject { ["id"] = target }.ToJsonString();
+        var requests = new List<JsonElement>();
+        var runner = new CodexThreadAgent(store, new Credentials(), new Budget(), clientFactory: (credentials, usage) =>
+            new CodexClient(credentials, handler: new Handler(requests, wire?.ToJsonString()), usageObserver: usage));
+        var options = new CodexResponseOptions("parent", "instructions")
+        {
+            Identity = new("session", Root.ToString(), Id(55).ToString()), Tools = tool.Tools,
+        };
+        CodexToolOutput? observed = null;
+        var result = await runner.RunAsync(Root, parent.Revision, Id(55), Owner, options,
+            [Json("""{"role":"user","content":"resume"}""")], async (invocation, ct) =>
+            {
+                Assert.False(tool.Handles(invocation with { Namespace = null }));
+                var answer = await tool.ExecuteAsync(invocation, ct);
+                await Assert.ThrowsAsync<InvalidOperationException>(() => tool.ExecuteAsync(invocation, ct));
+                observed = answer;
+                return answer;
+            }, cancellationToken: Ct);
+        Assert.NotNull(observed);
+        Assert.Equal(scenario is "complete" or "active" or "denied" or "changed" ? 1 : 0, authorized);
+        Assert.Equal(scenario is "complete" or "active" ? CodexToolOutcome.CompletedSuccess : CodexToolOutcome.CompletedUnsuccessful,
+            observed.Outcome);
+        var edge = Assert.Single((await store.ReadSpawnGraphAsync(Root, Ct)).Edges);
+        Assert.Equal(scenario is "active" or "complete" ? CodexThreadSpawnEdgeStatus.Open : CodexThreadSpawnEdgeStatus.Closed,
+            edge.Status);
+        Assert.Equal(1, fixture.Database.SpawnCommits);
+        Assert.Single((await store.ReadAsync(child.ThreadId, Ct)).Turns);
+        var artifacts = result.Thread.Turns[^1].NativeBackingArtifacts ?? [];
+        if (scenario is not ("complete" or "active" or "changed"))
+        {
+            Assert.Empty(artifacts);
+            return;
+        }
+        var activity = Assert.Single(artifacts);
+        Assert.NotNull(activity.StartedAtMs);
+        Assert.NotNull(activity.CompletedAtMs);
+        Assert.Equal("resumeAgent", activity.Item.GetProperty("tool").GetString());
+        Assert.Equal(scenario is "complete" or "active" ? "completed" : "failed", activity.Item.GetProperty("status").GetString());
+        if (scenario is "complete" or "active")
+            Assert.Equal("done", Json(observed.Text).GetProperty("status").GetProperty("completed").GetString());
     }
 
     [Theory]

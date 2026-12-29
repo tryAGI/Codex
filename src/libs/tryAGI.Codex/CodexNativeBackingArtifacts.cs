@@ -154,25 +154,27 @@ public sealed partial class CodexThreadStore
             return;
         }
         if (raw.Length != 0) throw new InvalidDataException("Native backing artifact collides with a model item.");
-        if (type == "collabAgentToolCall" && CodexRealtimeProtocol.Text(item, "tool") == "closeAgent")
+        if (type == "collabAgentToolCall" && CodexRealtimeProtocol.Text(item, "tool") is "closeAgent" or "resumeAgent")
         {
-            var close = turn.Output.SingleOrDefault(value => CodexRealtimeProtocol.Text(value, "type") == "function_call" &&
+            var resume = CodexRealtimeProtocol.Text(item, "tool") == "resumeAgent";
+            var lifecycle = turn.Output.SingleOrDefault(value => CodexRealtimeProtocol.Text(value, "type") == "function_call" &&
                 CodexRealtimeProtocol.Text(value, "call_id") == source.CallId &&
-                CodexRealtimeProtocol.Text(value, "name") == "close_agent" &&
+                CodexRealtimeProtocol.Text(value, "name") == (resume ? "resume_agent" : "close_agent") &&
                 CodexRealtimeProtocol.Text(value, "namespace") == CodexAgentWaitToolV1.Scope);
-            if (source.Kind != "tool" || artifact.ItemId != source.CallId || close.ValueKind != JsonValueKind.Object ||
-                CodexRealtimeProtocol.Text(close, "arguments") is not { } arguments ||
-                !CodexAgentCloseToolV1.TryTarget(arguments, out var target) || target == threadId ||
+            if (source.Kind != "tool" || artifact.ItemId != source.CallId || lifecycle.ValueKind != JsonValueKind.Object ||
+                CodexRealtimeProtocol.Text(lifecycle, "arguments") is not { } arguments ||
+                !(resume ? CodexAgentResumeToolV1.TryTarget(arguments, out var target) :
+                    CodexAgentCloseToolV1.TryTarget(arguments, out target)) || target == threadId ||
                 CodexRealtimeProtocol.Text(item, "senderThreadId") != threadId.ToString("D") ||
                 !item.TryGetProperty("receiverThreadIds", out var receivers) || receivers.ValueKind != JsonValueKind.Array ||
                 receivers.GetArrayLength() != 1 || receivers[0].ValueKind != JsonValueKind.String ||
                 receivers[0].GetString() != target.ToString("D") ||
                 !item.TryGetProperty("agentsStates", out var states) || states.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("Invalid V1 close activity.");
+                throw new InvalidDataException("Invalid V1 lifecycle activity.");
             if (artifact.Stage == CodexNativeArtifactStage.Started)
             {
                 if (status != "inProgress" || states.EnumerateObject().Any())
-                    throw new InvalidDataException("Invalid V1 close start.");
+                    throw new InvalidDataException("Invalid V1 lifecycle start.");
                 return;
             }
             if (status == "failed" && !states.EnumerateObject().Any()) return;
@@ -180,9 +182,10 @@ public sealed partial class CodexThreadStore
                 state.ValueKind != JsonValueKind.Object || !state.TryGetProperty("message", out var message) ||
                 message.ValueKind is not (JsonValueKind.Null or JsonValueKind.String) ||
                 CodexRealtimeProtocol.Text(state, "status") is not { } terminal ||
-                terminal is not ("completed" or "errored" or "shutdown" or "interrupted" or "not_found") ||
+                terminal is not ("completed" or "errored" or "shutdown" or "interrupted" or "not_found" or "running" or "pending_init") ||
+                (resume ? terminal == "not_found" : terminal is "running" or "pending_init") ||
                 status != (terminal is "errored" or "not_found" ? "failed" : "completed"))
-                throw new InvalidDataException("Invalid V1 close result.");
+                throw new InvalidDataException("Invalid V1 lifecycle result.");
             return;
         }
         if (type == "collabAgentToolCall" && CodexRealtimeProtocol.Text(item, "tool") == "sendInput")
