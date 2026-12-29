@@ -29,7 +29,10 @@ TYPE = re.compile(r"(?m)^\s*pub(?:\([^)]*\))?\s+(?:struct|enum)\s+([A-Z]\w*)")
 FUNCTION = re.compile(r"(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([a-zA-Z_]\w*)\s*\(")
 STATUSES = {"unverified", "source-reviewed", "missing", "divergent", "passed", "failed", "skipped", "not-applicable"}
 LANES = {"wire", "behavior", "live"}
+FEATURES = "codex-rs/features/src/lib.rs"
+REALTIME_FEATURES = {"realtime_conversation", "realtime_frames_local"}
 EXACT = {
+    FEATURES,
     "codex-rs/core/src/client.rs", "codex-rs/codex-api/src/common.rs",
     "codex-rs/app-server-protocol/src/protocol/common.rs",
     "codex-rs/app-server-protocol/src/protocol/v2/realtime.rs",
@@ -61,6 +64,7 @@ EXACT = {
 # Each file family has an implementation owner and candidate C# locations.
 # These are navigation hints, not individual verified mappings.
 GROUPS = [
+    (FEATURES, 83, "CodexRuntimeFeatureRegistry.cs", "CodexRuntimeFeatureRegistryTests.cs"),
     ("app-server-protocol/", 48, "CodexThreadRpc.cs", "ThreadRpcTests.cs"),
     ("/config/", 29, "CodexRealtimeProtocol.cs", "NativeProtocolTests.cs"),
     ("responses_headers", 43, "CodexResponsesIdentity.cs", "CodexResponsesIdentityTests.cs"),
@@ -136,6 +140,17 @@ def row(path, line, kind, symbol, lane, owner=None, applicability="pending"):
 
 def scan(path, source):
     rows = {}
+    if path == FEATURES:
+        # Only feature declarations belong here, not unrelated registry tests.
+        for match in re.finditer(r'(?m)^[ \t]*key:\s*"(realtime_\w+)"', source):
+            key = match.group(1)
+            if key in rows:
+                raise ValueError(f"Duplicate realtime feature: {key}")
+            rows[key] = row(path, line_number(source, match.start()), "feature-flag", key, "wire",
+                            applicability="applicable")
+        if set(rows) != REALTIME_FEATURES:
+            raise ValueError("Pinned realtime feature declarations changed")
+        return list(rows.values())
     realtime_wire = "/realtime_websocket/" in path and not path.endswith("_tests.rs")
     if realtime_wire or path.endswith("/realtime_call.rs") or "responses_websocket" in path or path.endswith("/common.rs") or "/sse/responses" in path or "/requests/responses" in path or "app-server-protocol/" in path:
         for m in WIRE.finditer(source):
@@ -400,6 +415,11 @@ fn send() {}
     sample_rows = scan("codex-rs/codex-api/src/endpoint/realtime_websocket/methods.rs", fixture)
     assert [r["symbol"] for r in sample_rows if r["kind"] == "rust-test"] == ["documented"]
     assert {r["symbol"] for r in sample_rows} == {"documented", "helper", "send", "send#2", "session.update"}
+
+    flags = scan(FEATURES, '    key: "realtime_conversation",\n// key: "realtime_disabled",\n'
+                 '    key: "unrelated",\n    key: "realtime_frames_local",')
+    assert {r["symbol"] for r in flags} == REALTIME_FEATURES
+    assert [r["source"] for r in flags] == [url(FEATURES, 1), url(FEATURES, 4)]
 
     # App Server's realtime RPC uses camelCase segments, unlike provider wire events.
     rpc_methods = ("appendAudio", "appendText", "appendSpeech", "listVoices", "itemAdded", "outputAudio/delta")

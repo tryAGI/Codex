@@ -39,6 +39,8 @@ EXPORT_ARCHIVE_SHA256 = "eadaa8ea515961b79a56f5ea9f4f795b03174f45e7cceffa7ae37af
 EXPORT_SCHEMA_SHA256 = "4c2ec1ff3afe7e2e8166f0cde7bbc2636743167bfd4e5aa304c4d8895e3dac73"
 EXPORT_CATALOG_SHA256 = "d4f6fcde129553c2d110bc09e27f6331dfd9882c1b51fcd1397fcf65e4ed68da"
 EXPORT_EXPECTED = {"clientRequests": 197, "clientNotifications": 1, "serverRequests": 10, "serverNotifications": 88}
+# All 31 delegated identities, including profile and top-level config paths.
+DELEGATED_SHA256 = "b996b0c0d28c07773451078d7608c5996617f80b26788caf2e854406232b849a"
 # These declarations are not in the pinned public experimental export.
 # Keep them in the inventory; exclusion here is not an acceptance disposition.
 SOURCE_ONLY = {"clientRequests": ["getAuthStatus", "getConversationSummary", "gitDiffToRemote"],
@@ -344,6 +346,14 @@ def verify_export(data):
                       "catalogSha256": EXPORT_CATALOG_SHA256, "sourceOnlyRpc": SOURCE_ONLY}, indent=2))
 
 
+def realtime_references(row):
+    # The immutable 0.180.0 snapshot predates the two feature declarations
+    # in the Realtime inventory. Resolve only these historical empty lists.
+    if row.get("realtimeCandidates") == [] and row["symbol"] in {"realtime_conversation", "realtime_frames_local"}:
+        return ["feature-flag:features/src/lib.rs:" + row["symbol"]]
+    return row.get("realtimeCandidates")
+
+
 def validate(data):
     if (data["schemaVersion"], data["upstreamCommit"], data["upstreamRelease"]) != (1, PIN, TAG):
         raise ValueError("Incorrect global inventory pin")
@@ -377,7 +387,14 @@ def validate(data):
         raise ValueError("RPC rows must cover the full catalog exactly once")
     if data["realtimeMatrix"] != "docs/realtime-parity-matrix.json":
         raise ValueError("Realtime evidence must use the existing matrix")
+    delegated = sorted((r["id"], r["source"], r["symbol"]) for r in data["delegatedRealtime"])
+    if canonical_digest(delegated) != DELEGATED_SHA256:
+        raise ValueError("Pinned Realtime delegation inventory changed")
+    targets = realtime_index()
     for r in data["delegatedRealtime"]:
+        expected = sorted(targets.get(r["symbol"], []))
+        if not expected or realtime_references(r) != expected:
+            raise ValueError(f"Missing or stale Realtime references: {r['id']}")
         if r["ownerIssue"] != 25 or "lanes" in r or "evidence" in r:
             raise ValueError("Delegated realtime capabilities must not be counted twice")
 
@@ -401,6 +418,7 @@ def report(data):
             "rustApiCandidates": sum(len(s.get("apiCandidates", [])) for s in data["sourceInventory"].values()),
             "lanes": lanes, "reviewedLaneDecisions": reviewed_count, "staleLaneDecisions": stale_count,
             "delegatedRealtime": len(data["delegatedRealtime"]),
+            "realtimeReferences": {r["id"]: realtime_references(r) for r in data["delegatedRealtime"]},
             "unresolvedRealtimeReferences": [r["id"] for r in data["delegatedRealtime"] if not rt_index.get(r["symbol"])],
             "realtimeReleaseReady": realtime["releaseReady"], "catalogVersion": catalog["version"],
             "stableRpcCounts": {k: len(v) for k, v in data["stableRpcCatalog"].items()},
@@ -433,6 +451,13 @@ def self_test(data):
     reject(lambda d: d["rpcCatalog"]["clientRequests"].__setitem__(0, "invented/method"))
     reject(lambda d: d["sourceInventory"][EXPORT_PATH].update(gitBlob="0" * 40))
     reject(lambda d: d["delegatedRealtime"][0].update(evidence="copied"))
+    reject(lambda d: d["delegatedRealtime"].pop(0))
+    def clear_existing(d):
+        next(r for r in d["delegatedRealtime"] if r["symbol"] == "thread/realtime/start")["realtimeCandidates"] = []
+    reject(clear_existing)
+    reject(lambda d: next(r for r in d["delegatedRealtime"] if r["symbol"] == "realtime_frames_local")
+           .update(realtimeCandidates=["feature-flag:features/src/lib.rs:realtime_conversation"]))
+    reject(lambda d: d["delegatedRealtime"][0].update(realtimeCandidates=d["delegatedRealtime"][-1]["realtimeCandidates"]))
     assert not report(data)["releaseReady"]
     print("Global parity self-test: duplicate, orphan, premature pass, missing RPC and duplicated evidence rejected.")
 

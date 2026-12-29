@@ -102,6 +102,7 @@
     "codex-rs/core/tests/suite/token_usage_rollout.rs": "cf536ba2293e2eb8a789712062420629ab061ba101fba7834b90211e7ce07b9a",
     "codex-rs/core/tests/suite/websocket_fallback.rs": "4b5f0fc1a2579c7e0a2327b4d54f62fb5513c1bf24869f37ead487527fd1908d",
     "codex-rs/core/tests/suite/websocket_fallback_close.rs": "188ee876c07224dcd9f3f158e27e66cf0d65076b5a0307f90c0db09b0eed1433",
+    "codex-rs/features/src/lib.rs": "8871d1afecf3793215ad5e9e906411e63226bc31f271b575039ae0611b1e894f",
     "codex-rs/protocol/src/models.rs": "8d71c5394dfbbd61df929f61547632c99b16de0860ee2bb874f0af2192549f4c",
     "codex-rs/protocol/src/protocol.rs": "9070ea49967b9e4b2fd12010a9c571531e9fc9941bcceea760e6a556df1999ba",
     "codex-rs/protocol/src/realtime.rs": "e26f4d420a5bc84388f1abedea017c49a6997a1bac3b8402251a95a7498e18cd",
@@ -690,6 +691,44 @@
       ],
       "testCandidates": [
         "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "feature-flag:features/src/lib.rs:realtime_conversation",
+      "lane": "wire",
+      "kind": "feature-flag",
+      "symbol": "realtime_conversation",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/lib.rs#L2957",
+      "ownerIssue": 83,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRuntimeFeatureRegistry.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexRuntimeFeatureRegistryTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "unverified",
+      "implementation": null,
+      "test": null,
+      "evidence": null
+    },
+    {
+      "id": "feature-flag:features/src/lib.rs:realtime_frames_local",
+      "lane": "wire",
+      "kind": "feature-flag",
+      "symbol": "realtime_frames_local",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/features/src/lib.rs#L1787",
+      "ownerIssue": 83,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexRuntimeFeatureRegistry.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/CodexRuntimeFeatureRegistryTests.cs"
       ],
       "applicability": "applicable",
       "status": "unverified",
