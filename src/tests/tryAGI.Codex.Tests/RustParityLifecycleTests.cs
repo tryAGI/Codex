@@ -70,6 +70,95 @@ public sealed class RustParityLifecycleTests
         }
     }
 
+    // core/tests/suite/realtime_attachment.rs: initiated_sideband_end_preserves_queued_transcript_in_history
+    [Fact]
+    public Task SidebandEndPreservesQueuedTranscriptExactlyOnce() => VerifyTerminalSpeechAsync(8, 32);
+
+    // core/tests/suite/realtime_attachment.rs: frame_enrolled_v3_saves_input_even_when_legacy_flush_setting_is_false
+    [Fact]
+    public Task CanonicalV3SavesUnfinishedSpeechWithLegacyFlushDisabled() => VerifyTerminalSpeechAsync(1, 1);
+
+    private static async Task VerifyTerminalSpeechAsync(int sessionCount, int capacity)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        var ct = deadline.Token;
+        var storage = new MemoryStorage();
+        var store = new CodexThreadStore(storage, "fixture-account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Parse("{}"), ct);
+        using var client = new CodexClient(new NoNetworkCredentials());
+        var agent = new CodexThreadAgent(store, new NoNetworkCredentials(), new SyntheticBudget());
+        var observed = Channel.CreateUnbounded<JsonElement>();
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Parse("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected reasoning."),
+            (name, body) =>
+            {
+                if (name is "thread/realtime/transcript/delta" or "thread/realtime/transcript/done" or "thread/realtime/error")
+                    observed.Writer.TryWrite(body.Clone());
+                return Task.CompletedTask;
+            });
+        var streams = Channel.CreateUnbounded<ChannelWriter<string>>();
+        rpc.EnableRealtime(async (request, token) =>
+        {
+            var session = request.SessionOptions.SessionId ?? throw new InvalidOperationException("Missing session.");
+            var call = "rtc_" + session;
+            Assert.Equal("v3", request.SessionOptions.Protocol);
+            var created = await store.CreateRealtimeSessionAsync(thread.Id, request.Thread.Revision, session, call, "v3", "owner", token);
+            await store.ConfigureRealtimeHistoryAsync(thread.Id, created.Revision, session, "owner", CodexRealtimeHistoryMode.Canonical, token);
+            var incoming = Channel.CreateBounded<string>(capacity);
+            var outgoing = Channel.CreateBounded<string>(capacity);
+            var controller = new CodexRealtimeSessionController(store, thread.Id, session, "owner",
+                (attach, cancel) => client.AttachExistingRealtimeCallAsync(attach.CallId,
+                    new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), attach.Protocol, attach.StartBefore, cancel));
+            streams.Writer.TryWrite(incoming.Writer);
+            return new CodexNativeRealtimeBinding(new CodexRealtimeCoordinator(store, agent, rpc, controller,
+                thread.Id, session, "owner", "fixture-account", _ => throw new InvalidOperationException("Unexpected inference."),
+                (_, _) => throw new InvalidOperationException("Unexpected tool."), request.CoordinatorOptions));
+        });
+        try
+        {
+            for (var index = 0; index < sessionCount; index++)
+            {
+                var session = $"hangup-{index}";
+                var complete = index % 2 == 1;
+                var text = sessionCount == 1 ? "save this at hangup" :
+                    (complete ? string.Concat(Enumerable.Repeat("completed words ", 800)) : "") + $"final words before hangup {index}";
+                var flush = !complete && sessionCount > 1 ? "true" : "false";
+                await rpc.InvokeAsync("thread/realtime/start", Parse($$"""
+                    {"threadId":"{{thread.Id}}","realtimeSessionId":"{{session}}","version":"v3",
+                     "outputModality":"audio","includeStartupContext":false,"flushTranscriptTailOnSessionEnd":{{flush}},
+                     "transport":{"type":"existingCall","callId":"rtc_{{session}}"} }
+                    """), ct);
+                var writer = await streams.Reader.ReadAsync(ct);
+                var frame = complete
+                    ? $$$"""{"type":"turn.done","turn":{"role":"user","transcript":"{{{text}}}"}}"""
+                    : $$$"""{"type":"input_transcript.added","item":{"text":"{{{text}}}"}}""";
+                Assert.True(writer.TryWrite(frame));
+                var receipt = await observed.Reader.ReadAsync(ct);
+                Assert.Equal("user", receipt.GetProperty("role").GetString());
+                Assert.Equal(text, receipt.GetProperty(complete ? "text" : "delta").GetString());
+                await rpc.InvokeAsync("thread/realtime/stop", Parse($$"""{"threadId":"{{thread.Id}}"}"""), ct);
+                writer.TryComplete();
+                var reopened = await new CodexThreadStore(storage, "fixture-account").ReadAsync(thread.Id, ct);
+                var inputs = CodexThreadStore.RealtimeCarryoverBeforeTurn(reopened, 0);
+                Assert.Equal(index + 1, inputs.Count);
+                var saved = Assert.Single(inputs, input => input.GetProperty("content").GetString()?.Contains(text, StringComparison.Ordinal) == true);
+                Assert.Equal("user", saved.GetProperty("role").GetString());
+                var page = await rpc.InvokeAsync("thread/realtime/list",
+                    Parse($$"""{"threadId":"{{thread.Id}}","order":"position","sessionId":"{{session}}"}"""), ct);
+                var rows = page.GetProperty("data").EnumerateArray().Select(row => row.GetProperty("item"));
+                var item = Assert.Single(rows, row => row.GetProperty("type").GetString() == "sessionInputSaved");
+                Assert.Equal(complete ? "chunk" : "sessionEnd", item.GetProperty("reason").GetString());
+                Assert.Contains(text, item.GetProperty("input").GetString());
+            }
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await rpc.StopAsync(cleanup.Token);
+        }
+    }
+
     private sealed class MemoryStorage : ICodexThreadStorage
     {
         private readonly object gate = new();
