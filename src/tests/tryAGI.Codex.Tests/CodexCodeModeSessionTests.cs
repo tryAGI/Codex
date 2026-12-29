@@ -110,6 +110,33 @@ public sealed class CodexCodeModeSessionTests
     }
 
     [Fact]
+    public async Task CancellationDuringAuthorizationFencesLateGrantAndReplay()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var session = new CodexCodeModeSession(Scope);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var grant = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dispatched = 0;
+        Prepare(session, "execution", Registry(Tool("echo")), authorize: (_, _) =>
+        {
+            entered.TrySetResult();
+            return new ValueTask<bool>(grant.Task);
+        }, execute: (request, token) =>
+        {
+            Interlocked.Increment(ref dispatched);
+            return Echo(request, token);
+        });
+        var request = Callback("execution", "cell");
+        var pending = session.InvokeToolAsync(request, ct);
+        await entered.Task.WaitAsync(ct);
+        Assert.True(session.CancelInvocation(1, "execution", request.InvocationId));
+        grant.SetResult(true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        await Assert.ThrowsAsync<CodexProtocolException>(() => session.InvokeToolAsync(request, ct));
+        Assert.Equal(0, dispatched);
+    }
+
+    [Fact]
     public async Task DuplicateInvocationAndCancellationBeforeArrivalNeverDispatch()
     {
         var ct = TestContext.Current.CancellationToken;

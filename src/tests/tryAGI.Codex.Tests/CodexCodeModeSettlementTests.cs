@@ -23,6 +23,48 @@ public sealed class CodexCodeModeSettlementTests
         new(1, id, cell, "provider-" + id, Guid.NewGuid(), new("nested", "echo", "{}", CodexToolCallKind.Function));
 
     [Fact]
+    public async Task ReverseDeliveryOrderDrainsBothNotificationsDespiteCancelledWaiter()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var session = Session(slots: 2);
+        using var observer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var first = Notice("a");
+        var second = Notice("a");
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSecond = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var admission = Prepare(session, "a", (invocation, token) =>
+        {
+            Assert.Equal("turn-a", invocation.TurnId);
+            Assert.True(invocation.Notification == first || invocation.Notification == second);
+            var release = invocation.Notification == first ? releaseFirst : releaseSecond;
+            return release.Task.WaitAsync(token);
+        });
+
+        var firstDelivery = session.DeliverNotificationAsync(first, ct);
+        var secondDelivery = session.DeliverNotificationAsync(second, ct);
+        var cancelled = session.WaitForSettlementAsync(1, "a", observer.Token);
+        var surviving = session.WaitForSettlementAsync(1, "a", ct);
+        Assert.True(session.ReportCellClosed(1, "a", "cell"));
+        session.Acknowledge(1, "a", "cell", admission.CatalogRevision);
+        session.ClaimStartedCell(1, "a", "cell");
+        await observer.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled);
+
+        releaseSecond.SetResult();
+        await secondDelivery;
+        Assert.False(firstDelivery.IsCompleted);
+        Assert.False(surviving.IsCompleted);
+        releaseFirst.SetResult();
+        await firstDelivery;
+        var receipt = await surviving;
+        Assert.Equal(CodexCodeModeSettlementKind.Completed, receipt.Kind);
+        Assert.Equal(2, receipt.NotificationsCompleted);
+        Assert.Equal(0, receipt.NotificationsFailed);
+        Assert.Equal(0, receipt.NotificationsRevoked);
+        Assert.Equal(receipt, await session.WaitForSettlementAsync(1, "a", ct));
+    }
+
+    [Fact]
     public async Task NormalEarlyClosureDrainsNotificationsAndRevokesToolsBeforeClaim()
     {
         var ct = TestContext.Current.CancellationToken;
