@@ -44,6 +44,26 @@ public sealed class RealtimeResponseLifecycleTests
     private const string Active = """{"type":"response.created","response":{"id":"active"}}""";
     private const string Finished = """{"type":"response.done","response":{"id":"active","status":"completed"}}""";
 
+    // core/tests/suite/realtime_conversation.rs: realtime_v2_noop_tool_call_returns_empty_function_output_without_response
+    [Fact]
+    public async Task StandaloneSilentCallReturnsOnlyExactEmptyFunctionOutput()
+    {
+        var socket = new Socket(
+            """{"type":"session.updated","session":{"id":"sess_silent","instructions":"backend prompt"}}""",
+            """{"type":"conversation.item.done","item":{"id":"item_silent","type":"function_call","name":"remain_silent","call_id":"call_silent","arguments":"{}"}}""");
+        await using var connection = new CodexRealtimeConnection(socket, 8192, "v2");
+        var calls = new List<string>();
+        await foreach (var item in connection.ReadEventsAsync(TestContext.Current.CancellationToken))
+        {
+            Assert.Null(item.Delegation);
+            if (item.Noop is { } noop) calls.Add(noop.CallId);
+        }
+        Assert.Equal("call_silent", Assert.Single(calls));
+        var expected = JsonNode.Parse("""{"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"call_silent","output":""}}""");
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(Assert.Single(socket.Sent).GetRawText())));
+        Assert.Equal(0, socket.Creates);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

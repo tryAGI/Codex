@@ -134,6 +134,65 @@ public sealed class RustParityLifecycleTests
             input.GetProperty("content").GetString()));
     }
 
+    // core/tests/suite/realtime_conversation.rs: two_existing_calls_on_one_thread_keep_distinct_openings_and_saved_tails
+    [Fact]
+    public async Task ExistingCallsKeepDistinctOpeningsAndSavedTails()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new MemoryStorage();
+        var store = new CodexThreadStore(storage, "fixture-account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Parse("{}"), ct);
+        using var client = new CodexClient(new NoNetworkCredentials());
+        (string Id, string Tail)[] calls = [("rtc_first", "first tail"), ("rtc_second", "second tail")];
+        foreach (var (id, tail) in calls)
+        {
+            thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, id, id, "v3", "owner", ct);
+            thread = await store.ConfigureRealtimeHistoryAsync(thread.Id, thread.Revision, id, "owner",
+                CodexRealtimeHistoryMode.Canonical, ct);
+            var incoming = Channel.CreateUnbounded<string>();
+            var outgoing = Channel.CreateUnbounded<string>();
+            await using var controller = new CodexRealtimeSessionController(store, thread.Id, id, "owner",
+                async (request, token) =>
+                {
+                    Assert.Equal(id, request.CallId);
+                    return await client.AttachExistingRealtimeCallAsync(request.CallId,
+                        new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), request.Protocol,
+                        request.StartBefore, token);
+                });
+            Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await controller.AttachAsync(ct));
+            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pump = controller.PumpAsync((item, _) =>
+            {
+                if (item.Type == "input_transcript.added") received.TrySetResult();
+                return Task.CompletedTask;
+            }, ct);
+            await incoming.Writer.WriteAsync($$$"""{"type":"session.updated","session":{"id":"{{{id}}}","instructions":"fixture"}}""", ct);
+            await incoming.Writer.WriteAsync($$$"""{"type":"input_transcript.added","item":{"text":"{{{tail}}}"}}""", ct);
+            await received.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Assert.Equal(CodexRealtimeLifecycleStatus.Ended, await controller.EndAsync(Guid.NewGuid(), cancellationToken: ct));
+            Assert.Equal(CodexRealtimeLifecycleStatus.Cancelled, await pump);
+            thread = await store.ReadAsync(thread.Id, ct);
+        }
+
+        var rpc = new CodexThreadRpc(new CodexThreadStore(storage, "fixture-account"),
+            _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]), Parse("{}"),
+            (_, _, _) => throw new InvalidOperationException("Unexpected reasoning request."), (_, _) => Task.CompletedTask);
+        foreach (var (id, tail) in calls)
+        {
+            var page = await rpc.InvokeAsync("thread/realtime/list",
+                Parse($$"""{"threadId":"{{thread.Id}}","order":"position","sessionId":"{{id}}","limit":20}"""), ct);
+            Assert.Equal("ready", page.GetProperty("coverage").GetString());
+            var items = page.GetProperty("data").EnumerateArray().Select(row => row.GetProperty("item")).ToArray();
+            Assert.All(items, item => Assert.Equal(id, item.GetProperty("realtimeSessionId").GetString()));
+            Assert.Single(items, item => item.GetProperty("type").GetString() == "realtimeSessionStarted");
+            var saved = Assert.Single(items, item => item.GetProperty("type").GetString() == "sessionInputSaved"
+                && item.GetProperty("reason").GetString() == "sessionEnd");
+            var input = saved.GetProperty("input").GetString();
+            Assert.Contains($"user: {tail}", input);
+            Assert.DoesNotContain(calls.Single(call => call.Id != id).Tail, input);
+        }
+    }
+
     private sealed class SyntheticCredentials : ICodexCredentialProvider
     {
         public ValueTask<CodexCredentials> GetCredentialsAsync(CancellationToken cancellationToken = default)
