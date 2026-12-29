@@ -227,9 +227,11 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
             : RequestAsync(method, parameters, ct);
     }
 
-    private async Task<JsonElement> RequestAsync(string method, JsonObject parameters, CancellationToken ct)
+    private async Task<JsonElement> RequestAsync(string method, JsonObject parameters, CancellationToken ct, bool allowTasks = false)
     {
         ApplyModernMetadata(parameters);
+        if (allowTasks && parameters["_meta"]?[ClientCapabilitiesMeta] is JsonObject capabilities)
+            capabilities["extensions"] = new JsonObject { [TasksExtension] = new JsonObject() };
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, stop);
         deadline.CancelAfter(timeout);
         var token = deadline.Token;

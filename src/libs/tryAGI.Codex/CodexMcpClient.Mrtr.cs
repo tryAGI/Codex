@@ -35,7 +35,7 @@ public sealed partial class CodexMcpClient
 
     private async Task<JsonElement> InvokeWithInputAsync(string method, string capability,
         JsonObject original, Func<CodexMcpInputRound, CancellationToken, Task<JsonElement?>>? resolveInput,
-        int maximumRounds, CancellationToken cancellationToken)
+        int maximumRounds, CancellationToken cancellationToken, bool allowTasks = false)
     {
         if (maximumRounds is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(maximumRounds));
         if (State != CodexMcpState.Ready || ServerInfo is not { ProtocolVersion: ModernProtocolVersion } info)
@@ -53,10 +53,12 @@ public sealed partial class CodexMcpClient
             ct.ThrowIfCancellationRequested();
             if (State != CodexMcpState.Ready) throw new IOException("MCP connection is no longer ready.");
             // RequestAsync owns wire correlation, timeout and independent host admission.
-            var result = await RequestAsync(method, parameters, ct).ConfigureAwait(false);
+            var result = await RequestAsync(method, parameters, ct, allowTasks).ConfigureAwait(false);
             RequireUniqueObject(result, "MCP result");
             var kind = CodexRealtimeProtocol.Text(result, "resultType");
             if (kind == "complete") return result;
+            if (allowTasks && kind == "task")
+                return await DriveTaskAsync(result, originalSnapshot, resolveInput, round, maximumRounds, ct).ConfigureAwait(false);
             if (kind != "input_required")
                 throw new CodexProtocolException("Unknown modern MCP result type.");
             if (round == maximumRounds)

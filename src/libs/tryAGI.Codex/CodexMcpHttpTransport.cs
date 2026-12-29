@@ -321,7 +321,8 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
             {
                 request.Headers.Add("Mcp-Method", rpcMethod);
                 if (message is { } payload && payload.TryGetProperty("params", out var parameters) &&
-                    parameters.ValueKind == JsonValueKind.Object && CodexRealtimeProtocol.Text(parameters, "name") is { } name)
+                    parameters.ValueKind == JsonValueKind.Object && CodexRealtimeProtocol.Text(parameters,
+                        rpcMethod is "tasks/get" or "tasks/update" or "tasks/cancel" ? "taskId" : "name") is { } name)
                     request.Headers.Add("Mcp-Name", name);
             }
             if (sessionId is not null) request.Headers.Add(SessionHeader, sessionId);

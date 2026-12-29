@@ -86,6 +86,142 @@ public sealed class CodexMcpModernTests
     }
 
     // Rust rmcp-client/tests/mcp_2026_discovery.rs, legacy HTTP prevalidation and plain 404/405.
+    private const string TaskDiscovery = """
+        {"resultType":"complete","supportedVersions":["2026-07-28"],
+         "capabilities":{"tools":{},"extensions":{"io.modelcontextprotocol/tasks":{}}}}
+        """;
+    private const string TaskSeed = """{"resultType":"task","taskId":"research-7","status":"working","pollIntervalMs":1}""";
+
+    [Fact]
+    public async Task RemoteCancellationDismissesPendingTaskInputWithoutPostingAnAnswer()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var prompted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dismissed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var polls = 0;
+        await using var transport = new CodexMcpHttpTransport(Endpoint, async (http, token) =>
+        {
+            var body = Json(await (http.Content ?? throw new InvalidOperationException()).ReadAsStringAsync(token));
+            var method = body.GetProperty("method").GetString();
+            if (method == "server/discover") return Reply(body, TaskDiscovery);
+            if (method == "tools/call") return Reply(body, TaskSeed);
+            Assert.Equal("tasks/get", method);
+            if (++polls == 1)
+                return Reply(body, """
+                    {"resultType":"complete","taskId":"research-7","status":"input_required",
+                     "inputRequests":{"confirm":{"method":"elicitation/create","params":{"message":"Continue?","requestedSchema":{"type":"object"}}}}}
+                    """);
+            await prompted.Task.WaitAsync(token);
+            return Reply(body, """{"resultType":"complete","taskId":"research-7","status":"cancelled"}""");
+        });
+        await using var client = new CodexMcpClient(transport, Allow, null,
+            new CodexMcpProtocolOptions(CodexMcpProtocolMode.V20260728, EnableFormElicitation: true));
+        await client.InitializeAsync("test", "1", ct);
+        await Assert.ThrowsAsync<CodexProtocolException>(() => client.CallToolWithTasksAsync("research", null,
+            TimeSpan.FromSeconds(5), async (_, token) =>
+            {
+                prompted.SetResult(true);
+                try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
+                finally { dismissed.TrySetResult(true); }
+                return null;
+            }, cancellationToken: ct));
+        Assert.True(await dismissed.Task.WaitAsync(TimeSpan.FromSeconds(5), ct));
+        Assert.Equal(2, polls);
+    }
+
+    // Rust rmcp-client/tests/mcp_2026_mrtr_tasks.rs
+    [Fact]
+    public async Task NegotiatedTaskKeepsIdentityAndDoesNotRepeatAcknowledgedInputOrCall()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var methods = new List<string>();
+        var approvals = new List<string>();
+        var prompts = 0;
+        const string input = """
+            {"resultType":"complete","taskId":"research-7","status":"input_required",
+             "inputRequests":{"confirm":{"method":"elicitation/create","params":{"mode":"form","message":"Continue?","requestedSchema":{"type":"object"}}}}}
+            """;
+        await using var transport = new CodexMcpHttpTransport(Endpoint, async (http, token) =>
+        {
+            var body = Json(await (http.Content ?? throw new InvalidOperationException()).ReadAsStringAsync(token));
+            var method = body.GetProperty("method").GetString() ?? throw new InvalidOperationException();
+            methods.Add(method);
+            if (method == "server/discover") return Reply(body, TaskDiscovery);
+            var args = body.GetProperty("params");
+            var meta = args.GetProperty("_meta");
+            Assert.Equal("caller", meta.GetProperty("requestContext").GetString());
+            Assert.Equal(JsonValueKind.Object, meta.GetProperty("io.modelcontextprotocol/clientCapabilities")
+                .GetProperty("extensions").GetProperty("io.modelcontextprotocol/tasks").ValueKind);
+            if (method == "tools/call") return Reply(body, TaskSeed);
+            Assert.Equal("research-7", args.GetProperty("taskId").GetString());
+            Assert.Equal("research-7", Assert.Single(http.Headers.GetValues("Mcp-Name")));
+            if (method == "tasks/update")
+            {
+                Assert.Equal("decline", args.GetProperty("inputResponses").GetProperty("confirm").GetProperty("action").GetString());
+                return Reply(body, """{"resultType":"complete"}""");
+            }
+            Assert.Equal("tasks/get", method);
+            return Reply(body, methods.Count < 6 ? input :
+                """{"resultType":"complete","taskId":"research-7","status":"completed","result":{"_meta":{"receipt":"issued"}}}""");
+        });
+        await using var client = new CodexMcpClient(transport, (request, _) =>
+        {
+            approvals.Add(request.Method);
+            return ValueTask.FromResult(true);
+        }, null, new CodexMcpProtocolOptions(CodexMcpProtocolMode.V20260728, EnableFormElicitation: true));
+        await client.InitializeAsync("test", "1", ct);
+        var result = await client.CallToolWithTasksAsync("research", null, TimeSpan.FromSeconds(5), (request, _) =>
+        {
+            prompts++;
+            Assert.Equal("research-7", request.RequestState);
+            return Task.FromResult<JsonElement?>(Json("""{"confirm":{"action":"decline"}}"""));
+        }, Json("""{"requestContext":"caller"}"""), cancellationToken: ct);
+        Assert.Equal(1, prompts);
+        Assert.Empty(result.GetProperty("content").EnumerateArray());
+        Assert.Equal("issued", result.GetProperty("_meta").GetProperty("receipt").GetString());
+        Assert.Equal(new[] { "server/discover", "tools/call", "tasks/get", "tasks/update", "tasks/get", "tasks/get" }, methods);
+        Assert.Equal(methods, approvals);
+    }
+
+    [Theory]
+    [InlineData("changed")]
+    [InlineData("timeout")]
+    [InlineData("unnegotiated")]
+    [InlineData("remote-cancel")]
+    public async Task ToolTaskNeverReplaysOrAcceptsForeignResults(string scenario)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var methods = new List<string>();
+        await using var transport = new CodexMcpHttpTransport(Endpoint, async (http, token) =>
+        {
+            var body = Json(await (http.Content ?? throw new InvalidOperationException()).ReadAsStringAsync(token));
+            var method = body.GetProperty("method").GetString() ?? throw new InvalidOperationException();
+            methods.Add(method);
+            if (method == "server/discover") return Reply(body, scenario == "unnegotiated" ? Discovery : TaskDiscovery);
+            if (method == "tools/call") return Reply(body, scenario == "timeout"
+                ? TaskSeed.Replace("Ms\":1", "Ms\":60000", StringComparison.Ordinal) : TaskSeed);
+            Assert.Equal("research-7", body.GetProperty("params").GetProperty("taskId").GetString());
+            if (method == "tasks/cancel") return Reply(body, """{"resultType":"complete"}""");
+            return Reply(body, scenario == "remote-cancel"
+                ? """{"resultType":"complete","taskId":"research-7","status":"cancelled"}"""
+                : """{"resultType":"complete","taskId":"someone-else","status":"completed","result":{"content":[]}}""");
+        });
+        await using var client = Client(transport);
+        await client.InitializeAsync("test", "1", ct);
+        Task<JsonElement> Call() => client.CallToolWithTasksAsync("research", null,
+            TimeSpan.FromSeconds(scenario == "timeout" ? 1 : 5), cancellationToken: ct);
+        if (scenario == "unnegotiated")
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(Call);
+            Assert.Equal(new[] { "server/discover" }, methods);
+            return;
+        }
+        if (scenario == "timeout") await Assert.ThrowsAsync<TimeoutException>(Call);
+        else await Assert.ThrowsAsync<CodexProtocolException>(Call);
+        Assert.Single(methods, method => method == "tools/call");
+        Assert.Equal(scenario != "remote-cancel", methods.Contains("tasks/cancel"));
+    }
+
     [Theory]
     [InlineData(400, "")]
     [InlineData(400, "Bad Request")]
