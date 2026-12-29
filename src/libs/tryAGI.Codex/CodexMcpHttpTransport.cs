@@ -62,6 +62,12 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
         stop = lifetime.Token;
     }
 
+    /// <summary>Allow recognized plain HTTP discovery rejections to trigger one separately
+    /// authorized legacy initialization. Disabled by default. Never retries a tool call.</summary>
+    public bool AllowLegacyHttpDiscoveryFallback { get; init; }
+
+    internal sealed class LegacyDiscoveryRejection : Exception;
+
     /// <summary>Posts a JSON-RPC message. Request replies may arrive on independent SSE streams;
     /// a notification or server-request response must receive HTTP 202, not another reply.</summary>
     public async ValueTask SendAsync(JsonElement message, CancellationToken cancellationToken)
@@ -110,6 +116,14 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
             }
             response = await sender(http, ct).ConfigureAwait(false);
             ValidateDestination(response);
+            if (discover && request)
+            {
+                if (response.Headers.Contains("WWW-Authenticate") || response.Headers.Contains("Proxy-Authenticate"))
+                    throw new CodexMcpHttpException(response.StatusCode);
+                if (AllowLegacyHttpDiscoveryFallback &&
+                    await IsLegacyDiscoveryRejectionAsync(response, ct).ConfigureAwait(false))
+                    throw new LegacyDiscoveryRejection();
+            }
             var discoveryRejection = discover && request && response.StatusCode == HttpStatusCode.BadRequest &&
                 response.Content.Headers.ContentType?.MediaType == "application/json";
             if (!response.IsSuccessStatusCode && !discoveryRejection)
@@ -146,7 +160,7 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
             // Cancellation does not imply that the server did not receive the POST.
             throw;
         }
-        catch (Exception error)
+        catch (Exception error) when (error is not LegacyDiscoveryRejection)
         {
             Fault(error);
             throw;
@@ -156,6 +170,42 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
             response?.Dispose();
             if (ownsSlot) responseSlots.Release();
         }
+    }
+
+    // Only a pre-session response to our own discovery POST can trigger this path.
+    // Never interpret a JSON-RPC envelope, an SSE stream or a challenge as plaintext.
+    private async Task<bool> IsLegacyDiscoveryRejectionAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        if ((int)response.StatusCode is not (400 or 404 or 405 or 406 or 415 or 422) ||
+            response.Content.Headers.ContentType?.MediaType is not (null or "text/plain") ||
+            response.Content.Headers.ContentEncoding.Count != 0)
+            return false;
+
+        const int probeLimit = 1024;
+        var limit = Math.Min(maximumMessageBytes, probeLimit);
+        if (response.Content.Headers.ContentLength > limit) return false;
+        var buffer = new byte[limit + 1];
+        await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        var offset = 0;
+        while (offset <= limit)
+        {
+            var count = await stream.ReadAsync(buffer.AsMemory(offset), ct).ConfigureAwait(false);
+            if (count == 0) break;
+            offset += count;
+        }
+        ct.ThrowIfCancellationRequested();
+        if (offset > limit) return false;
+        var text = Encoding.ASCII.GetString(buffer, 0, offset).Trim();
+        return (int)response.StatusCode switch
+        {
+            400 => text is "" or "Bad Request" or "[ERROR] Expected initialize",
+            404 => text is "" or "Not Found" or "legacy MCP endpoint",
+            405 => text is "" or "Method Not Allowed" or "legacy MCP endpoint",
+            406 => text is "" or "Not Acceptable",
+            415 => text == "Unsupported Media Type",
+            422 => text == "Unexpected message, expect initialize request",
+            _ => false,
+        };
     }
 
     /// <summary>Explicitly opens the optional server-to-client GET event stream after initialization.

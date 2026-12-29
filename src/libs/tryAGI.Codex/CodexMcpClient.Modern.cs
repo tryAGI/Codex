@@ -80,6 +80,12 @@ public sealed partial class CodexMcpClient
             {
                 discovery = await RequestAsync("server/discover", new JsonObject(), cancellationToken).ConfigureAwait(false);
             }
+            catch (CodexMcpHttpTransport.LegacyDiscoveryRejection)
+                when (transport is CodexMcpHttpTransport { AllowLegacyHttpDiscoveryFallback: true })
+            {
+                // No session was established. The normal initialize request still needs host approval.
+                cancellationToken.ThrowIfCancellationRequested();
+            }
             catch (CodexMcpRpcException error) when (CanFallback(error))
             {
                 // A correlated discovery failure is not an ambiguous tool result.

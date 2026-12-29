@@ -45,6 +45,115 @@ public sealed class CodexMcpModernTests
     private static CodexMcpClient Client(CodexMcpHttpTransport transport) =>
         new(transport, Allow, null, new CodexMcpProtocolOptions(CodexMcpProtocolMode.V20260728));
 
+    [Fact]
+    public async Task LegacyInitializationNeedsSeparateApprovalAfterHttpPrevalidation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var requests = 0;
+        var approvals = new List<string>();
+        await using var transport = new CodexMcpHttpTransport(Endpoint, (_, _) =>
+        {
+            requests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        }) { AllowLegacyHttpDiscoveryFallback = true };
+        await using var client = new CodexMcpClient(transport, (request, _) =>
+        {
+            approvals.Add(request.Method);
+            return ValueTask.FromResult(request.Method == "server/discover");
+        }, null, new CodexMcpProtocolOptions(CodexMcpProtocolMode.V20260728));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => client.InitializeAsync("test", "1", ct));
+        Assert.Equal(new[] { "server/discover", "initialize" }, approvals);
+        Assert.Equal(1, requests);
+    }
+
+    [Fact]
+    public async Task HttpPrevalidationOptInNeverReplaysFailedToolPosts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var methods = new List<string>();
+        await using var transport = new CodexMcpHttpTransport(Endpoint, async (http, token) =>
+        {
+            var body = Json(await (http.Content ?? throw new InvalidOperationException()).ReadAsStringAsync(token));
+            var method = body.GetProperty("method").GetString() ?? throw new InvalidOperationException();
+            methods.Add(method);
+            return method == "server/discover" ? Reply(body, Discovery) :
+                new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("legacy MCP endpoint") };
+        }) { AllowLegacyHttpDiscoveryFallback = true };
+        await using var client = Client(transport);
+        await client.InitializeAsync("test", "1", ct);
+        await Assert.ThrowsAnyAsync<IOException>(() => client.CallToolAsync("echo", cancellationToken: ct));
+        Assert.Equal(new[] { "server/discover", "tools/call" }, methods);
+    }
+
+    // Rust rmcp-client/tests/mcp_2026_discovery.rs, legacy HTTP prevalidation and plain 404/405.
+    [Theory]
+    [InlineData(400, "")]
+    [InlineData(400, "Bad Request")]
+    [InlineData(400, "[ERROR] Expected initialize")]
+    [InlineData(404, "legacy MCP endpoint")]
+    [InlineData(405, "legacy MCP endpoint")]
+    [InlineData(406, "")]
+    [InlineData(415, "Unsupported Media Type")]
+    [InlineData(422, "Unexpected message, expect initialize request")]
+    public async Task AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(int status, string text)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var methods = new List<string>();
+        await using var transport = new CodexMcpHttpTransport(Endpoint, async (http, token) =>
+        {
+            var body = Json(await (http.Content ?? throw new InvalidOperationException()).ReadAsStringAsync(token));
+            var method = body.GetProperty("method").GetString() ?? throw new InvalidOperationException();
+            methods.Add(method);
+            Assert.False(http.Headers.Contains("Mcp-Session-Id"));
+            if (method == "server/discover")
+            {
+                var rejection = new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent(text) };
+                rejection.Headers.Add("Mcp-Session-Id", "discard");
+                return rejection;
+            }
+            if (method == "initialize")
+            {
+                Assert.False(body.GetProperty("params").TryGetProperty("_meta", out _));
+                return Reply(body, LegacyInfo);
+            }
+            Assert.Equal("notifications/initialized", method);
+            return new HttpResponseMessage(HttpStatusCode.Accepted);
+        }) { AllowLegacyHttpDiscoveryFallback = true };
+        await using var client = Client(transport);
+        Assert.Equal(Legacy, (await client.InitializeAsync("test", "1", ct)).ProtocolVersion);
+        Assert.Equal(new[] { "server/discover", "initialize", "notifications/initialized" }, methods);
+    }
+
+    [Theory]
+    [InlineData(false, 404, "legacy MCP endpoint", null)]
+    [InlineData(true, 404, "legacy MCP endpoint", "WWW-Authenticate")]
+    [InlineData(true, 422, "Unexpected message, expect initialize request", "Proxy-Authenticate")]
+    [InlineData(true, 400, "Bad Request", "WWW-Authenticate")]
+    [InlineData(true, 403, "Bad Request", null)]
+    [InlineData(true, 405, "unrelated failure", null)]
+    [InlineData(true, 400, "{\"error\":{\"code\":-32022}}", null)]
+    [InlineData(true, 415, "oversized", null)]
+    public async Task PlainDiscoveryFallbackRequiresHostOptInAndExactUnchallengedEvidence(
+        bool enabled, int status, string text, string? challenge)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var count = 0;
+        await using var transport = new CodexMcpHttpTransport(Endpoint, (_, _) =>
+        {
+            count++;
+            var response = new HttpResponseMessage((HttpStatusCode)status)
+            {
+                Content = new StringContent(text == "oversized" ? "Unsupported Media Type" + new string(' ', 1024) : text),
+            };
+            if (challenge is not null) response.Headers.Add(challenge, "Bearer");
+            return Task.FromResult(response);
+        }) { AllowLegacyHttpDiscoveryFallback = enabled };
+        await using var client = Client(transport);
+        await Assert.ThrowsAsync<CodexMcpHttpException>(() => client.InitializeAsync("test", "1", ct));
+        Assert.Equal(1, count);
+        Assert.Equal(CodexMcpState.Faulted, client.State);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
