@@ -18,6 +18,44 @@ public sealed class CodexSkillCatalogTests
     }
 
     [Fact]
+    public async Task PrepareTurnInputMatchesRustSkillFragmentAndFencesImplicitReads()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var catalog = new CodexSkillCatalog();
+        var snapshot = await catalog.DiscoverAsync(Context, [Root("/root")], [],
+            (_, _) => Task.FromResult(Inventory(Skill("demo", "skills/demo/SKILL.md", "/alias", false),
+                Skill("implicit", "skill://p/b"), Skill("explicitonly", "/restricted", implicitAllowed: false),
+                Skill("denied", "/denied"))), ct);
+        var reads = new List<string>();
+        var result = await catalog.PrepareTurnInputAsync(Context, snapshot,
+            [new CodexSkillInput("demo", "/alias"), new CodexTextInput("$demo")],
+            [new("other", "skill://p/b"), new("host", "/restricted"), new("host", "skill://p/b"),
+             new("host", "skill://p/b"), new("host", "/denied")],
+            (request, _) =>
+            {
+                var name = request.Skill.Document.Name;
+                reads.Add(name);
+                if (name == "denied") throw new UnauthorizedAccessException("private-detail");
+                return Task.FromResult("body");
+            }, cancellationToken: ct);
+        Assert.Equal(new[] { "demo", "implicit", "denied" }, reads);
+        Assert.DoesNotContain("private-detail", Assert.Single(result.Errors).Message);
+        Assert.Equal(2, result.Messages.Count);
+        var message = result.Messages[0];
+        Assert.Equal("message", message.GetProperty("type").GetString());
+        Assert.Equal("user", message.GetProperty("role").GetString());
+        var content = Assert.Single(message.GetProperty("content").EnumerateArray());
+        Assert.Equal("input_text", content.GetProperty("type").GetString());
+        // Rust core/src/context_manager/history_tests.rs, drop_last_n_user_turns_ignores_session_prefix_user_messages
+        Assert.Equal("<skill>\n<name>demo</name>\n<path>skills/demo/SKILL.md</path>\nbody\n</skill>",
+            content.GetProperty("text").GetString());
+        Assert.Contains("<path>skill://p/b</path>", result.Messages[1].GetProperty("content")[0].GetProperty("text").GetString());
+        catalog.Invalidate();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => catalog.PrepareTurnInputAsync(Context, snapshot,
+            [], [], (_, _) => Task.FromResult("stale"), cancellationToken: ct));
+    }
+
+    [Fact]
     public async Task SkillsListPreservesRequestedCwdOrderAndProjectsOnlyPublicFields()
     {
         var ct = TestContext.Current.CancellationToken;

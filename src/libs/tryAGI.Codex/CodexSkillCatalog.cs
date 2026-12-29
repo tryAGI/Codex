@@ -340,6 +340,45 @@ public sealed class CodexSkillCatalog
         }
     }
 
+    /// <summary>Read explicit selections followed by host-observed implicit skill documents.
+    /// Returns contextual user messages for the native Responses input in first-use order.
+    /// The caller supplies observed paths only from authorized filesystem activity and must
+    /// recheck authority before dispatch. Failed reads never become model input.</summary>
+    public async Task<CodexSkillTurnInput> PrepareTurnInputAsync(CodexSkillDiscoveryContext context,
+        CodexSkillSnapshot snapshot, IReadOnlyList<CodexUserInput> inputs,
+        IReadOnlyList<CodexSkillPath> observedDocuments,
+        Func<CodexSkillReadRequest, CancellationToken, Task<string>> read,
+        IReadOnlyDictionary<string, int>? connectorSlugCounts = null,
+        Func<string, CodexSkillPath?>? resolvePath = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(observedDocuments);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (context != snapshot.Context || !IsCurrent(snapshot))
+            throw new InvalidOperationException("Skill instruction snapshot is stale.");
+        var selected = snapshot.Select(inputs, connectorSlugCounts, resolvePath).ToList();
+        foreach (var path in observedDocuments)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (snapshot.FindImplicitDocument(path) is { } entry) selected.Add(entry);
+        }
+        var instructions = await ReadInstructionsAsync(context, snapshot, selected, read, cancellationToken)
+            .ConfigureAwait(false);
+        var messages = new List<JsonElement>(instructions.Items.Count);
+        foreach (var item in instructions.Items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var doc = item.Skill.Document;
+            var text = $"<skill>\n<name>{doc.Name}</name>\n<path>{doc.CanonicalPath}</path>\n{item.Contents}\n</skill>";
+            var message = new SkillContextMessage("message", "user", [new("input_text", text)]);
+            messages.Add(JsonSerializer.SerializeToElement(message, SkillContextJson.Default.SkillContextMessage));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!IsCurrent(snapshot)) throw new InvalidOperationException("Skill instruction snapshot is stale.");
+        return new(messages.AsReadOnly(), instructions.Errors);
+    }
+
     /// <summary>Reads selected instructions only from the current matching snapshot.
     /// The host reader must recheck current grants before each read. No filesystem
     /// or instruction authority is inferred from a model-supplied path.</summary>
@@ -463,3 +502,13 @@ public static class CodexSkillFrontmatter
         return SingleLine(member.GetString()!);
     }
 }
+
+/// <summary>Context messages and sanitized instruction read failures for a native turn.</summary>
+public sealed record CodexSkillTurnInput(IReadOnlyList<JsonElement> Messages, IReadOnlyList<CodexSkillDiscoveryError> Errors);
+
+internal sealed record SkillContextMessage(string Type, string Role, SkillContextText[] Content);
+internal sealed record SkillContextText(string Type, string Text);
+
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNamingPolicy = System.Text.Json.Serialization.JsonKnownNamingPolicy.CamelCase)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(SkillContextMessage))]
+internal partial class SkillContextJson : System.Text.Json.Serialization.JsonSerializerContext;
