@@ -21,6 +21,7 @@ public sealed partial class CodexThreadRpc
         internal CodexNativeRealtimeBinding Binding { get; } = binding;
         internal Guid EndId { get; } = Guid.NewGuid();
         internal Task? Pump;
+        internal int StopRequested;
     }
 
     private readonly ConcurrentDictionary<Guid, VoiceRun> realtime = new();
@@ -238,7 +239,8 @@ public sealed partial class CodexThreadRpc
         {
             var status = await run.Binding.Coordinator.RunRpcAsync((item, _) => PublishRealtimeEventAsync(id, item),
                 (item, audio, _) => PublishRealtimeAudioAsync(id, item, audio)).ConfigureAwait(false);
-            reason = status.ToString();
+            reason = status == CodexRealtimeLifecycleStatus.Cancelled && Volatile.Read(ref run.StopRequested) != 0
+                ? "requested" : status.ToString();
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -314,6 +316,8 @@ public sealed partial class CodexThreadRpc
         try
         {
             var run = Voice(p);
+            ct.ThrowIfCancellationRequested();
+            Volatile.Write(ref run.StopRequested, 1);
             var ended = await run.Binding.Coordinator.EndAsync(run.EndId, run.Binding.EndProvider, ct).ConfigureAwait(false);
             if (ended != CodexRealtimeLifecycleStatus.Ended)
                 throw Invalid("Realtime history recovery required before acknowledging stop.");

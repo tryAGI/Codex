@@ -778,7 +778,7 @@ public sealed class CodexRealtimeSessionController : IAsyncDisposable
                 await LoseAsync(live).ConfigureAwait(false);
                 return CodexRealtimeLifecycleStatus.HistoryRecoveryRequired;
             }
-            await live.Sideband!.DetachAsync(ct).ConfigureAwait(false);
+            await live.DisposeAsync().ConfigureAwait(false);
             lock (sync) { if (ReferenceEquals(current, live)) current = null; }
             for (var number = 0; number < policy.MaximumAttempts; number++)
             {
@@ -812,7 +812,23 @@ public sealed class CodexRealtimeSessionController : IAsyncDisposable
             live.ObserverStop.Cancel();
             lock (sync) pump = live.Pump ??= DrainUnobservedCallerAsync(live);
         }
-        else live.Stop.Cancel();
+        else
+        {
+            // Cancelling a pending WebSocket receive may abort the socket. Close the
+            // observer output first, without sending a provider session command.
+            if (live.Sideband is not null)
+            {
+                using var close = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                close.CancelAfter(policy.DrainTimeout);
+                try { await live.Connection.CloseTransportAsync(close.Token).ConfigureAwait(false); }
+                catch (Exception error) when (error is WebSocketException or OperationCanceledException or IOException or InvalidOperationException)
+                {
+                    live.Stop.Cancel();
+                    return false;
+                }
+            }
+            live.Stop.Cancel();
+        }
         if (pump is not null)
         {
             try { await pump.WaitAsync(policy.DrainTimeout, ct).ConfigureAwait(false); }

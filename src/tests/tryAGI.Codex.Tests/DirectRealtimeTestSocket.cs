@@ -12,6 +12,8 @@ internal sealed class DirectRealtimeTestSocket : WebSocket
     internal Channel<string> Incoming { get; } = Channel.CreateUnbounded<string>();
     internal Channel<string> Outgoing { get; } = Channel.CreateUnbounded<string>();
     internal int CloseCommands;
+    internal WebSocketCloseStatus? SentCloseStatus { get; private set; }
+    internal string? SentCloseDescription { get; private set; }
     internal int Disposals;
     internal string? FinalObservation { get; init; }
     internal Func<string, CancellationToken, Task>? BeforeSend { get; init; }
@@ -28,6 +30,8 @@ internal sealed class DirectRealtimeTestSocket : WebSocket
     public override Task CloseOutputAsync(WebSocketCloseStatus status, string? description, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        SentCloseStatus = status;
+        SentCloseDescription = description;
         Interlocked.Increment(ref CloseCommands);
         if (FinalObservation is { } final) Incoming.Writer.TryWrite(final);
         Incoming.Writer.TryComplete();

@@ -8,6 +8,68 @@ namespace tryAGI.Codex.Tests;
 /// <summary>Independent scripted transport acceptance, derived from the pinned Rust lifecycle suite.</summary>
 public sealed class RustParityLifecycleTests
 {
+    // core/tests/suite/realtime_conversation.rs: conversation_existing_call_stop_closes_only_observer_transport
+    [Theory]
+    [InlineData("v1")]
+    [InlineData("v3")]
+    public async Task ExistingCallStopClosesOnlyTheObserverTransport(string version)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        var ct = deadline.Token;
+        var store = new CodexThreadStore(new MemoryStorage(), "fixture-account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Parse("{}"), ct);
+        const string call = "rtc_frontend_owned";
+        const string session = "observer-session";
+        using var socket = new DirectRealtimeTestSocket();
+        var lifecycle = Channel.CreateUnbounded<(string Name, JsonElement Body)>();
+        var agent = new CodexThreadAgent(store, new NoNetworkCredentials(), new SyntheticBudget());
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Parse("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected reasoning."),
+            (name, body) =>
+            {
+                if (name is "thread/realtime/started" or "thread/realtime/closed" or "thread/realtime/error")
+                    lifecycle.Writer.TryWrite((name, body.Clone()));
+                return Task.CompletedTask;
+            });
+        rpc.EnableRealtime(async (request, token) =>
+        {
+            await store.CreateRealtimeSessionAsync(thread.Id, request.Thread.Revision, session, call, version, "owner", token);
+            var controller = new CodexRealtimeSessionController(store, thread.Id, session, "owner", (attach, _) =>
+            {
+                Assert.Equal(call, attach.CallId);
+                Assert.Equal(version, attach.Protocol);
+                return Task.FromResult(new CodexRealtimeAttachedCall(call, new CodexRealtimeConnection(socket, 8192, version)));
+            });
+            return new CodexNativeRealtimeBinding(new CodexRealtimeCoordinator(store, agent, rpc, controller,
+                thread.Id, session, "owner", "fixture-account", _ => throw new InvalidOperationException("Unexpected inference."),
+                (_, _) => throw new InvalidOperationException("Unexpected tool."), request.CoordinatorOptions));
+        });
+        try
+        {
+            await rpc.InvokeAsync("thread/realtime/start", Parse($$"""
+                {"threadId":"{{thread.Id}}","realtimeSessionId":"{{session}}","version":"{{version}}",
+                 "outputModality":"audio","includeStartupContext":false,
+                 "transport":{"type":"existingCall","callId":"{{call}}"} }
+                """), ct);
+            Assert.Equal("thread/realtime/started", (await lifecycle.Reader.ReadAsync(ct)).Name);
+            await rpc.InvokeAsync("thread/realtime/stop", Parse($$"""{"threadId":"{{thread.Id}}"}"""), ct);
+            var closed = await lifecycle.Reader.ReadAsync(ct);
+            Assert.Equal("thread/realtime/closed", closed.Name);
+            Assert.Equal("requested", closed.Body.GetProperty("reason").GetString());
+            Assert.False(socket.Outgoing.Reader.TryRead(out _));
+            Assert.Equal(1, socket.CloseCommands);
+            Assert.Equal(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, socket.SentCloseStatus);
+            Assert.Equal(string.Empty, socket.SentCloseDescription);
+            Assert.Equal(1, socket.Disposals);
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await rpc.StopAsync(cleanup.Token);
+        }
+    }
+
     private sealed class MemoryStorage : ICodexThreadStorage
     {
         private readonly object gate = new();
