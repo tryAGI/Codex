@@ -46,6 +46,74 @@ public sealed class CodexMcpModernTests
         new(transport, Allow, null, new CodexMcpProtocolOptions(CodexMcpProtocolMode.V20260728));
 
     [Fact]
+    public async Task ExpiredLegacySessionRequiresNewGenerationAndNeverReplaysTool()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var scope = new CodexMcpConnectionScope("account", "connection", "fixture");
+        var registration = new CodexMcpRegistration(scope, 1, new string('a', 64));
+        var calls = new List<string>();
+        var opens = 0;
+        await using var pool = new CodexMcpConnectionPool(async (registered, token) =>
+        {
+            opens++;
+            var transport = new CodexMcpHttpTransport(Endpoint, async (http, cancel) =>
+            {
+                var body = Json(await (http.Content ?? throw new InvalidOperationException()).ReadAsStringAsync(cancel));
+                var method = body.GetProperty("method").GetString();
+                if (registered.Revision == 2) Assert.False(http.Headers.Contains("Mcp-Session-Id"));
+                switch (method)
+                {
+                    case "server/discover":
+                        return registered.Revision == 1
+                            ? Reply(body, """{"code":-32601,"message":"legacy"}""", error: true)
+                            : Reply(body, TaskDiscovery);
+                    case "initialize":
+                        var initialized = Reply(body, LegacyInfo);
+                        initialized.Headers.Add("Mcp-Session-Id", "legacy-only");
+                        return initialized;
+                    case "notifications/initialized":
+                        return new HttpResponseMessage(HttpStatusCode.Accepted);
+                    case "tools/call":
+                        calls.Add(body.GetProperty("params").GetProperty("name").GetString() ?? "");
+                        if (registered.Revision == 2) return Reply(body, TaskSeed);
+                        Assert.Equal("legacy-only", Assert.Single(http.Headers.GetValues("Mcp-Session-Id")));
+                        return new HttpResponseMessage(HttpStatusCode.NotFound);
+                    case "tasks/get":
+                        return Reply(body, """{"resultType":"complete","taskId":"research-7","status":"completed","result":{"content":[]}}""");
+                    default:
+                        throw new InvalidOperationException("Unexpected request after session expiry.");
+                }
+            });
+            var client = Client(transport);
+            try
+            {
+                await client.InitializeAsync("test", "1", token);
+                return client;
+            }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
+        });
+        await pool.ConfigureAsync(registration, ct);
+        var first = await pool.OpenAsync(scope, 1, ct);
+        Assert.Equal(Legacy, first.ServerInfo?.ProtocolVersion);
+        await Assert.ThrowsAnyAsync<IOException>(() => first.CallToolAsync("original", cancellationToken: ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pool.OpenAsync(scope, 1, ct));
+        Assert.Equal(1, opens);
+        await pool.ConfigureAsync(registration with { Revision = 2 }, ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pool.OpenAsync(scope, 1, ct));
+        var next = await pool.OpenAsync(scope, 2, ct);
+        Assert.Equal(Modern, next.ServerInfo?.ProtocolVersion);
+        Assert.Equal(new[] { "original" }, calls);
+        var result = await next.CallToolWithTasksAsync("new_request", null, TimeSpan.FromSeconds(5), cancellationToken: ct);
+        Assert.Empty(result.GetProperty("content").EnumerateArray());
+        Assert.Equal(new[] { "original", "new_request" }, calls);
+        Assert.Equal(2, opens);
+    }
+
+    [Fact]
     public async Task LegacyInitializationNeedsSeparateApprovalAfterHttpPrevalidation()
     {
         var ct = TestContext.Current.CancellationToken;
