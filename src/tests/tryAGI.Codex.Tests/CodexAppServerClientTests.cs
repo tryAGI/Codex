@@ -6,6 +6,91 @@ namespace tryAGI.Codex.Tests;
 
 public sealed class CodexAppServerClientTests
 {
+    // Rust 0.180.0 app-server-protocol/src/protocol/v2/remote_control{,_tests}.rs
+    // and app-server/src/request_processors/remote_control_processor.rs.
+    [Fact]
+    public async Task RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = new FakeServer();
+        const string status = """{"status":"connected","serverName":"fixture","installationId":"i","environmentId":null,"future":42}""";
+        server.Respond = request => request.GetProperty("method").GetString() switch
+        {
+            "initialize" or "remoteControl/client/revoke" => "{}",
+            "remoteControl/status/read" or "remoteControl/enable" or "remoteControl/disable" => status,
+            "remoteControl/pairing/start" => """{"pairingCode":"fixture-code","manualPairingCode":"fixture-manual","environmentId":"env-123","expiresAt":5000000000}""",
+            "remoteControl/pairing/status" => """{"claimed":true}""",
+            "remoteControl/client/list" => """{"data":[{"clientId":"device","lastSeenAt":5000000000,"future":true}],"nextCursor":"next"}""",
+            _ => null,
+        };
+        await using var client = await CodexAppServerClient.ConnectAsync(new CodexAppServerOptions(), server, ct);
+        var current = await client.ReadRemoteControlStatusAsync(ct);
+        Assert.Equal(3, server.Sent.Count);
+        Assert.False(server.Sent[2].TryGetProperty("params", out _));
+        Assert.Equal(42, current.AdditionalProperties?["future"].GetInt32());
+        server.Push($$"""{"method":"remoteControl/status/changed","params":{{status}}}""");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        var notification = await client.Notifications.ReadAsync(timeout.Token);
+        Assert.True(CodexAppServerNotifications.RemoteControlStatusChanged.TryRead(notification, out var changed));
+        Assert.Equal("connected", changed.Status);
+        Assert.Null(changed.EnvironmentId);
+
+        await client.RequestAsync(CodexAppServerMethods.RemoteControlEnable, new CodexRemoteControlPreference(true), ct);
+        Assert.True(server.Sent[^1].GetProperty("params").GetProperty("ephemeral").GetBoolean());
+        await client.RequestAsync(CodexAppServerMethods.RemoteControlDisable, new CodexRemoteControlPreference(), ct);
+        Assert.Empty(server.Sent[^1].GetProperty("params").EnumerateObject());
+
+        var pair = await client.RequestAsync(CodexAppServerMethods.RemoteControlPairingStart,
+            new CodexRemoteControlPairingStartParams(true), ct);
+        Assert.True(server.Sent[^1].GetProperty("params").GetProperty("manualCode").GetBoolean());
+        Assert.Equal(5000000000L, pair.ExpiresAt);
+        Assert.DoesNotContain("fixture", pair.ToString());
+        var check = new CodexRemoteControlPairingStatusParams(ManualPairingCode: pair.ManualPairingCode);
+        Assert.DoesNotContain("fixture", check.ToString());
+        var answer = await client.RequestAsync(CodexAppServerMethods.RemoteControlPairingStatus, check, ct);
+        Assert.True(answer.Claimed);
+        Assert.Equal("fixture-manual", server.Sent[^1].GetProperty("params").GetProperty("manualPairingCode").GetString());
+
+        var page = await client.RequestAsync(CodexAppServerMethods.RemoteControlClientsList,
+            new CodexRemoteControlClientsListParams(pair.EnvironmentId), ct);
+        var parameters = server.Sent[^1].GetProperty("params");
+        Assert.Equal("env-123", parameters.GetProperty("environmentId").GetString());
+        foreach (var key in new[] { "cursor", "limit", "order" })
+            Assert.Equal(JsonValueKind.Null, parameters.GetProperty(key).ValueKind);
+        var device = Assert.Single(page.Data);
+        Assert.Equal("next", page.NextCursor);
+        Assert.Equal(5000000000L, device.LastSeenAt);
+        Assert.True(device.AdditionalProperties?["future"].GetBoolean());
+        await client.RequestAsync(CodexAppServerMethods.RemoteControlClientsRevoke,
+            new CodexRemoteControlClientsRevokeParams(pair.EnvironmentId, device.ClientId), ct);
+        Assert.Equal("device", server.Sent[^1].GetProperty("params").GetProperty("clientId").GetString());
+        Assert.Equal("env-123", server.Sent[^1].GetProperty("params").GetProperty("environmentId").GetString());
+    }
+
+    [Fact]
+    public void RemoteControlRejectsAmbiguousCodesAndMalformedPages()
+    {
+        var pairing = CodexAppServerMethods.RemoteControlPairingStatus.ParamsType;
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(new CodexRemoteControlPairingStatusParams(), pairing));
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(new CodexRemoteControlPairingStatusParams("a", "b"), pairing));
+        var extra = new CodexRemoteControlPairingStatusParams("a")
+        {
+            AdditionalProperties = new() { ["manualPairingCode"] = Json("1") },
+        };
+        Assert.Throws<JsonException>(() => JsonSerializer.Serialize(extra, pairing));
+        var list = CodexAppServerMethods.RemoteControlClientsList.ParamsType;
+        foreach (var invalid in new[]
+        {
+            """{"environmentId":"env","limit":-1}""", """{"environmentId":"env","limit":4294967296}""",
+            """{"environmentId":"env","limit":"2"}""", """{"environmentId":"env","order":"ASC"}""",
+            """{"environmentId":null}""", "{}",
+        })
+            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(invalid, list));
+        var page = JsonSerializer.Deserialize("""{"environmentId":"env","cursor":"after","limit":42,"order":"desc"}""", list);
+        Assert.Equal(new CodexRemoteControlClientsListParams("env", "after", 42, "desc"), page);
+    }
+
     [Fact]
     public async Task ConnectPerformsInitializeHandshakeAndRequestsRoundTrip()
     {
