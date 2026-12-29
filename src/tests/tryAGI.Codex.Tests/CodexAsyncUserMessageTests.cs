@@ -98,4 +98,73 @@ public sealed class CodexAsyncUserMessageTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             CodexAsyncUserMessageTools.ExecuteAsync(Enabled, "thread", "turn", call, (_, _) => Task.FromResult(false), ct));
     }
+
+    [Theory]
+    [InlineData(CodexAsyncMessageAgent.Root, false, false, true, true)]
+    [InlineData(CodexAsyncMessageAgent.SpawnedChild, false, false, false, false)]
+    [InlineData(CodexAsyncMessageAgent.SpawnedChild, true, false, false, true)]
+    [InlineData(CodexAsyncMessageAgent.SpawnedChild, true, true, false, false)]
+    [InlineData(CodexAsyncMessageAgent.Helper, true, false, false, false)]
+    public void IndependentAgentOptInsApplyAtRegistrationAndDispatch(CodexAsyncMessageAgent agent,
+        bool children, bool restricted, bool questions, bool messages)
+    {
+        var policy = Enabled with { Agent = agent, SubagentMessagesEnabled = children,
+            RootCapabilitiesRestricted = restricted, SendMessageFeatureEnabled = true, DeferredMessageUserTools = true };
+        var tools = CodexAsyncUserMessageTools.Register(policy);
+        Assert.Equal(questions, tools.Any(t => t.Identity.Name == CodexAsyncUserMessageTools.RequestUserInput));
+        Assert.Equal(messages, tools.Any(t => t.Identity.Name == CodexAsyncUserMessageTools.SendMessage));
+        foreach (var (call, allowed) in new[]
+        {
+            (Call(CodexAsyncUserMessageTools.SendMessage, """{"message":"progress"}"""), messages),
+            (Call(CodexAsyncUserMessageTools.RequestUserInput, """{"questions":[{"title":"Which?"}]}"""), questions),
+        })
+        {
+            Assert.Throws<UnauthorizedAccessException>(() => CodexAsyncUserMessageTools.Prepare(policy, "thread", "turn", call));
+            var scoped = call with { Namespace = "message_user" };
+            if (allowed) Assert.Equal("call", CodexAsyncUserMessageTools.Prepare(policy, "thread", "turn", scoped).CallId);
+            else Assert.Throws<UnauthorizedAccessException>(() => CodexAsyncUserMessageTools.Prepare(policy, "thread", "turn", scoped));
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void NamespacedQuestionsStayModelOnlyWhenFreeformMessagesOptIntoCodeMode(bool deferred, bool code)
+    {
+        var policy = Enabled with { DeferredMessageUserTools = true, CanDeferUserMessages = deferred, MessagesInCodeMode = code };
+        var registry = new CodexToolRegistry(CodexAsyncUserMessageTools.Register(policy));
+        Assert.All(registry.Registrations, t => Assert.Equal("message_user", t.Identity.Namespace));
+        Assert.Equal(deferred, registry.CreateModelTools().Count == 0);
+        var selected = deferred ? registry.Registrations.Select(t => t.Identity) : [];
+        var spec = Assert.Single(registry.CreateModelTools(selected));
+        Assert.Equal("message_user", spec.GetProperty("name").GetString());
+        Assert.Equal(2, spec.GetProperty("tools").GetArrayLength());
+        if (code) Assert.Equal(CodexAsyncUserMessageTools.SendMessage, Assert.Single(registry.CodeModeTools()).Identity.Name);
+        else Assert.Empty(registry.CodeModeTools());
+    }
+
+    [Fact]
+    public void PersistentInstructionsTrackCapabilityChangesAndRetireExactlyOnce()
+    {
+        const string template = " Ask{{ approval_request_channel }}. Avoid duplicate messages with {{ async_message_tool }}. ";
+        var policy = Enabled with { DeferredMessageUserTools = true };
+        var first = CodexAsyncUserMessageTools.PersistentGuidance(policy, true, template);
+        Assert.StartsWith("<persistent_mode>\nAsk via message_user.send_message_to_user_async.", first.DeveloperFragment);
+        Assert.Null(CodexAsyncUserMessageTools.PersistentGuidance(policy, true, template, first.Snapshot).DeveloperFragment);
+        var child = policy with { Agent = CodexAsyncMessageAgent.SpawnedChild };
+        var next = CodexAsyncUserMessageTools.PersistentGuidance(child, true, template, first.Snapshot);
+        Assert.Contains("replace all previously provided", next.DeveloperFragment);
+        Assert.DoesNotContain(" via ", next.Snapshot);
+        var off = CodexAsyncUserMessageTools.PersistentGuidance(child, false, template, next.Snapshot);
+        Assert.Contains("no longer apply", off.DeveloperFragment);
+        Assert.Null(CodexAsyncUserMessageTools.PersistentGuidance(child, false, template, off.Snapshot).DeveloperFragment);
+        Assert.Contains("no longer apply", CodexAsyncUserMessageTools.PersistentGuidance(child, false, template,
+            previousUnknown: true).DeveloperFragment);
+        var legacy = Policy(capabilities: ["send_user_message_async"]);
+        Assert.Contains(" via functions.send_user_message_async", CodexAsyncUserMessageTools.PersistentGuidance(legacy, true, template).Snapshot);
+        Assert.DoesNotContain(" via ", CodexAsyncUserMessageTools.PersistentGuidance(
+            legacy with { DeferredMessageUserTools = true }, true, template).Snapshot);
+    }
 }

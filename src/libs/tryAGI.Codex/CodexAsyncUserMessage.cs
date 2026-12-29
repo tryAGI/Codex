@@ -3,10 +3,48 @@ using System.Text.Json.Nodes;
 
 namespace tryAGI.Codex;
 
-/// <summary>Host-resolved policy for the two nonblocking user-message tools.
-/// Restricted root capabilities include native subagents and host-restricted threads.</summary>
+/// <summary>Host-verified agent origin. Only a thread spawned by another agent may use the child opt-in.</summary>
+public enum CodexAsyncMessageAgent
+{
+    /// <summary>Ordinary top-level thread.</summary>
+    Root,
+    /// <summary>Spawned thread with an authenticated parent.</summary>
+    SpawnedChild,
+    /// <summary>Internal helper, including compaction.</summary>
+    Helper,
+}
+
+/// <summary>Host-resolved settings for one turn. RootCapabilitiesRestricted is a veto for
+/// both tools. Use Agent to distinguish children from host-denied contexts.</summary>
 public sealed record CodexAsyncUserMessagePolicy(bool RootCapabilitiesRestricted,
-    bool UserInputEnabled, bool SendMessageFeatureEnabled, IReadOnlyCollection<string> SupportedTools);
+    bool UserInputEnabled, bool SendMessageFeatureEnabled, IReadOnlyCollection<string> SupportedTools)
+{
+    /// <summary>Origin supplied by the host, independent of model arguments.</summary>
+    public CodexAsyncMessageAgent Agent { get; init; }
+    /// <summary>Explicit features.send_message_to_user_async.subagents opt-in.</summary>
+    public bool SubagentMessagesEnabled { get; init; }
+    /// <summary>The model catalog requests the message_user namespace.</summary>
+    public bool DeferredMessageUserTools { get; init; }
+    /// <summary>The host and selected model both support deferring these tools this turn.</summary>
+    public bool CanDeferUserMessages { get; init; }
+    /// <summary>Explicit opt-in to expose freeform messages to Code Mode.</summary>
+    public bool MessagesInCodeMode { get; init; }
+
+    internal string ToolNamespace => DeferredMessageUserTools ? "message_user" : "functions";
+
+    internal CodexToolExposure Exposure(string name) =>
+        (DeferredMessageUserTools && CanDeferUserMessages, name == CodexAsyncUserMessageTools.SendMessage && MessagesInCodeMode) switch
+        {
+            (true, true) => CodexToolExposure.Deferred,
+            (true, false) => CodexToolExposure.DeferredModelOnly,
+            (false, true) => CodexToolExposure.Direct,
+            _ => CodexToolExposure.DirectModelOnly,
+        };
+}
+
+/// <summary>Persistent instructions for the next turn and the developer fragment to publish now.
+/// Retain the snapshot only after admission. A null fragment means there is no update.</summary>
+public sealed record CodexPersistentMessageUpdate(string Snapshot, string? DeveloperFragment);
 
 /// <summary>One async agent-message publication scoped to its exact turn and provider call ID.
 /// Publication is not a user response or authorization to perform another action.</summary>
@@ -39,7 +77,7 @@ public static class CodexAsyncUserMessageTools
         "required":["message"],"additionalProperties":false}
         """;
 
-    /// <summary>Registers only supported, root-authorized tools as DirectModelOnly.
+    /// <summary>Registers supported tools with the resolved namespace and exposure.
     /// The host may supply already validated model-catalog description and schema overrides.</summary>
     public static IReadOnlyList<CodexRegisteredTool> Register(CodexAsyncUserMessagePolicy policy,
         string? questionDescription = null, JsonElement? questionParameters = null)
@@ -51,11 +89,11 @@ public static class CodexAsyncUserMessageTools
         {
             if (questionParameters is { } supplied && supplied.ValueKind != JsonValueKind.Object)
                 throw new ArgumentException("Catalog parameters override must be a validated JSON schema object.", nameof(questionParameters));
-            result.Add(Registration(RequestUserInput, questionDescription ?? QuestionDescription,
+            result.Add(Registration(policy, RequestUserInput, questionDescription ?? QuestionDescription,
                 questionParameters?.GetRawText() ?? QuestionSchema));
         }
         if (IsAvailable(policy, SendMessage))
-            result.Add(Registration(SendMessage, MessageDescription, MessageSchema));
+            result.Add(Registration(policy, SendMessage, MessageDescription, MessageSchema));
         return result;
     }
 
@@ -71,7 +109,7 @@ public static class CodexAsyncUserMessageTools
         ArgumentNullException.ThrowIfNull(call);
         ArgumentException.ThrowIfNullOrWhiteSpace(call.Id);
         if (call.Kind != CodexToolCallKind.Function ||
-            CodexToolCalls.NormalizeNamespace(call.Namespace) != "functions" || !IsAvailable(policy, call.Name))
+            CodexToolCalls.NormalizeNamespace(call.Namespace) != policy.ToolNamespace || !IsAvailable(policy, call.Name))
             throw new UnauthorizedAccessException("Async user-message tool is not available for this turn.");
 
         using var parsed = JsonDocument.Parse(call.Input);
@@ -141,21 +179,48 @@ public static class CodexAsyncUserMessageTools
         return new CodexToolOutput("""{"accepted":true}""");
     }
 
+    /// <summary>Renders the host's trusted persistent-mode template against this turn's tool surface.
+    /// Supply the previous admitted snapshot, or set previousUnknown after losing prior state.</summary>
+    public static CodexPersistentMessageUpdate PersistentGuidance(CodexAsyncUserMessagePolicy policy,
+        bool enabled, string template, string? previous = null, bool previousUnknown = false)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(policy.SupportedTools);
+        ArgumentNullException.ThrowIfNull(template);
+        var modern = policy.DeferredMessageUserTools;
+        var tool = modern ? "message_user.send_message_to_user_async" : "functions.send_user_message_async";
+        var exposed = modern ? IsAvailable(policy, SendMessage) :
+            !policy.RootCapabilitiesRestricted && policy.Agent == CodexAsyncMessageAgent.Root &&
+            policy.SupportedTools.Contains("send_user_message_async", StringComparer.Ordinal);
+        var current = enabled ? template.Trim()
+            .Replace("{{ approval_request_channel }}", exposed ? " via " + tool : "", StringComparison.Ordinal)
+            .Replace("{{ async_message_tool }}", tool, StringComparison.Ordinal) : "";
+        if (!previousUnknown && current == (previous ?? "")) return new(current, null);
+        var replace = previousUnknown || !string.IsNullOrEmpty(previous);
+        var body = current.Length == 0 ? "The previously provided persistent-mode instructions no longer apply."
+            : replace ? "These persistent-mode instructions replace all previously provided persistent-mode instructions.\n\n" + current
+            : current;
+        return new(current, "<persistent_mode>\n" + body + "\n</persistent_mode>");
+    }
+
     private static bool IsAvailable(CodexAsyncUserMessagePolicy policy, string name) =>
-        !policy.RootCapabilitiesRestricted && (name switch
+        !policy.RootCapabilitiesRestricted && (policy.Agent switch
         {
-            RequestUserInput => policy.UserInputEnabled && (policy.SupportedTools.Contains(RequestUserInput, StringComparer.Ordinal) ||
-                policy.SupportedTools.Contains("send_user_message_async", StringComparer.Ordinal)),
-            SendMessage => policy.SendMessageFeatureEnabled || policy.SupportedTools.Contains(SendMessage, StringComparer.Ordinal),
+            CodexAsyncMessageAgent.Root when name == RequestUserInput => policy.UserInputEnabled &&
+                (policy.SupportedTools.Contains(RequestUserInput, StringComparer.Ordinal) ||
+                 policy.SupportedTools.Contains("send_user_message_async", StringComparer.Ordinal)),
+            CodexAsyncMessageAgent.Root when name == SendMessage => policy.SendMessageFeatureEnabled ||
+                policy.SupportedTools.Contains(SendMessage, StringComparer.Ordinal),
+            CodexAsyncMessageAgent.SpawnedChild when name == SendMessage => policy.SubagentMessagesEnabled,
             _ => false,
         });
 
-    private static CodexRegisteredTool Registration(string name, string description, string schema) =>
-        new(new CodexToolIdentity(null, name), Json(new JsonObject
+    private static CodexRegisteredTool Registration(CodexAsyncUserMessagePolicy policy, string name, string description, string schema) =>
+        new(new CodexToolIdentity(policy.ToolNamespace, name), Json(new JsonObject
         {
             ["type"] = "function", ["name"] = name, ["description"] = description,
             ["strict"] = false, ["parameters"] = JsonNode.Parse(schema),
-        }), CodexToolExposure.DirectModelOnly);
+        }), policy.Exposure(name));
 
     private static string Nonempty(JsonElement value, string name, string error) =>
         value.TryGetProperty(name, out var member) && member.ValueKind == JsonValueKind.String &&
