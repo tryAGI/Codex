@@ -12,6 +12,9 @@ public sealed class AppServerModelSchemaTests
     public static TheoryData<string, string, bool> Models => new()
     {
         // Model type, schema definition, whether it is sent (all required members must then be declared).
+        { nameof(CodexAppServerModelReroutedNotification), "ModelReroutedNotification", false },
+        { nameof(CodexAppServerModelVerificationNotification), "ModelVerificationNotification", false },
+        { nameof(CodexAppServerModelSafetyBufferingUpdatedNotification), "ModelSafetyBufferingUpdatedNotification", false },
         { nameof(CodexAppServerModelProviderCapabilitiesReadParams), "ModelProviderCapabilitiesReadParams", true },
         { nameof(CodexAppServerModelProviderCapabilitiesReadResponse), "ModelProviderCapabilitiesReadResponse", false },
         { nameof(CodexAppServerModelProviderListParams), "ModelProviderListParams", true },

@@ -291,6 +291,9 @@ public static partial class CodexAppServerNotifications
 /// <summary>Source-generated JSON metadata for the typed App Server subset (camelCase, nulls omitted, strict numbers).</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = false,
     NumberHandling = JsonNumberHandling.Strict, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(CodexAppServerModelReroutedNotification))]
+[JsonSerializable(typeof(CodexAppServerModelVerificationNotification))]
+[JsonSerializable(typeof(CodexAppServerModelSafetyBufferingUpdatedNotification))]
 [JsonSerializable(typeof(CodexAppServerModelProviderCapabilitiesReadParams))]
 [JsonSerializable(typeof(CodexAppServerModelProviderCapabilitiesReadResponse))]
 [JsonSerializable(typeof(CodexAppServerModelProviderListParams))]

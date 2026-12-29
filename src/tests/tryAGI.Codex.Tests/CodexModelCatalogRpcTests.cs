@@ -4,6 +4,82 @@ namespace tryAGI.Codex.Tests;
 
 public sealed class CodexModelCatalogRpcTests
 {
+    [Fact]
+    public void ModelEventsPreserveProviderEvidenceAndTurnIdentity()
+    {
+        static CodexAppServerNotification Event(string method, string json)
+        {
+            using var document = JsonDocument.Parse(json);
+            return new(method, document.RootElement.Clone());
+        }
+
+        var reroute = Event("model/rerouted",
+            """{"threadId":"t","turnId":"1","fromModel":"requested","toModel":"actual","reason":"highRiskCyberActivity","future":42}""");
+        Assert.False(CodexAppServerNotifications.ModelVerification.TryRead(reroute, out _));
+        Assert.True(CodexAppServerNotifications.ModelRerouted.TryRead(reroute, out var route));
+        Assert.Equal(("t", "1", "requested", "actual", "highRiskCyberActivity"),
+            (route.ThreadId, route.TurnId, route.FromModel, route.ToModel, route.Reason));
+        Assert.Equal(42, route.AdditionalProperties?["future"].GetInt32());
+
+        var verification = Event("model/verification",
+            """{"threadId":"t","turnId":"2","verifications":["trustedAccessForCyber","future"]}""");
+        Assert.True(CodexAppServerNotifications.ModelVerification.TryRead(verification, out var verified));
+        Assert.Equal(("t", "2"), (verified.ThreadId, verified.TurnId));
+        Assert.Equal(new[] { "trustedAccessForCyber", "future" }, verified.Verifications);
+
+        var buffering = Event("model/safetyBuffering/updated",
+            """{"threadId":"t","turnId":"2","model":"actual","useCases":["a"],"reasons":["b"],"showBufferingUi":false}""");
+        Assert.True(CodexAppServerNotifications.ModelSafetyBufferingUpdated.TryRead(buffering, out var update));
+        Assert.Equal(("t", "2", "actual"), (update.ThreadId, update.TurnId, update.Model));
+        Assert.Equal("a", Assert.Single(update.UseCases));
+        Assert.Equal("b", Assert.Single(update.Reasons));
+        Assert.False(update.ShowBufferingUi);
+        Assert.Null(update.FasterModel);
+        Assert.Throws<JsonException>(() => CodexAppServerNotifications.ModelVerification.TryRead(
+            Event("model/verification", """{"threadId":"t","verifications":[]}"""), out _));
+    }
+
+    [Fact]
+    public void NativeTurnReportsFirstMismatchAndVerificationButAllBufferTransitions()
+    {
+        var turn = new CodexModelTurnEvents("thread", "turn");
+        IReadOnlyList<CodexAppServerPayload> Observe(string body, string type = "response.metadata")
+        {
+            using var document = JsonDocument.Parse(body);
+            return turn.Observe(new(type, document.RootElement, 0), "alpha", "fallback");
+        }
+
+        Assert.Empty(Observe("""{"response":{"headers":{"OpenAI-Model":["ALPHA"]}},"headers":{"x-openai-model":"ignored"}}"""));
+        Assert.Empty(Observe("""{"metadata":{"openai_verification_recommendation":["future"]}}"""));
+        Assert.Empty(Observe("""{"metadata":{"openai_verification_recommendation":["trusted_access_for_cyber"]}}""", "response.created"));
+        Assert.Empty(Observe("""{"response":{"model":"beta"}}""", "response.created"));
+        const string combined = """
+            {"response":{"headers":{"openai-model":"beta"},"model":"ignored"},
+             "metadata":{"type":"safety_buffering","use_cases":["a"],"reasons":["b"],
+              "openai_verification_recommendation":["trusted_access_for_cyber","trusted_access_for_cyber"]}}
+            """;
+        var events = Observe(combined);
+        Assert.Equal(3, events.Count);
+        var route = Assert.IsType<CodexAppServerModelReroutedNotification>(events[0]);
+        Assert.Equal(("thread", "turn", "alpha", "beta"), (route.ThreadId, route.TurnId, route.FromModel, route.ToModel));
+        Assert.Equal("trustedAccessForCyber", Assert.Single(
+            Assert.IsType<CodexAppServerModelVerificationNotification>(events[1]).Verifications));
+        var start = Assert.IsType<CodexAppServerModelSafetyBufferingUpdatedNotification>(events[2]);
+        Assert.True(start.ShowBufferingUi);
+        Assert.Equal("fallback", start.FasterModel);
+        Assert.IsType<CodexAppServerModelSafetyBufferingUpdatedNotification>(Assert.Single(Observe(combined)));
+        Assert.Empty(Observe("""{"safety_buffering":false,"metadata":{"type":"safety_buffering_released"}}"""));
+        Assert.Empty(Observe("""{"safety_buffering":{"use_cases":[4],"reasons":[]}}"""));
+        var update = Assert.IsType<CodexAppServerModelSafetyBufferingUpdatedNotification>(Assert.Single(
+            Observe("""{"safety_buffering":{"use_cases":[],"reasons":[],"retry_model":null}}""")));
+        Assert.Null(update.FasterModel);
+        var end = Assert.IsType<CodexAppServerModelSafetyBufferingUpdatedNotification>(Assert.Single(
+            Observe("""{"metadata":{"type":"safety_buffering_released"}}""")));
+        Assert.False(end.ShowBufferingUi);
+        Assert.Empty(end.UseCases);
+        Assert.Null(end.FasterModel);
+    }
+
     private const string Catalog = """
         {"models":[
           {"slug":"visible-later","display_name":"Later","visibility":"list","priority":5,"supported_in_api":true},
