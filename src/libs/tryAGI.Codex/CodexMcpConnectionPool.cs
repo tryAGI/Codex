@@ -47,7 +47,25 @@ public enum CodexMcpRuntimeStatus
 /// not model-supplied data or secret material retained in the pool.</summary>
 public sealed record CodexMcpRegistration(CodexMcpConnectionScope Scope, long Revision,
     string AuthorityFingerprint, bool Enabled = true,
-    CodexMcpAuthenticationStatus Authentication = CodexMcpAuthenticationStatus.Unknown);
+    CodexMcpAuthenticationStatus Authentication = CodexMcpAuthenticationStatus.Unknown)
+{
+    /// <summary>Plugin contributing this registration, if applicable.</summary>
+    public string? PluginId { get; init; }
+
+    /// <summary>Origin only. The host retains the configured address and credentials.</summary>
+    public string? HttpOrigin { get; private init; }
+
+    /// <summary>Derives an HTTP origin without retaining user info, path, query or fragment.</summary>
+    public CodexMcpRegistration WithHttpEndpoint(Uri endpoint)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        if (!endpoint.IsAbsoluteUri || endpoint.Scheme is not ("http" or "https") || endpoint.Host.Length == 0)
+            throw new ArgumentException("Expected an HTTP endpoint.", nameof(endpoint));
+        var port = endpoint.IsDefaultPort ? string.Empty : ":" + endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var host = endpoint.HostNameType == UriHostNameType.IPv6 ? endpoint.Host : endpoint.IdnHost;
+        return this with { HttpOrigin = endpoint.Scheme + "://" + host + port };
+    }
+}
 
 /// <summary>Read-only runtime inventory; obtaining status never opens a server.</summary>
 public sealed record CodexMcpConnectionStatus(CodexMcpRegistration Registration,
@@ -59,7 +77,7 @@ public sealed record CodexMcpConnectionStatus(CodexMcpRegistration Registration,
 /// never creates network/process authority, grants approval, or retries a tool action.
 /// A registration is a single connection generation; failed generations require explicit
 /// reconfiguration. Opening is explicit; inspection and configuration never start a server.</summary>
-public sealed class CodexMcpConnectionPool : IAsyncDisposable
+public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
 {
     private readonly object gate = new();
     private readonly Dictionary<CodexMcpConnectionScope, Entry> entries = [];

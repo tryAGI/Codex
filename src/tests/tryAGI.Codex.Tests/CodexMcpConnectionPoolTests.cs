@@ -9,7 +9,7 @@ public sealed class CodexMcpConnectionPoolTests
     private static CodexMcpRegistration Registration(CodexMcpConnectionScope? scope = null,
         long revision = 1, bool enabled = true) => new(scope ?? Scope, revision, new string('a', 64), enabled);
 
-    private static async Task<CodexMcpClient> Ready(CancellationToken ct)
+    private static async Task<CodexMcpClient> Ready(CancellationToken ct, List<string>? calls = null)
     {
         var transport = new CodexMcpHttpTransport(new Uri("https://mcp.example.test/mcp"), async (http, token) =>
         {
@@ -17,11 +17,23 @@ public sealed class CodexMcpConnectionPoolTests
             if (request.RootElement.GetProperty("method").GetString() == "notifications/initialized")
                 return new HttpResponseMessage(HttpStatusCode.Accepted);
             var id = request.RootElement.GetProperty("id").GetInt64();
+            var method = request.RootElement.GetProperty("method").GetString();
+            if (method != "initialize") calls?.Add(method ?? "");
+            var more = request.RootElement.TryGetProperty("params", out var parameters) && parameters.TryGetProperty("cursor", out _);
+            var result = (calls is null ? null : method) switch
+            {
+                "initialize" => """{"protocolVersion":"2025-06-18","capabilities":{"tools":{},"resources":{}},"serverInfo":{"name":"fake","version":"1"}}""",
+                "tools/list" when more => """{"tools":[{"name":"b","inputSchema":{},"_meta":{"connectorId":"mine"}}],"_meta":{"source":"second"}}""",
+                "tools/list" => """{"tools":[{"name":"a","inputSchema":{},"_meta":{"connector_id":"mine"}}],"_meta":{"source":"first"},"nextCursor":"t"}""",
+                "resources/list" when more => """{"resources":[{"uri":"test:b","name":"b"}]}""",
+                "resources/list" => """{"resources":[{"uri":"test:a","name":"a"}],"nextCursor":"r"}""",
+                "resources/templates/list" => """{"resourceTemplates":[{"name":"a","uriTemplate":"test:{name}"}]}""",
+                _ => """{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"fake","version":"1"}}""",
+            };
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
-                    "{\"jsonrpc\":\"2.0\",\"id\":" + id +
-                    ",\"result\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"fake\",\"version\":\"1\"}}}",
+                    "{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"result\":" + result + "}",
                     System.Text.Encoding.UTF8, "application/json"),
             };
         });
@@ -36,6 +48,60 @@ public sealed class CodexMcpConnectionPoolTests
             await client.DisposeAsync();
             throw;
         }
+    }
+
+    [Fact]
+    public async Task StatusPageSelectsBeforeDiscoveryAndSeparatesHostScopes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var calls = new List<string>();
+        await using var pool = new CodexMcpConnectionPool((_, token) => Ready(token, calls));
+        foreach (var other in new[] { Scope with { AccountId = "other" }, Scope with { ThreadId = "other" },
+            Scope with { ConnectionId = "other" }, Scope with { EnvironmentId = null } })
+            await pool.ConfigureAsync(Registration(other, enabled: false), ct);
+        var registration = (Registration() with { Authentication = CodexMcpAuthenticationStatus.OAuth, PluginId = "plugin" })
+            .WithHttpEndpoint(new Uri("https://private:secret@EXAMPLE.test:8443/private?secret=1#private"));
+        await pool.ConfigureAsync(registration, ct);
+        await pool.OpenAsync(Scope, 1, ct);
+        var page = await pool.ListServerStatusAsync("account", "connection", "thread", new(Limit: 0), ct);
+        Assert.Equal("disabled", Assert.Single(page.Data).RuntimeStatus);
+        Assert.Equal("1", page.NextCursor);
+        Assert.Empty(calls);
+        var next = await pool.ListServerStatusAsync("account", "connection", "thread",
+            new(Cursor: page.NextCursor, ConnectorId: "mine"), ct);
+        var item = Assert.Single(next.Data);
+        Assert.Null(next.NextCursor);
+        Assert.Equal("connected", item.RuntimeStatus);
+        Assert.Equal("https://example.test:8443", item.HttpOrigin);
+        Assert.Equal("oAuth", item.AuthStatus);
+        Assert.Equal("first", item.ToolListMeta?.GetProperty("source").GetString());
+        Assert.Equal(2, item.Tools.Count);
+        Assert.Equal(2, item.Resources.Count);
+        Assert.Single(item.ResourceTemplates);
+        Assert.Equal("fake", item.ServerInfo?.GetProperty("name").GetString());
+        Assert.Equal("plugin", next.ToJson().GetProperty("data")[0].GetProperty("pluginId").GetString());
+        Assert.DoesNotContain("secret", next.ToJson().GetRawText(), StringComparison.Ordinal);
+        calls.Clear();
+        var filtered = await pool.ListServerStatusAsync("account", "connection", "thread",
+            new(Detail: "toolsAndAuthOnly", ServerName: "server", EnvironmentId: "env", ConnectorId: "other"), ct);
+        Assert.Empty(Assert.Single(filtered.Data).Tools);
+        Assert.Equal(new[] { "tools/list", "tools/list" }, calls);
+    }
+
+    [Fact]
+    public async Task StatusRejectsInvalidSelectorsAndRedactsCatalogErrors()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var pool = new CodexMcpConnectionPool((_, token) => Ready(token));
+        await pool.ConfigureAsync(Registration(), ct);
+        await pool.OpenAsync(Scope, 1, ct);
+        foreach (var query in new CodexMcpStatusQuery[] { new(Cursor: "-1"), new(Cursor: "2"),
+            new(EnvironmentId: "env"), new(Detail: "unknown") })
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                pool.ListServerStatusAsync("account", "connection", "thread", query, ct));
+        var response = await pool.ListServerStatusAsync("account", "connection", "thread", new(), ct);
+        Assert.Equal("MCP tool discovery failed.", Assert.Single(response.Data).ToolsError);
+        Assert.Empty(Assert.Single(response.Data).Tools);
     }
 
     [Fact]

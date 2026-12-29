@@ -38,7 +38,11 @@ public sealed record CodexMcpRequest(string Method, JsonElement Parameters);
 public sealed record CodexMcpServerInfo(string ProtocolVersion, JsonElement Capabilities, JsonElement Raw);
 
 /// <summary>Atomic tool inventory at a particular notification revision.</summary>
-public sealed record CodexMcpToolCatalog(long Revision, IReadOnlyList<JsonElement> Tools);
+public sealed record CodexMcpToolCatalog(long Revision, IReadOnlyList<JsonElement> Tools)
+{
+    /// <summary>Opaque metadata from the first page only.</summary>
+    public JsonElement? ListMetadata { get; init; }
+}
 
 /// <summary>Remote JSON-RPC error, distinct from a tool result whose isError flag is true.</summary>
 public sealed class CodexMcpRpcException(int code, string message, JsonElement? data = null) : IOException(message)
@@ -166,6 +170,7 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPages);
         var revision = ToolListRevision;
+        JsonElement? metadata = null;
         var tools = new List<JsonElement>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var cursors = new HashSet<string>(StringComparer.Ordinal);
@@ -176,6 +181,8 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
             if (result.ValueKind != JsonValueKind.Object ||
                 !result.TryGetProperty("tools", out var entries) || entries.ValueKind != JsonValueKind.Array)
                 throw new CodexProtocolException("Invalid MCP tool inventory.");
+            if (page == 0 && result.TryGetProperty("_meta", out var meta))
+                metadata = meta.Clone();
             foreach (var entry in entries.EnumerateArray())
             {
                 var name = entry.ValueKind == JsonValueKind.Object ? CodexRealtimeProtocol.Text(entry, "name") : null;
@@ -192,7 +199,7 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
                 {
                     if (ToolListRevision != revision || State != CodexMcpState.Ready)
                         throw new CodexProtocolException("MCP tool inventory changed during refresh.");
-                    var snapshot = new CodexMcpToolCatalog(revision, Array.AsReadOnly(tools.ToArray()));
+                    var snapshot = new CodexMcpToolCatalog(revision, Array.AsReadOnly(tools.ToArray())) { ListMetadata = metadata };
                     Volatile.Write(ref catalog, snapshot);
                     return snapshot;
                 }
