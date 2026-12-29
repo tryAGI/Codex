@@ -324,6 +324,11 @@ public sealed class CodexSkillCatalog
         finally { loading.Release(); }
     }
 
+    internal bool IsCurrent(CodexSkillSnapshot snapshot)
+    {
+        lock (gate) return ReferenceEquals(current, snapshot);
+    }
+
     /// <summary>Invalidates the current snapshot and any in-flight discovery or instruction read.</summary>
     public void Invalidate()
     {

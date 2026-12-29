@@ -18,6 +18,104 @@ public sealed class CodexSkillCatalogTests
     }
 
     [Fact]
+    public async Task SkillsListPreservesRequestedCwdOrderAndProjectsOnlyPublicFields()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var catalog = new CodexSkillCatalog();
+        var root = Root("/plugin") with { PluginId = "p" };
+        var loads = 0;
+        var rpc = new CodexSkillRpc(Context, (cwd, _, _) => cwd == "denied"
+            ? throw new UnauthorizedAccessException("private-detail")
+            : Task.FromResult(new CodexSkillListingScope(catalog, Context, [root],
+                [new("host", "skill://plugin/a")])),
+            (_, _) =>
+            {
+                loads++;
+                return Task.FromResult(Inventory(Skill("alpha", "skill://plugin/a", "/alias") with
+                {
+                    Metadata = Json("""
+                        {"private":"private-detail","enabled":true,"path":"wrong","interface":{"displayName":"Alpha","iconSmallUrl":"private-detail"},
+                         "dependencies":{"tools":[{"type":"mcp","value":"calendar","private":"private-detail"}]}}
+                        """),
+                }));
+            }, context => context == Context);
+        var response = await rpc.InvokeAsync("skills/list", Json("""{"cwds":[".","denied","."],"forceReload":true}"""), ct);
+        var data = response.GetProperty("data");
+        Assert.Equal(new[] { ".", "denied", "." }, data.EnumerateArray().Select(x => x.GetProperty("cwd").GetString()));
+        Assert.Equal(1, loads);
+        Assert.Single(data[1].GetProperty("errors").EnumerateArray());
+        Assert.Empty(data[1].GetProperty("skills").EnumerateArray());
+        Assert.DoesNotContain("private-detail", response.GetRawText());
+        var item = data[0].GetProperty("skills")[0];
+        Assert.False(item.GetProperty("enabled").GetBoolean());
+        Assert.Equal("skill://plugin/a", item.GetProperty("path").GetString());
+        Assert.Equal("repo", item.GetProperty("scope").GetString());
+        Assert.Equal("p", item.GetProperty("pluginId").GetString());
+        Assert.Equal("Alpha", item.GetProperty("interface").GetProperty("displayName").GetString());
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("interface").GetProperty("iconSmallUrl").ValueKind);
+        Assert.Equal("calendar", item.GetProperty("dependencies").GetProperty("tools")[0].GetProperty("value").GetString());
+    }
+
+    [Fact]
+    public async Task SkillsListDefaultsToSessionAndRefreshesOnForceOrGrantChange()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var catalog = new CodexSkillCatalog();
+        var current = Context;
+        var calls = 0;
+        var rpc = new CodexSkillRpc(Context, (cwd, reload, _) =>
+        {
+            Assert.Equal(Context.WorkingDirectory, cwd);
+            return Task.FromResult(new CodexSkillListingScope(catalog, current,
+                [Root("/system") with { Scope = CodexSkillScope.System }], [], ConfigToolsEnabled: reload));
+        }, (_, _) =>
+        {
+            calls++;
+            return Task.FromResult(Inventory(Skill("match-settings-to-the-task", "/settings")));
+        }, context => context == current);
+        var first = await rpc.InvokeAsync("skills/list", cancellationToken: ct);
+        Assert.Empty(first.GetProperty("data")[0].GetProperty("skills").EnumerateArray());
+        await rpc.InvokeAsync("skills/list", Json("""{"cwds":[]}"""), ct);
+        Assert.Equal(1, calls);
+        var refreshed = await rpc.InvokeAsync("skills/list", Json("""{"forceReload":true}"""), ct);
+        Assert.Single(refreshed.GetProperty("data")[0].GetProperty("skills").EnumerateArray());
+        Assert.Equal(2, calls);
+        current = current with { AccessKey = "changed" };
+        await rpc.InvokeAsync("skills/list", cancellationToken: ct);
+        Assert.Equal(3, calls);
+        current = current with { AccountId = "foreign" };
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => rpc.InvokeAsync("skills/list", cancellationToken: ct));
+        Assert.Equal(3, calls);
+    }
+
+    [Fact]
+    public async Task SkillsListFencesPriorDirectoriesAndRejectsInvalidInputBeforeDiscovery()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var first = new CodexSkillCatalog();
+        var resolutions = 0;
+        var rpc = new CodexSkillRpc(Context, (cwd, _, _) =>
+        {
+            resolutions++;
+            if (cwd == "second") first.Invalidate();
+            return Task.FromResult(new CodexSkillListingScope(cwd == "first" ? first : new(),
+                Context with { WorkingDirectory = cwd }, [Root("/root")], []));
+        }, (_, _) => Task.FromResult(Inventory()), _ => true);
+        foreach (var invalid in new[] { """{"cwds":["first",false]}""", """{"forceReload":1}""",
+            """{"cwds":[],"cwds":[]}""", """{"accessKey":"untrusted"}""" })
+        {
+            var error = await Assert.ThrowsAsync<CodexThreadRpcException>(() => rpc.InvokeAsync("skills/list", Json(invalid), ct));
+            Assert.Equal(-32602, error.Code);
+        }
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => rpc.InvokeAsync("skills/list", cancellationToken: canceled.Token));
+        Assert.Equal(0, resolutions);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => rpc.InvokeAsync("skills/list",
+            Json("""{"cwds":["first","second"]}"""), ct));
+    }
+
+    [Fact]
     public async Task RootOrderDeduplicationAndDisabledRootsDoNotLoad()
     {
         var ct = TestContext.Current.CancellationToken;
