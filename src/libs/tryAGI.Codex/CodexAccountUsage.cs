@@ -51,7 +51,11 @@ public sealed record CodexAccountUsageWindow(string Name, double UsedPercent, in
 /// <param name="LimitReached">The bucket is exhausted.</param>
 /// <param name="Windows">Rate-limit windows of this bucket.</param>
 public sealed record CodexAccountUsageLimit(string LimitId, string? LimitName, bool? Allowed,
-    bool? LimitReached, IReadOnlyList<CodexAccountUsageWindow> Windows);
+    bool? LimitReached, IReadOnlyList<CodexAccountUsageWindow> Windows)
+{
+    /// <summary>Normal model associated with this metered alias, when supplied.</summary>
+    public string? NormalModelSlug { get; init; }
+}
 
 /// <summary>Credit availability.</summary>
 /// <param name="HasCredits">The account has a positive credit balance.</param>
@@ -62,7 +66,12 @@ public sealed partial class CodexClient
 {
     /// <summary>Read the current OAuth account's shared quota, not per-session billing.
     /// Never returns email, account identifiers, cookies or credentials.</summary>
-    public async Task<CodexAccountUsage> GetAccountUsageAsync(CancellationToken cancellationToken = default)
+    public Task<CodexAccountUsage> GetAccountUsageAsync(CancellationToken cancellationToken = default)
+        => ReadAccountUsageAsync(static (usage, _) => usage, cancellationToken);
+
+    // Project additional account-bound data only while the verified response is still alive.
+    private async Task<T> ReadAccountUsageAsync<T>(Func<CodexAccountUsage, JsonElement, T> project,
+        CancellationToken cancellationToken)
     {
         var auth = await credentials.GetCredentialsAsync(cancellationToken).ConfigureAwait(false);
         using var request = new HttpRequestMessage(HttpMethod.Get,
@@ -80,14 +89,18 @@ public sealed partial class CodexClient
         CodexCredentials active;
         try { active = await credentials.GetCredentialsAsync(deadline.Token).ConfigureAwait(false); }
         catch (CodexAuthorizationUnavailableException)
-        { return usage with { IdentityValidation = "auth_unavailable", OrdinaryUsageAllowed = null }; }
+        { return project(usage with { IdentityValidation = "auth_unavailable", OrdinaryUsageAllowed = null }, default); }
         var account = CodexRealtimeProtocol.Text(json.RootElement, "account_id");
         var user = CodexRealtimeProtocol.Text(json.RootElement, "user_id");
-        var validation = active.IsFedRampAccount ? "restricted" :
-            string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(active.ChatGptUserId) ? "missing_identity" :
+        var validation = auth.IsFedRampAccount || active.IsFedRampAccount ? "restricted" :
+            string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(active.ChatGptUserId) ||
+            string.IsNullOrWhiteSpace(auth.ChatGptUserId) ? "missing_identity" :
+            string.Equals(account, auth.AccountId, StringComparison.Ordinal) &&
+            string.Equals(user, auth.ChatGptUserId, StringComparison.Ordinal) &&
             string.Equals(account, active.AccountId, StringComparison.Ordinal) &&
             string.Equals(user, active.ChatGptUserId, StringComparison.Ordinal) ? "matched" : "mismatch";
-        return usage with { IdentityValidation = validation, OrdinaryUsageAllowed = validation == "matched" ? usage.Allowed : null };
+        return project(usage with { IdentityValidation = validation, OrdinaryUsageAllowed = validation == "matched" ? usage.Allowed : null },
+            validation == "matched" ? json.RootElement : default);
     }
 
     internal static CodexAccountUsage ParseAccountUsage(JsonElement root, DateTimeOffset observedAt)
@@ -116,7 +129,8 @@ public sealed partial class CodexClient
                 if (string.IsNullOrWhiteSpace(id) || name is null || buckets.ContainsKey(id)) { rejected++; continue; }
                 var details = item.TryGetProperty("rate_limit", out var nested) && nested.ValueKind == JsonValueKind.Object ? nested : default;
                 buckets.Add(id, new(id, name, ReadUsageBoolean(details, "allowed"),
-                    ReadUsageBoolean(details, "limit_reached"), ReadUsageWindows(details)));
+                    ReadUsageBoolean(details, "limit_reached"), ReadUsageWindows(details))
+                { NormalModelSlug = CodexRealtimeProtocol.Text(item, "normal_model_slug") });
             }
         }
         decimal? balance = null;

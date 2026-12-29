@@ -60,6 +60,87 @@ public sealed class CodexQuotaIdentityTests
         Assert.DoesNotContain("opaque-token", serialized);
     }
 
+    // Rust app-server/tests/suite/v2/rate_limits.rs and backend-client/src/client.rs.
+    [Theory]
+    [InlineData(null, "credit")]
+    [InlineData("usd", "usd")]
+    [InlineData("future", null)]
+    public async Task VerifiedUsageReachesRpcWithoutSharingSpendControlsWithMeteredAliases(string? unit, string? expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var body = Quota(allowed: false);
+        body["rate_limit_reset_credits"] = JsonNode.Parse("""{"available_count":0}""");
+        body["rate_limit_upsell"] = JsonNode.Parse("""{"banner_type":"limit","future_extension":{"id":7}}""");
+        body["rate_limit_reached_type"] = JsonNode.Parse("""{"type":"workspace_member_usage_limit_reached"}""");
+        body["additional_rate_limits"] = JsonNode.Parse("""[{"limit_name":"Other","metered_feature":"other","normal_model_slug":"model-a"}]""");
+        var limit = new JsonObject
+        {
+            ["limit"] = "25000", ["used"] = "8000.00", ["remaining_percent"] = 68, ["reset_at"] = 2000000000,
+        };
+        if (unit is not null) limit["unit"] = unit;
+        body["spend_control"] = new JsonObject { ["reached"] = false, ["individual_limit"] = limit };
+        using var client = new CodexClient(new Credentials(), handler: new Handler(_ => Json(body)));
+        var selection = new CodexAccountSelection("epoch", CodexAccountKind.ChatGpt, "chatgpt", true,
+            "workspace-a", "user-a", "fixture@example.test", "pro", "Workspace");
+        var rpc = new CodexAccountRpc((_, _) => Task.FromResult(selection),
+            async (owner, token) => new CodexAccountObservation<CodexRpcAccountRateLimits>(
+                owner.SelectionEpoch, owner.AccountId, owner.UserId, await client.GetVerifiedAccountRateLimitsAsync(token)));
+        var result = await rpc.InvokeAsync("account/rateLimits/read", cancellationToken: ct);
+        Assert.False(result.GetProperty("ordinaryUsageAllowed").GetBoolean());
+        Assert.Equal("workspace-a", result.GetProperty("accountId").GetString());
+        var summary = result.GetProperty("rateLimitResetCredits");
+        Assert.Equal(0, summary.GetProperty("availableCount").GetInt64());
+        Assert.Equal(JsonValueKind.Null, summary.GetProperty("credits").ValueKind);
+        Assert.Equal(7, result.GetProperty("rateLimitUpsell").GetProperty("future_extension").GetProperty("id").GetInt32());
+        var rate = result.GetProperty("rateLimits");
+        var buckets = result.GetProperty("rateLimitsByLimitId");
+        Assert.Equal(rate.GetRawText(), buckets.GetProperty("codex").GetRawText());
+        Assert.False(rate.GetProperty("spendControlReached").GetBoolean());
+        Assert.Equal("workspace_member_usage_limit_reached", rate.GetProperty("rateLimitReachedType").GetString());
+        var spend = rate.GetProperty("individualLimit");
+        if (expected is null) Assert.Equal(JsonValueKind.Null, spend.ValueKind);
+        else
+        {
+            Assert.Equal(expected, spend.GetProperty("unit").GetString());
+            Assert.Equal("8000.00", spend.GetProperty("used").GetString());
+            Assert.Equal(68, spend.GetProperty("remainingPercent").GetInt32());
+            Assert.Equal(2000000000L, spend.GetProperty("resetsAt").GetInt64());
+        }
+        var other = buckets.GetProperty("other");
+        Assert.Equal("model-a", other.GetProperty("normalModelSlug").GetString());
+        foreach (var key in new[] { "spendControlReached", "individualLimit", "rateLimitReachedType" })
+            Assert.Equal(JsonValueKind.Null, other.GetProperty(key).ValueKind);
+    }
+
+    [Fact]
+    public async Task VerifiedUsageRejectsResponseMatchingOnlyTheNewLogin()
+    {
+        var credentials = new Credentials();
+        using var client = new CodexClient(credentials, handler: new Handler(_ =>
+        {
+            credentials.Active = new("new-token", "workspace-b") { ChatGptUserId = "user-b" };
+            return Json(Quota("workspace-b", "user-b"));
+        }));
+        await Assert.ThrowsAsync<CodexProtocolException>(() =>
+            client.GetVerifiedAccountRateLimitsAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task UnknownRateMetadataCannotFabricateZeroOrRecovery()
+    {
+        var body = Quota(allowed: false);
+        body["rate_limit_reset_credits"] = JsonNode.Parse("""{"available_count":"0"}""");
+        body["rate_limit_reached_type"] = JsonNode.Parse("""{"type":"future"}""");
+        body["spend_control"] = JsonNode.Parse("""{"reached":"false","individual_limit":{"used":"0"}}""");
+        using var client = new CodexClient(new Credentials(), handler: new Handler(_ => Json(body)));
+        var limits = await client.GetVerifiedAccountRateLimitsAsync(TestContext.Current.CancellationToken);
+        Assert.Null(limits.RateLimitResetCredits);
+        Assert.Null(limits.RateLimits.SpendControlReached);
+        Assert.Null(limits.RateLimits.IndividualLimit);
+        Assert.Null(limits.RateLimits.RateLimitReachedType);
+        Assert.False(limits.OrdinaryUsageAllowed);
+    }
+
     [Fact]
     public async Task MatchedIdentityDoesNotConvertProviderDenialToRecovery()
     {

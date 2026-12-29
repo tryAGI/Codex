@@ -63,7 +63,8 @@ public sealed record CodexRpcAccountRateLimits(
             if (id != limit.LimitId || string.IsNullOrWhiteSpace(id))
                 throw new CodexProtocolException("Invalid account rate limit identity.");
             limits.Add(id, new(id, limit.LimitName, Window(limit.Windows, "primary_window"),
-                Window(limit.Windows, "secondary_window"), id == "codex" ? credits : null, usage.Plan));
+                Window(limit.Windows, "secondary_window"), id == "codex" ? credits : null, usage.Plan)
+            { NormalModelSlug = limit.NormalModelSlug });
         }
         if (!limits.TryGetValue("codex", out var ordinary))
         {
@@ -95,6 +96,67 @@ public sealed partial class CodexClient
         var expected = new Uri("https://chatgpt.com/backend-api/codex/");
         if (!string.Equals(options.BackendBaseUri.AbsoluteUri, expected.AbsoluteUri, StringComparison.Ordinal))
             throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
-        return CodexRpcAccountRateLimits.FromVerifiedUsage(await GetAccountUsageAsync(cancellationToken).ConfigureAwait(false));
+        return await ReadAccountUsageAsync(ProjectAccountLimits, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static CodexRpcAccountRateLimits ProjectAccountLimits(CodexAccountUsage usage, JsonElement root)
+    {
+        var projection = CodexRpcAccountRateLimits.FromVerifiedUsage(usage);
+        root.TryGetProperty("spend_control", out var spend);
+        var reason = root.TryGetProperty("rate_limit_reached_type", out var details) && details.ValueKind == JsonValueKind.Object
+            ? CodexRealtimeProtocol.Text(details, "type") : null;
+        var ordinary = projection.RateLimits with
+        {
+            SpendControlReached = ReadUsageBoolean(spend, "reached"),
+            IndividualLimit = ReadIndividualLimit(spend),
+            RateLimitReachedType = reason is "rate_limit_reached" or "workspace_owner_credits_depleted" or
+                "workspace_member_credits_depleted" or "workspace_owner_usage_limit_reached" or
+                "workspace_member_usage_limit_reached" ? reason : null,
+        };
+        var buckets = new Dictionary<string, CodexRpcRateLimitSnapshot>(projection.RateLimitsByLimitId, StringComparer.Ordinal)
+        { ["codex"] = ordinary };
+        JsonElement? summary = null;
+        if (root.TryGetProperty("rate_limit_reset_credits", out var reset) && reset.ValueKind == JsonValueKind.Object &&
+            reset.TryGetProperty("available_count", out var count) && count.ValueKind == JsonValueKind.Number &&
+            count.TryGetInt64(out var available) && available >= 0)
+        {
+            // The usage endpoint reports a count only. Null details and an empty list are distinct.
+            summary = JsonSerializer.SerializeToElement(new UsageResetSummary(available, null), UsageJson.Default.UsageResetSummary);
+        }
+        return projection with
+        {
+            AccountId = CodexRealtimeProtocol.Text(root, "account_id"),
+            RateLimits = ordinary,
+            RateLimitsByLimitId = new System.Collections.ObjectModel.ReadOnlyDictionary<string, CodexRpcRateLimitSnapshot>(buckets),
+            RateLimitResetCredits = summary,
+            RateLimitUpsell = root.TryGetProperty("rate_limit_upsell", out var banner) && banner.ValueKind != JsonValueKind.Null
+                ? banner.Clone() : null,
+        };
+    }
+
+    private static JsonElement? ReadIndividualLimit(JsonElement spend)
+    {
+        if (spend.ValueKind != JsonValueKind.Object || !spend.TryGetProperty("individual_limit", out var value) ||
+            value.ValueKind != JsonValueKind.Object) return null;
+        var unit = "credit";
+        if (value.TryGetProperty("unit", out var raw) && raw.ValueKind != JsonValueKind.Null)
+        {
+            if (raw.ValueKind != JsonValueKind.String || raw.GetString() is not ("credit" or "usd")) return null;
+            if (raw.GetString() == "usd") unit = "usd";
+        }
+        if (CodexRealtimeProtocol.Text(value, "limit") is not string limit ||
+            CodexRealtimeProtocol.Text(value, "used") is not string used ||
+            !value.TryGetProperty("remaining_percent", out var remaining) || remaining.ValueKind != JsonValueKind.Number ||
+            !remaining.TryGetInt32(out var percent) || !value.TryGetProperty("reset_at", out var reset) ||
+            reset.ValueKind != JsonValueKind.Number || !reset.TryGetInt64(out var at)) return null;
+        return JsonSerializer.SerializeToElement(new UsageSpendLimit(unit, limit, used, percent, at), UsageJson.Default.UsageSpendLimit);
     }
 }
+
+internal sealed record UsageSpendLimit(string Unit, string Limit, string Used, int RemainingPercent, long ResetsAt);
+internal sealed record UsageResetSummary(long AvailableCount, JsonElement? Credits);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(UsageSpendLimit))]
+[JsonSerializable(typeof(UsageResetSummary))]
+internal sealed partial class UsageJson : JsonSerializerContext;
