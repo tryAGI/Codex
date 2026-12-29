@@ -100,25 +100,94 @@ public sealed class CodexAccountRpcTests
         var ct = TestContext.Current.CancellationToken;
         var selection = Selection();
         var usage = new CodexAccountTokenUsage(new(100, null, null, 2, null),
-            [new("2026-11-27", 50)], new("thread-a", 12, null, 5,
+            [new("2026-11-27", 50)], new("019fc8ab-1fb2-7000-8000-000000000123", 12, null, 5,
             [new("model", "medium", "default", 12, 3, 2, 5, 1, 6)]));
         var rpc = new CodexAccountRpc((_, _) => Task.FromResult(selection), readUsage: (owner, id, _) =>
         {
-            Assert.Equal("thread-a", id);
+            Assert.Equal("019fc8ab-1fb2-7000-8000-000000000123", id);
             return Task.FromResult(Observe(owner, usage));
         });
-        var result = await rpc.InvokeAsync("account/usage/read", Json("""{"threadId":"thread-a"}"""), ct);
-        Assert.Equal(100L, result.GetProperty("summary").GetProperty("lifetimeTokens").GetInt64());
-        Assert.Equal(JsonValueKind.Null, result.GetProperty("summary").GetProperty("peakDailyTokens").ValueKind);
-        Assert.Equal(50L, result.GetProperty("dailyUsageBuckets")[0].GetProperty("tokens").GetInt64());
+        var result = await rpc.InvokeAsync("account/usage/read", Json("""{"threadId":"019FC8AB-1FB2-7000-8000-000000000123"}"""), ct);
+        Assert.All(result.GetProperty("summary").EnumerateObject(), item => Assert.Equal(JsonValueKind.Null, item.Value.ValueKind));
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("dailyUsageBuckets").ValueKind);
+        var account = new CodexAccountRpc((_, _) => Task.FromResult(selection), readUsage: (owner, id, _) =>
+        {
+            Assert.Null(id);
+            return Task.FromResult(Observe(owner, usage with { ThreadUsage = null }));
+        });
+        var profile = await account.InvokeAsync("account/usage/read", cancellationToken: ct);
+        Assert.Equal(100L, profile.GetProperty("summary").GetProperty("lifetimeTokens").GetInt64());
+        Assert.Equal(JsonValueKind.Null, profile.GetProperty("summary").GetProperty("peakDailyTokens").ValueKind);
+        Assert.Equal(50L, profile.GetProperty("dailyUsageBuckets")[0].GetProperty("tokens").GetInt64());
         var thread = result.GetProperty("threadUsage");
+        Assert.Equal("019fc8ab-1fb2-7000-8000-000000000123", thread.GetProperty("threadId").GetString());
         Assert.Equal(5L, thread.GetProperty("nativeUsageUsdMicros").GetInt64());
         Assert.Equal(12L, thread.GetProperty("estimatedUsageCreditsMicros").GetInt64());
         Assert.Equal(JsonValueKind.Null, thread.GetProperty("estimatedUsageUsdMicros").ValueKind);
         Assert.Equal(2L, thread.GetProperty("groups")[0].GetProperty("cachedInputTokens").GetInt64());
         var bad = new CodexAccountRpc((_, _) => Task.FromResult(selection), readUsage: (owner, _, _) =>
             Task.FromResult(Observe(owner, usage)));
-        await Assert.ThrowsAsync<CodexProtocolException>(() => bad.InvokeAsync("account/usage/read", Json("""{"threadId":"thread-b"}"""), ct));
+        await Assert.ThrowsAsync<CodexProtocolException>(() => bad.InvokeAsync("account/usage/read", Json("""{"threadId":"019fc8ab-1fb2-7000-8000-000000000456"}"""), ct));
+    }
+
+    [Theory]
+    [InlineData("019fc8ab1fb270008000000000000123")]
+    [InlineData("{019fc8ab-1fb2-7000-8000-000000000123}")]
+    [InlineData("urn:uuid:019fc8ab-1fb2-7000-8000-000000000123")]
+    public async Task AlternateThreadIdsAreCanonicalBeforeHostDispatch(string input)
+    {
+        var rpc = new CodexAccountRpc((_, _) => Task.FromResult(Selection()), readUsage: (owner, id, _) =>
+        {
+            Assert.Equal("019fc8ab-1fb2-7000-8000-000000000123", id);
+            return Task.FromResult(Observe(owner, new CodexAccountTokenUsage(new(null, null, null, null, null), null)));
+        });
+        var result = await rpc.InvokeAsync("account/usage/read", Json($$"""{"threadId":"{{input}}"}"""),
+            TestContext.Current.CancellationToken);
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("threadUsage").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("not-a-thread-id")]
+    [InlineData(" 019fc8ab-1fb2-7000-8000-000000000123")]
+    [InlineData("(019fc8ab-1fb2-7000-8000-000000000123)")]
+    [InlineData("019fc8ab-1fb2-7000-8000-00000000012z")]
+    [InlineData("urn:uuid:019fc8ab1fb270008000000000000123")]
+    public async Task MalformedThreadIdsFailBeforeSelectionWithoutEchoingInput(string input)
+    {
+        var rpc = new CodexAccountRpc((_, _) => throw new InvalidOperationException("Unexpected selection."));
+        var error = await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+            rpc.InvokeAsync("account/usage/read", Json($$"""{"threadId":"{{input}}"}"""), TestContext.Current.CancellationToken));
+        Assert.Equal(-32600, error.Code);
+        Assert.StartsWith("invalid thread id:", error.Message);
+        Assert.DoesNotContain(input, error.Message);
+    }
+
+    [Theory]
+    [InlineData(403)]
+    [InlineData(404)]
+    public async Task UnavailableBillingIsHiddenOnlyForTheOriginalThreadSelection(int status)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var selection = Selection();
+        var change = false;
+        var rpc = new CodexAccountRpc((_, _) => Task.FromResult(selection), readUsage: (_, _, _) =>
+        {
+            if (change) selection = Selection("new-epoch");
+            if (status == 403) throw new CodexProtocolException("private detail", status);
+            throw new HttpRequestException("private detail", null, System.Net.HttpStatusCode.NotFound);
+        });
+        var request = Json("""{"threadId":"019fc8ab-1fb2-7000-8000-000000000789"}""");
+        var result = await rpc.InvokeAsync("account/usage/read", request, ct);
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("threadUsage").ValueKind);
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("dailyUsageBuckets").ValueKind);
+        Assert.All(result.GetProperty("summary").EnumerateObject(), item => Assert.Equal(JsonValueKind.Null, item.Value.ValueKind));
+        Assert.DoesNotContain("private detail", result.GetRawText());
+        if (status == 403)
+            await Assert.ThrowsAsync<CodexProtocolException>(() => rpc.InvokeAsync("account/usage/read", cancellationToken: ct));
+        else
+            await Assert.ThrowsAsync<HttpRequestException>(() => rpc.InvokeAsync("account/usage/read", cancellationToken: ct));
+        change = true;
+        await Assert.ThrowsAsync<CodexOAuthRefreshException>(() => rpc.InvokeAsync("account/usage/read", request, ct));
     }
 
     [Fact]

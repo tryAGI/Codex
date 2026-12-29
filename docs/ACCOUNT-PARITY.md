@@ -35,6 +35,11 @@ are represented as null in the typed snapshot. The usage endpoint supplies a cou
 The account facade bounds thread IDs and redacts selection
 and observation string representations. Do not log the returned account payload.
 Arbitrary unknown fields outside supported extension points do not round-trip through
-the native projections. Thread ID syntax is checked for bounded text, not canonical
-Rust UUID syntax. These gaps remain under #87. Account authentication and session
-ownership are covered by #85 and #116. Realtime inference accounting belongs to #47.
+the native projections. Thread usage requests validate the Rust UUID forms before host selection and send a
+lowercase hyphenated ID to the host. These reads return null account-wide totals and
+daily buckets. A 403 or 404 from the thread billing adapter yields null thread usage
+after an ownership recheck. Other failures propagate. Profile and thread reads have
+10 and 60 second deadlines respectively. See the
+[pinned Rust handler](https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/app-server/src/request_processors/account_processor.rs#L1358).
+Account authentication and session ownership are covered by #85 and #116.
+Realtime inference accounting belongs to #47.

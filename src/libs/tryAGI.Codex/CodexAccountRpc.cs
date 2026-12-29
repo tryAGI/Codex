@@ -115,8 +115,8 @@ public sealed class CodexAccountRpc
         string? threadId = null;
         if (method == "account/usage/read" && p.TryGetProperty("threadId", out var thread) && thread.ValueKind != JsonValueKind.Null)
         {
-            if (thread.ValueKind != JsonValueKind.String || !Bounded(thread.GetString())) throw Invalid("Invalid thread ID.");
-            threadId = thread.GetString();
+            if (thread.ValueKind != JsonValueKind.String) throw Invalid("Invalid thread ID.");
+            threadId = CanonicalThreadId(thread.GetString());
         }
 
         var selection = await CurrentAsync(false, cancellationToken).ConfigureAwait(false);
@@ -142,11 +142,47 @@ public sealed class CodexAccountRpc
         }
 
         if (readUsage is null) throw Unavailable();
-        var usage = await readUsage(selection, threadId, cancellationToken).ConfigureAwait(false);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(threadId is null ? 10 : 60));
+        CodexAccountObservation<CodexAccountTokenUsage> usage;
+        try
+        {
+            usage = await readUsage(selection, threadId, deadline.Token).WaitAsync(deadline.Token).ConfigureAwait(false);
+        }
+        catch (Exception error) when (threadId is not null && error is
+            CodexProtocolException { StatusCode: 403 or 404 } or
+            HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound })
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            SameSelection(selection, await CurrentAsync(false, cancellationToken).ConfigureAwait(false));
+            return Element(Usage(ThreadOnly(null)));
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new CodexThreadRpcException(-32603, threadId is null
+                ? "token usage profile fetch timed out" : "thread usage fetch timed out");
+        }
         await VerifyObservationAsync(selection, usage, cancellationToken).ConfigureAwait(false);
         if (usage.Value.ThreadUsage is { } threadUsage && threadUsage.ThreadId != threadId)
             throw new CodexProtocolException("Account usage thread identity mismatch.");
-        return Element(Usage(usage.Value));
+        return Element(Usage(threadId is null ? usage.Value : ThreadOnly(usage.Value.ThreadUsage)));
+    }
+
+    private static CodexAccountTokenUsage ThreadOnly(CodexAccountThreadUsage? thread) =>
+        new(new(null, null, null, null, null), null, thread);
+
+    // Rust ThreadId::from_string uses uuid::Uuid::parse_str. Reject whitespace,
+    // parentheses and the platform-specific X form accepted by Guid.TryParse.
+    private static string CanonicalThreadId(string? value)
+    {
+        if (value is { Length: 45 } && value.StartsWith("urn:uuid:", StringComparison.Ordinal))
+            value = value[9..];
+        if (value is { Length: 38 } && value[0] == '{' && value[^1] == '}')
+            value = value[1..^1];
+        if (value is { Length: 32 or 36 } && value.All(c => char.IsAsciiHexDigit(c) || c == '-') &&
+            Guid.TryParseExact(value, value.Length == 32 ? "N" : "D", out var id))
+            return id.ToString("D");
+        throw new CodexThreadRpcException(-32600, "invalid thread id: expected a UUID");
     }
 
     /// <summary>Publishes an explicit verified account change. No token, email, account ID or selection epoch is sent.</summary>
