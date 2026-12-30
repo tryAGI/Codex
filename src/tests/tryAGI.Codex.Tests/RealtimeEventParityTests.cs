@@ -11,6 +11,129 @@ public sealed class RealtimeEventParityTests
         return new(payload.GetProperty("type").GetString()!, payload, 0) { Protocol = protocol };
     }
 
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_input_transcript_delta_event
+    [Fact]
+    public void RustParseInputTranscriptDeltaEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.input_transcript.delta","delta":"hello "}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("user", transcript.Role);
+        Assert.Equal("hello ", transcript.Text);
+        Assert.False(transcript.Final);
+        Assert.False(transcript.ReplaceFinalText);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_v1_input_audio_transcription_delta_event
+    [Fact]
+    public void RustParseV1InputAudioTranscriptionDeltaEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.item.input_audio_transcription.delta","item_id":"item_input_1","content_index":0,"delta":"hello"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("user", transcript.Role);
+        Assert.Equal("hello", transcript.Text);
+        Assert.False(transcript.Final);
+        Assert.False(transcript.ReplaceFinalText);
+        Assert.Equal("item_input_1", transcript.InputFragmentId);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_v1_input_audio_transcription_completed_event
+    [Fact]
+    public void RustParseV1InputAudioTranscriptionCompletedEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.item.input_audio_transcription.completed","item_id":"item_input_1","content_index":0,"transcript":"hello world"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("user", transcript.Role);
+        Assert.Equal("hello world", transcript.Text);
+        Assert.True(transcript.Final);
+        Assert.True(transcript.ReplaceFinalText);
+        Assert.Equal("item_input_1", transcript.InputFragmentId);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_v1_input_transcript_turn_marked_event
+    [Fact]
+    public void RustParseV1InputTranscriptTurnMarkedEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.input_transcript.turn_marked","transcript":"hello realtime"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("user", transcript.Role);
+        Assert.Equal("hello realtime", transcript.Text);
+        Assert.True(transcript.Final);
+        Assert.True(transcript.ReplaceFinalText);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_output_transcript_delta_event
+    [Fact]
+    public void RustParseOutputTranscriptDeltaEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.output_transcript.delta","delta":"hi"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("assistant", transcript.Role);
+        Assert.Equal("hi", transcript.Text);
+        Assert.False(transcript.Final);
+        Assert.False(transcript.ReplaceFinalText);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_v1_output_audio_transcript_delta_event
+    [Fact]
+    public void RustParseV1OutputAudioTranscriptDeltaEvent()
+    {
+        var item = Event("v1", """{"type":"response.output_audio_transcript.delta","delta":"hi"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("assistant", transcript.Role);
+        Assert.Equal("hi", transcript.Text);
+        Assert.False(transcript.Final);
+        Assert.False(transcript.ReplaceFinalText);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_v1_output_audio_transcript_done_event
+    [Fact]
+    public void RustParseV1OutputAudioTranscriptDoneEvent()
+    {
+        var item = Event("v1", """{"type":"response.output_audio_transcript.done","transcript":"hi there"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("assistant", transcript.Role);
+        Assert.Equal("hi there", transcript.Text);
+        Assert.True(transcript.Final);
+        Assert.True(transcript.ReplaceFinalText);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_input_audio_transcription_delta_event
+    [Fact]
+    public void RustParseRealtimeV2InputAudioTranscriptionDeltaEvent()
+    {
+        var item = Event("v2", """{"type":"conversation.item.input_audio_transcription.delta","item_id":"item_input_1","content_index":0,"delta":"hello"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("user", transcript.Role);
+        Assert.Equal("hello", transcript.Text);
+        Assert.False(transcript.Final);
+        Assert.False(transcript.ReplaceFinalText);
+        Assert.Equal("item_input_1", transcript.InputFragmentId);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_output_audio_transcript_done_event
+    [Fact]
+    public void RustParseRealtimeV2OutputAudioTranscriptDoneEvent()
+    {
+        var item = Event("v2", """{"type":"response.output_audio_transcript.done","transcript":"hello there"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("assistant", transcript.Role);
+        Assert.Equal("hello there", transcript.Text);
+        Assert.True(transcript.Final);
+        Assert.True(transcript.ReplaceFinalText);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_output_text_done_event
+    [Fact]
+    public void RustParseRealtimeV2OutputTextDoneEvent()
+    {
+        var item = Event("v2", """{"type":"response.output_text.done","text":"hello there"}""");
+        var transcript = Assert.IsType<CodexRealtimeTranscript>(item.Transcript);
+        Assert.Equal("assistant", transcript.Role);
+        Assert.Equal("hello there", transcript.Text);
+        Assert.True(transcript.Final);
+        Assert.True(transcript.ReplaceFinalText);
+    }
+
     private static CodexLiveDecisionPolicy DecisionPolicy()
         => new("trigger_1", new("session.input_transcript.delta",
             [new("route", "Select a route.", ["reasoning", "speech", "none"]),
