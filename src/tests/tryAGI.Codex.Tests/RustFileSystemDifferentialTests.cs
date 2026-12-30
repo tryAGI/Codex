@@ -236,6 +236,8 @@ public sealed class RustFileSearchDifferentialTests
         private readonly CodexFileSearch native;
         private readonly CodexAppServerClient rust;
         private readonly string root;
+        // Rust starts walking at open. Its empty-query events may arrive before the first edit.
+        private readonly HashSet<string> initial = new(StringComparer.Ordinal);
 
         internal Search(RustFileSystemDifferentialTests.Fixture fixture, params string[] files)
         {
@@ -275,8 +277,11 @@ public sealed class RustFileSearchDifferentialTests
 
         internal Task<JsonElement> OnceAsync() => CompareAsync("fuzzyFileSearch",
             new() { ["query"] = "abe", ["roots"] = new JsonArray(root), ["cancellationToken"] = "first" });
-        internal Task<JsonElement> OpenAsync(string id) => CompareAsync(Start,
-            new() { ["sessionId"] = id, ["roots"] = new JsonArray(root) });
+        internal async Task OpenAsync(string id)
+        {
+            await CompareAsync(Start, new() { ["sessionId"] = id, ["roots"] = new JsonArray(root) });
+            Assert.True(initial.Add(id));
+        }
         internal Task<JsonElement> StopAsync(string id) => CompareAsync(Stop, new() { ["sessionId"] = id });
 
         internal async Task MissingAsync(string id)
@@ -290,7 +295,7 @@ public sealed class RustFileSearchDifferentialTests
             Assert.Equal(expected.Message, actual.Message);
         }
 
-        private static async Task<JsonElement> SnapshotAsync(
+        private async Task<JsonElement> SnapshotAsync(
             System.Threading.Channels.ChannelReader<CodexAppServerNotification> reader, string id, string query)
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
@@ -301,7 +306,23 @@ public sealed class RustFileSearchDifferentialTests
                 var notice = await reader.ReadAsync(deadline.Token);
                 if (notice.Method is not (Updated or Completed)) continue;
                 var data = notice.Params ?? throw new InvalidDataException("Missing notification body.");
-                Assert.Equal(id, data.GetProperty("sessionId").GetString());
+                var session = data.GetProperty("sessionId").GetString() ?? throw new InvalidDataException();
+                if (ReferenceEquals(reader, rust.Notifications) && initial.Contains(session))
+                {
+                    if (notice.Method == Completed)
+                    {
+                        initial.Remove(session);
+                        continue;
+                    }
+                    if (data.GetProperty("query").GetString() == "")
+                    {
+                        // The fixture contains at most two files in a streaming test.
+                        Assert.InRange(data.GetProperty("files").GetArrayLength(), 0, 2);
+                        continue;
+                    }
+                    initial.Remove(session);
+                }
+                Assert.Equal(id, session);
                 if (notice.Method == Completed)
                     return latest ?? throw new InvalidDataException("Completion before snapshot.");
                 Assert.Equal(query, data.GetProperty("query").GetString());
@@ -364,9 +385,10 @@ public sealed class RustFileSearchDifferentialTests
         await search.OpenAsync("a");
         await search.OpenAsync("b");
         Assert.Single(await search.EditAsync("a", "alp"));
+        Assert.Equal("beta.txt", Assert.Single(await search.EditAsync("b", "bet")).GetProperty("path").GetString());
         await search.StopAsync("a");
         await search.MissingAsync("a");
-        Assert.Single(await search.EditAsync("b", "bet"));
+        Assert.Equal("alpha.txt", Assert.Single(await search.EditAsync("b", "alp")).GetProperty("path").GetString());
         await search.StopAsync("b");
     }
 }

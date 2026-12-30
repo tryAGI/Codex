@@ -221,6 +221,10 @@ the native handler over the same immutable fixture. It compares one-shot
 results including scores and indices, accepted session responses, final
 snapshots before completion, clearing, independent sessions and missing
 session errors. Partial snapshot counts may differ with traversal timing.
+Rust may emit an initial empty-query snapshot and completion when the directory
+walk finishes before the first edit. The native host waits for the first edit.
+The comparison separates this startup difference per session and requires a
+matching snapshot and completion for every explicit edit, including clearing.
 The fixture grants one exact directory. Unauthorized paths and foreign
 connections are exercised separately by `CodexFileSearchTests` because the
 Rust fixture must never be given an untrusted root.
