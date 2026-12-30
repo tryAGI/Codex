@@ -614,4 +614,33 @@ public sealed class CodexMemoryBackendTests
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }
+
+    [Fact]
+    public async Task CancelledNoteAdmissionCannotWriteThroughIgnoringStorage()
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var storage = new Storage();
+        var backend = Create(storage, authorize: (_, _) => { cts.Cancel(); return ValueTask.CompletedTask; });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => backend.AddAdHocNoteAsync(
+            "2026-11-27T13-00-00-preference.md", "note", cts.Token));
+        Assert.Equal(0, storage.NoteWrites);
+    }
+
+    [Theory]
+    [InlineData("memory/reset")]
+    [InlineData("memory/status")]
+    [InlineData("thread/memoryMode/set")]
+    public async Task CancelDuringPolicyCheckCannotReachLifecycleAdapter(string method)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var lifecycle = new LifecycleStorage();
+        var rpc = new CodexMemoryRpc(Scope.AccountId, (_, _) => throw new InvalidOperationException(),
+            (_, _) => { cts.Cancel(); return ValueTask.CompletedTask; }, lifecycle);
+        var parameters = method == "thread/memoryMode/set"
+            ? Json($$"""{"threadId":"{{Thread}}","mode":"disabled"}""") : Json("{}");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            rpc.InvokeAsync(method, parameters, Guid.NewGuid(), cts.Token));
+        Assert.Equal(0, lifecycle.Reads);
+        Assert.Equal(0, lifecycle.Writes);
+    }
 }

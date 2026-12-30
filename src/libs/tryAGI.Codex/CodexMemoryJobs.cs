@@ -220,6 +220,7 @@ public sealed class CodexMemoryJobs
     {
         CheckKey(key);
         await authorize(key, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         var observation = await storage.ReadAsync(key, cancellationToken).ConfigureAwait(false);
         if (observation.Key != key) throw new InvalidDataException("Memory job identity mismatch.");
         CheckObservation(observation);
@@ -324,9 +325,8 @@ public sealed class CodexMemoryJobs
         ArgumentNullException.ThrowIfNull(output);
         ArgumentException.ThrowIfNullOrWhiteSpace(output.ArtifactRevision);
         ArgumentNullException.ThrowIfNull(output.Selected);
-        if (observation.Key.ThreadId is not null || output.ArtifactRevision.Length > 4096 ||
-            output.Selected.Count > 10_000 || output.Selected.Any(x => x.ThreadId == Guid.Empty || x.SourceWatermark < 0) ||
-            output.Selected.Select(x => x.ThreadId).Distinct().Count() != output.Selected.Count)
+        var selected = FreezeSelection(output.Selected);
+        if (observation.Key.ThreadId is not null || output.ArtifactRevision.Length > 4096)
             throw new ArgumentException("Invalid consolidation artifact or selection.", nameof(output));
         var now = clock.GetUtcNow();
         var state = RequireOwner(observation, workerId, ownershipToken, operationId, now);
@@ -335,7 +335,7 @@ public sealed class CodexMemoryJobs
             LastSuccessWatermark = Math.Max(state.LastSuccessWatermark ?? 0, state.ClaimedWatermark!.Value),
         };
         return new(observation.Key, operationId, CodexMemoryJobChangeKind.CompletePhase2, state.Revision, next,
-            Consolidation: output with { Selected = output.Selected.ToArray() },
+            Consolidation: output with { Selected = selected },
             ExpectedWorkerId: workerId, ExpectedOwnershipToken: ownershipToken,
             ResetEpoch: observation.ResetEpoch, SourceModeRevision: observation.SourceModeRevision);
     }
@@ -381,7 +381,10 @@ public sealed class CodexMemoryJobs
                 change.ExpectedOwnershipToken == change.OperationId)) ||
             (!owned && (change.ExpectedWorkerId is not null || change.ExpectedOwnershipToken is not null)))
             throw new ArgumentException("Invalid memory mutation identity or revision.", nameof(change));
+        if (change.Consolidation is { } output)
+            change = change with { Consolidation = output with { Selected = FreezeSelection(output.Selected) } };
         await authorize(change.Key, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         var receipt = await storage.ApplyAsync(change, cancellationToken).ConfigureAwait(false);
         VerifyReceipt(receipt, change.Key, change.OperationId);
         if (receipt.Settlement == CodexMemoryJobSettlement.Applied && receipt.CommittedRevision != change.Next.Revision)
@@ -396,9 +399,23 @@ public sealed class CodexMemoryJobs
         CheckKey(key);
         if (operationId == Guid.Empty) throw new ArgumentException("Invalid operation identity.", nameof(operationId));
         await authorize(key, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         var receipt = await storage.ReadReceiptAsync(key, operationId, cancellationToken).ConfigureAwait(false);
         if (receipt is not null) VerifyReceipt(receipt, key, operationId);
         return receipt;
+    }
+
+    private static IReadOnlyList<CodexMemorySelectedSnapshot> FreezeSelection(
+        IReadOnlyList<CodexMemorySelectedSnapshot> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Count > 10_000) throw new ArgumentException("Too many memory snapshots.", nameof(source));
+        var snapshot = source.Take(10_001).ToArray();
+        if (snapshot.Length > 10_000 || snapshot.Length != source.Count ||
+            snapshot.Any(x => x is null || x.ThreadId == Guid.Empty || x.SourceWatermark < 0) ||
+            snapshot.Select(x => x.ThreadId).Distinct().Count() != snapshot.Length)
+            throw new ArgumentException("Invalid consolidation selection.", nameof(source));
+        return Array.AsReadOnly(snapshot);
     }
 
     private void CheckKey(CodexMemoryJobKey key)

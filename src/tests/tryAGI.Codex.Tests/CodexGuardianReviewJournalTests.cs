@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace tryAGI.Codex.Tests;
 
-public sealed class CodexGuardianReviewJournalTests
+public sealed partial class CodexGuardianReviewJournalTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static JsonElement Json(string text)
@@ -341,5 +341,24 @@ public sealed class CodexGuardianReviewJournalTests
                 return Task.FromResult(true);
             }
         }
+    }
+
+    [Fact]
+    public async Task LostNotificationCanOnlyBeReconciledWithExactTrustedReceipt()
+    {
+        var f = new Fixture();
+        var journal = f.NewJournal((_, _, _) => throw new IOException());
+        var start = f.Payload("inProgress");
+        await Assert.ThrowsAsync<IOException>(() => journal.StartAsync(start, f.Action, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            f.Journal.ReconcileAsync("review", false, (_, _, _, _) => ValueTask.FromResult(false), Ct));
+        var result = await f.Journal.ReconcileAsync("review", false, (scope, method, body, _) =>
+            ValueTask.FromResult(scope.Action == f.Action && method == "item/autoApprovalReview/started" &&
+                body.GetRawText() == start.GetRawText()), Ct);
+        Assert.True(result.StartedConfirmed);
+        Assert.False(result.CompletedConfirmed);
+        Assert.Empty(f.Notices);
+        Assert.Equal(result.Revision, (await f.NewJournal().ReconcileAsync("review", false,
+            (_, _, _, _) => throw new InvalidOperationException(), Ct)).Revision);
     }
 }

@@ -147,6 +147,7 @@ public sealed class CodexMemoryRpc
         CheckThread(threadId);
         cancellationToken.ThrowIfCancellationRequested();
         await authorize(new(accountId, "thread/memory/read", threadId), cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         var backend = await resolveLoadedThread(threadId, cancellationToken).ConfigureAwait(false)
             ?? throw Invalid("Thread must already be started or resumed.");
         if (!backend.IsBoundTo(accountId, threadId))
@@ -161,6 +162,7 @@ public sealed class CodexMemoryRpc
         if (minimum is < 1 or > 4096) throw Invalid("minConsolidatedThreads must be between 1 and 4096.");
         cancellationToken.ThrowIfCancellationRequested();
         await authorize(new(accountId, "memory/status"), cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         var observed = await storage.ReadReadinessAsync(accountId, cancellationToken).ConfigureAwait(false);
         return CodexMemoryReadiness.Evaluate(observed, minimum);
     }
@@ -230,6 +232,7 @@ public sealed class CodexMemoryRpc
             throw Invalid("Stable host operation ID is required for a memory mutation.");
         ct.ThrowIfCancellationRequested();
         await authorize(access, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
         var receipt = await storage.ApplyAsync(access, ct).ConfigureAwait(false);
         if (receipt.Access != access) throw new InvalidDataException("Memory mutation receipt identity mismatch.");
         switch (receipt.Settlement)

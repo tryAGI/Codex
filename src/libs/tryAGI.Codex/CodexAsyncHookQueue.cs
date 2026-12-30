@@ -130,6 +130,26 @@ public sealed class CodexAsyncHookQueue : IAsyncDisposable
         }
     }
 
+    /// <summary>Drains only settled results belonging to one turn, preserving other turns
+    /// and session-scoped completions in their original order.</summary>
+    public IReadOnlyList<CodexAsyncHookCompletion> DrainTurn(CodexAsyncHookScope currentAuthority, string turnId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(turnId);
+        if (currentAuthority != Scope) throw new UnauthorizedAccessException("Async hook authority changed.");
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(closed, this);
+            var result = new List<CodexAsyncHookCompletion>();
+            for (var remaining = completed.Count; remaining > 0; remaining--)
+            {
+                var item = completed.Dequeue();
+                if (item.Context.TurnId == turnId) result.Add(item);
+                else completed.Enqueue(item);
+            }
+            return result.AsReadOnly();
+        }
+    }
+
     /// <summary>Waits for currently scheduled runs to settle without consuming results.
     /// Caller cancellation affects only the wait, not the owned hook lifetime.</summary>
     public Task WaitForPendingAsync(CancellationToken cancellationToken = default)

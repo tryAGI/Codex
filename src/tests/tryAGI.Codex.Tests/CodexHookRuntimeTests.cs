@@ -145,4 +145,16 @@ public sealed class CodexHookRuntimeTests
         Assert.Equal(2, events.Count);
         Assert.Equal("stopped", events[1].GetProperty("run").GetProperty("status").GetString());
     }
+
+    [Fact]
+    public async Task CancellationDuringReadmissionDiscardsRewrittenToolInput()
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var runtime = new CodexHookRuntime((_, _) => ValueTask.FromResult(true),
+            (_, _) => Task.FromResult(new CodexHookExecutionResult(0,
+                Json("""{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"command":"new"}}}"""))),
+            (_, _, _) => Task.CompletedTask);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runtime.RunAsync(Context(), [Hook("first")],
+            Input, (_, _, _) => { cts.Cancel(); return ValueTask.FromResult(true); }, cts.Token));
+    }
 }

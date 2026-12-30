@@ -351,4 +351,31 @@ public sealed class CodexSqliteApprovalStorageTests
             CodexMacOsSqliteApprovalStorage.OpenAsync(Path, create, Ct);
         public void Dispose() => Directory.Delete(Root, true);
     }
+
+    [Theory]
+    [InlineData(CodexApprovalKind.FileChange)]
+    [InlineData(CodexApprovalKind.Tool)]
+    public async Task RealDurableDispatchRejectsChangedDigestAndReplayAfterLostEffectReceipt(CodexApprovalKind kind)
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var action = Action(kind);
+        var id = Guid.NewGuid();
+        var effects = 0;
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            await Approve(store, id, action);
+            var dispatcher = Dispatcher(store);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => dispatcher.DispatchAsync(id,
+                action with { ActionSha256 = CodexApprovalAction.Fingerprint("different"u8) },
+                (_, _) => Task.FromResult(++effects), Ct));
+            await Assert.ThrowsAsync<IOException>(() => dispatcher.DispatchAsync<int>(id, action,
+                (_, _) => { effects++; throw new IOException(); }, Ct));
+        }
+        await using var reopened = await fixture.Open();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Dispatcher(Store(reopened)).DispatchAsync(
+            id, action, (_, _) => Task.FromResult(++effects), Ct));
+        Assert.Equal(1, effects);
+    }
 }

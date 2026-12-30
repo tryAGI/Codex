@@ -525,4 +525,14 @@ public sealed class CodexApprovalRpcBridgeTests
             }
         }
     }
+
+    [Fact]
+    public async Task FileChangeRejectsConflictingEnvironmentEvenInExtensionField()
+    {
+        var f = new Fixture();
+        var action = Action(CodexApprovalKind.FileChange) with { EnvironmentId = "local" };
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+            f.Admit(Json("70"), File, Request(",\"environmentId\":\"remote\""), action));
+        Assert.True((await f.Admit(Json("70"), File, Request(), action)).Created);
+    }
 }

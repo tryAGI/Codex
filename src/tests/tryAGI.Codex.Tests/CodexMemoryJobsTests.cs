@@ -116,6 +116,9 @@ public sealed class CodexMemoryJobsTests
         var inputs = new List<CodexMemorySelectedSnapshot> { new(Thread, 10) };
         var completed = jobs.PreparePhase2Success(observed, Worker, token, Guid.NewGuid(), new("digest", inputs));
         inputs.Clear();
+        var frozen = Assert.IsAssignableFrom<IList<CodexMemorySelectedSnapshot>>(
+            Assert.IsType<CodexMemoryConsolidationOutput>(completed.Consolidation).Selected);
+        Assert.Throws<NotSupportedException>(() => frozen[0] = new(Thread, 99));
         Assert.Equal(10, Assert.Single(completed.Consolidation!.Selected).SourceWatermark);
         Assert.Equal(15, completed.Next.LastSuccessWatermark);
         Assert.Equal(16, completed.Next.InputWatermark);

@@ -78,6 +78,20 @@ public sealed class CodexPluginManifestTests
         Assert.Throws<CodexProtocolException>(() => CodexPluginManifest.Parse(Root, "fallback",
             Json("""{"name":42}""")));
     }
+
+    [Theory]
+    [InlineData("./aux.txt")]
+    [InlineData("./dir/Com1.md")]
+    [InlineData("./lpt²")]
+    [InlineData("./NUL .md")]
+    [InlineData("./wild*card")]
+    [InlineData("./conout$")]
+    public void WindowsManifestRejectsDeviceAliasesWithoutDroppingAdjacentResources(string resource)
+    {
+        var raw = Json($$"""{"skills":["{{resource}}","./safe"]}""");
+        var parsed = CodexPluginManifest.Parse(Root, "fallback", raw, CodexPluginPathConvention.Windows);
+        Assert.Equal("safe", Assert.Single(parsed.Skills).RelativePath);
+    }
 }
 
 public sealed class CodexPluginSuggestionTests

@@ -95,7 +95,8 @@ public sealed class CodexApprovalRpcBridge
             if (!parameters.TryGetProperty("startedAtMs", out var started) ||
                 started.ValueKind != JsonValueKind.Number || !started.TryGetInt64(out var startedAt) || startedAt < 0)
                 throw Invalid("Invalid approval start timestamp.");
-            if (method != FileChange && OptionalIdentity(parameters, "environmentId") != action.EnvironmentId)
+            if ((method != FileChange || parameters.TryGetProperty("environmentId", out _)) &&
+                OptionalIdentity(parameters, "environmentId") != action.EnvironmentId)
                 throw Invalid("Approval environment mismatch.");
         }
 

@@ -207,10 +207,13 @@ public sealed class CodexMemoryBackend
         const string path = "memory_summary.md";
         var access = new CodexMemoryAccess(scope, threadId, "summary", path);
         await authorize(access, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         CheckPolicy(dedicated: false);
         try
         {
             await using var snapshot = await storage.OpenReadAsync(access, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            CheckPolicy(dedicated: false);
             var file = await snapshot.ReadAsync(path, MaximumDocumentBytes, cancellationToken).ConfigureAwait(false);
             if (file.Path != path) throw new InvalidDataException("Memory summary identity mismatch.");
             CheckFile(file);
@@ -228,6 +231,8 @@ public sealed class CodexMemoryBackend
         var normalized = ValidatePath(path, true);
         var access = await AuthorizeAsync("list", normalized, cancellationToken).ConfigureAwait(false);
         await using var snapshot = await storage.OpenReadAsync(access, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        CheckPolicy();
         var binding = Binding(snapshot, "list", normalized);
         var (after, line) = DecodeCursor(cursor, binding);
         if (line != 0 || (after is not null && !IsListEntry(normalized, after)))
@@ -260,6 +265,8 @@ public sealed class CodexMemoryBackend
         ArgumentOutOfRangeException.ThrowIfNegative(maxTokens);
         var access = await AuthorizeAsync("read", normalized, cancellationToken).ConfigureAwait(false);
         await using var snapshot = await storage.OpenReadAsync(access, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        CheckPolicy();
         var file = await snapshot.ReadAsync(normalized, MaximumDocumentBytes, cancellationToken).ConfigureAwait(false);
         if (file.Path != normalized) throw new InvalidDataException("Memory file identity mismatch.");
         CheckFile(file);
@@ -308,6 +315,8 @@ public sealed class CodexMemoryBackend
             throw new ArgumentException("Normalized memory search queries must be nonempty.", nameof(request));
         var access = await AuthorizeAsync("search", path, cancellationToken).ConfigureAwait(false);
         await using var snapshot = await storage.OpenReadAsync(access, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        CheckPolicy();
         var binding = Binding(snapshot, "search", path,
             [((int)request.MatchMode).ToString(CultureInfo.InvariantCulture),
             request.LineCount.ToString(CultureInfo.InvariantCulture),
@@ -376,6 +385,7 @@ public sealed class CodexMemoryBackend
         CheckPolicy();
         var access = new CodexMemoryAccess(scope, threadId, operation, path);
         await authorize(access, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
         CheckPolicy();
         return access;
     }

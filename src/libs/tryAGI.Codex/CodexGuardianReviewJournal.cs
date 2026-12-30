@@ -202,13 +202,33 @@ public sealed class CodexGuardianReviewJournal
         throw Conflict();
     }
 
+    /// <summary>Reconciles an uncertain publication against the exact durable payload and an
+    /// independent, trusted transport receipt. Does not publish, approve or invoke an action.</summary>
+    public async Task<CodexGuardianReviewRecord> ReconcileAsync(string reviewId, bool terminal,
+        Func<CodexGuardianReviewScope, string, JsonElement, CancellationToken, ValueTask<bool>> verifyReceipt,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(verifyReceipt);
+        var current = await ReadAsync(reviewId, cancellationToken).ConfigureAwait(false) ?? throw Conflict();
+        if (terminal && (!current.StartedConfirmed || current.Completed is null)) throw Conflict();
+        if (terminal ? current.CompletedConfirmed : current.StartedConfirmed) return current;
+        var body = terminal ? current.Completed ?? throw Conflict() : current.Started;
+        var method = terminal ? CompletedMethod : StartedMethod;
+        if (!await verifyReceipt(current.Scope, method, body.Clone(), cancellationToken).ConfigureAwait(false))
+            throw new InvalidOperationException("Guardian publication has no matching delivery receipt.");
+        await AuthorizeAsync(current.Scope, cancellationToken).ConfigureAwait(false);
+        return await ConfirmAsync(current.Scope, terminal, cancellationToken, body).ConfigureAwait(false);
+    }
+
     private async Task<CodexGuardianReviewRecord> ConfirmAsync(CodexGuardianReviewScope scope, bool terminal,
-        CancellationToken ct)
+        CancellationToken ct, JsonElement? expected = null)
     {
         for (var attempt = 0; attempt < 4; attempt++)
         {
             var current = await ReadCoreAsync(scope.ReviewId, ct).ConfigureAwait(false) ?? throw Conflict();
             if (current.Scope != scope || (terminal && (current.Completed is null || !current.StartedConfirmed)))
+                throw Conflict();
+            if (expected is { } body && !Exact(terminal ? current.Completed ?? throw Conflict() : current.Started, body))
                 throw Conflict();
             if (terminal ? current.CompletedConfirmed : current.StartedConfirmed) return current;
             var next = terminal

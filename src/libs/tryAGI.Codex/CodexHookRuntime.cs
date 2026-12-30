@@ -177,6 +177,7 @@ public sealed partial class CodexHookRuntime
                         }
                         else
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
                             updatedInput = proposed;
                             var next = JsonNode.Parse(current.GetRawText())!.AsObject();
                             next["tool_input"] = JsonNode.Parse(proposed.GetRawText());
@@ -224,6 +225,7 @@ public sealed partial class CodexHookRuntime
             if (blocked || stopped) break;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new(blocked, stopped, moreWork, reason,
             blocked || stopped ? null : updatedInput, blocked || stopped ? null : updatedOutput, permission,
             contexts.AsReadOnly(), runs.AsReadOnly());

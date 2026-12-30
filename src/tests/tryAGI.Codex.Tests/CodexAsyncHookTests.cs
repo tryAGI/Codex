@@ -145,4 +145,21 @@ public sealed class CodexAsyncHookTests
         Assert.Contains(results, result => result.Run.GetProperty("status").GetString() == "failed");
         Assert.Contains(results, result => result.Warnings.Contains("Asynchronous hook control effects were ignored."));
     }
+
+    [Fact]
+    public async Task DrainTurnPreservesOtherSettlementsAndChecksAuthority()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var queue = new CodexAsyncHookQueue(Scope);
+        var runtime = Runtime(queue, (_, _) => Task.FromResult(new CodexHookExecutionResult(0)));
+        foreach (var id in new[] { "a", "b", "c" })
+        {
+            await runtime.RunAsync(Context(eventId: id) with { TurnId = id }, [Hook(id)], Input, cancellationToken: ct);
+            await queue.WaitForPendingAsync(ct);
+        }
+        Assert.Throws<UnauthorizedAccessException>(() => queue.DrainTurn(Scope with { AuthorityRevision = "new" }, "b"));
+        Assert.Equal("b", Assert.Single(queue.DrainTurn(Scope, "b")).Context.TurnId);
+        Assert.Empty(queue.DrainTurn(Scope, "b"));
+        Assert.Equal(new[] { "a", "c" }, queue.Drain(Scope).Select(x => x.Context.TurnId));
+    }
 }

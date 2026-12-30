@@ -61,6 +61,14 @@ public sealed record CodexPluginManifest(CodexSkillPath Root, string Name, strin
         var version = OptionalString(raw, "version")?.Trim();
         if (string.IsNullOrEmpty(version)) version = null;
 
+        static bool AmbiguousWindowsName(string segment)
+        {
+            if (segment.Any(c => char.IsControl(c) || c is '<' or '>' or '"' or '|' or '?' or '*')) return true;
+            var stem = segment.Split('.', 2)[0].TrimEnd(' ').ToUpperInvariant();
+            return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+                stem.Length == 4 && stem[..3] is "COM" or "LPT" && "123456789¹²³".Contains(stem[3]);
+        }
+
         CodexPluginResource? Resource(string field, JsonElement value, bool allowUnprefixed = false)
         {
             if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
@@ -86,7 +94,7 @@ public sealed record CodexPluginManifest(CodexSkillPath Root, string Name, strin
             var segments = relative.Split(convention == CodexPluginPathConvention.Windows ? ['/', '\\'] : ['/']);
             if (segments.Any(segment => segment == ".." ||
                 convention == CodexPluginPathConvention.Windows && segment != "." &&
-                (segment.EndsWith(' ') || segment.EndsWith('.'))))
+                (segment.EndsWith(' ') || segment.EndsWith('.') || AmbiguousWindowsName(segment))))
             {
                 warnings.Add(field + ": parent traversal or ambiguous Windows path component is not allowed.");
                 return null;
