@@ -784,4 +784,41 @@ public sealed class CodexMemoryBackendTests
             session.Binding.ExecuteAsync(MemoryCall("list", "{}"), ct));
         Assert.Equal(0, storage.OpenCount);
     }
+
+    [Fact]
+    public async Task EphemeralSummaryAuthorizationCannotGrantToolsOrLifecycle()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new Storage();
+        storage.Put("memory_summary.md", "authorized-summary");
+        var thread = Document("""{"ephemeral":true}""");
+        var policy = new CodexMemoryPolicy(true, true, true, Scope.Version);
+        var allow = true;
+        using var session = CodexMemoryThreadSession.CreateEphemeralSummaryReader(thread, policy, 0,
+            storage, (_, _) => allow ? ValueTask.CompletedTask : throw new UnauthorizedAccessException());
+        var original = new CodexResponseOptions("test", "trusted");
+        var prepared = await session.Binding.PrepareAsync(thread, original, ct);
+        Assert.Contains("authorized-summary", prepared.Instructions);
+        Assert.Empty(prepared.Tools);
+        Assert.Throws<ArgumentException>(() => session.CreateRpc((_, _) => ValueTask.CompletedTask, new LifecycleStorage()));
+        var rpc = session.CreateRpc((_, _) => ValueTask.CompletedTask);
+        Assert.Equal("authorized-summary", (await rpc.ReadThreadAsync(Thread, ct)).Summary);
+        Assert.True(session.TryUpdateConfiguration(1, policy.WithConfiguration(true, false, true)));
+        var before = storage.OpenCount;
+        Assert.Same(original, await session.Binding.PrepareAsync(thread, original, ct));
+        Assert.Null((await rpc.ReadThreadAsync(Thread, ct)).Summary);
+        Assert.True(session.TryUpdateConfiguration(2, policy));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            session.Binding.ExecuteAsync(MemoryCall("list", "{}"), ct));
+        allow = false;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => rpc.ReadThreadAsync(Thread, ct));
+        Assert.Equal(before, storage.OpenCount);
+    }
+
+    [Fact]
+    public void SummaryReaderRequiresExplicitEphemeralIdentity()
+    {
+        Assert.Throws<ArgumentException>(() => CodexMemoryThreadSession.CreateEphemeralSummaryReader(
+            Document(), new(true, true, false), 0, new Storage(), (_, _) => ValueTask.CompletedTask));
+    }
 }

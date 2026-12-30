@@ -39,6 +39,11 @@ public sealed class CodexMemoryTurnBinding
         this.authorizeNote = authorizeNote;
     }
 
+    private readonly bool ephemeralSummary;
+
+    internal CodexMemoryTurnBinding(CodexMemoryBackend backend, bool ephemeralSummary)
+        : this(backend) => this.ephemeralSummary = ephemeralSummary;
+
     /// <summary>
     /// Composes memory into an existing request without modifying the original options or journal.
     /// The caller must supply its already authenticated thread snapshot. Missing summary is
@@ -52,7 +57,7 @@ public sealed class CodexMemoryTurnBinding
         ArgumentNullException.ThrowIfNull(options);
         if (!backend.IsBoundTo(thread))
             throw new UnauthorizedAccessException("Memory backend belongs to another account or thread.");
-        if (IsEphemeral(thread)) return options;
+        if (IsEphemeral(thread) && !ephemeralSummary) return options;
         if (CodexToolCalls.Advertised(options.Tools, true).Keys.Any(key => key.Namespace == Namespace))
             throw new ArgumentException("Native memory cannot replace a host-advertised memory namespace.", nameof(options));
 
@@ -91,7 +96,7 @@ public sealed class CodexMemoryTurnBinding
     /// Runs a turn through the existing durable thread agent using the host's exact observed
     /// snapshot. No additional thread read is performed here; the runner retains its normal
     /// revision, identity, credentials, accounting and tool-dispatch checks. Use an authorized
-    /// snapshot and fresh request options for each turn. Ephemeral turns do not attach memory.
+    /// snapshot and fresh request options for each turn. Ephemeral turns require explicit summary access from the host.
     /// </summary>
     public async Task<CodexThreadAgentResult> RunWithMemoryAsync(CodexThreadAgent agent,
         CodexThreadDocument observed, Guid turnId, string ownerId, CodexResponseOptions options,
@@ -293,11 +298,27 @@ public sealed class CodexMemoryThreadSession : IDisposable
     private readonly Guid threadId;
     private readonly string accountId;
     private readonly bool ephemeral;
+    private readonly bool ephemeralSummary;
+
+    /// <summary>
+    /// Allows a trusted host to authorize summary reads for one explicitly ephemeral thread.
+    /// Dedicated tools, note creation and lifecycle mutations are unavailable. Storage must
+    /// authorize each access. Ordinary ephemeral sessions remain disabled by default.
+    /// </summary>
+    public static CodexMemoryThreadSession CreateEphemeralSummaryReader(CodexThreadDocument thread,
+        CodexMemoryPolicy policy, long configurationRevision, ICodexMemoryStorage storage,
+        Func<CodexMemoryAccess, CancellationToken, ValueTask> authorize) =>
+        new(thread, policy, configurationRevision, storage, authorize, null, true);
 
     /// <summary>Captures thread identity and version before any read or model turn.</summary>
     public CodexMemoryThreadSession(CodexThreadDocument thread, CodexMemoryPolicy policy, long configurationRevision,
         ICodexMemoryStorage storage, Func<CodexMemoryAccess, CancellationToken, ValueTask> authorize,
         Func<CodexToolCall, CancellationToken, ValueTask>? authorizeNote = null)
+        : this(thread, policy, configurationRevision, storage, authorize, authorizeNote, false) { }
+
+    private CodexMemoryThreadSession(CodexThreadDocument thread, CodexMemoryPolicy policy, long configurationRevision,
+        ICodexMemoryStorage storage, Func<CodexMemoryAccess, CancellationToken, ValueTask> authorize,
+        Func<CodexToolCall, CancellationToken, ValueTask>? authorizeNote, bool ephemeralSummary)
     {
         ArgumentNullException.ThrowIfNull(thread);
         ArgumentNullException.ThrowIfNull(policy);
@@ -306,12 +327,18 @@ public sealed class CodexMemoryThreadSession : IDisposable
         accountId = thread.AccountId;
         ephemeral = thread.Settings.TryGetProperty("ephemeral", out var flag) &&
             flag.ValueKind is not (JsonValueKind.False or JsonValueKind.Null);
-        current = new(configurationRevision,
-            ephemeral ? policy.WithConfiguration(false, false, false) : policy, false);
+        if (ephemeralSummary && (!ephemeral || flag.ValueKind != JsonValueKind.True))
+            throw new ArgumentException("Expected an explicitly ephemeral thread.", nameof(thread));
+        this.ephemeralSummary = ephemeralSummary;
+        current = new(configurationRevision, Effective(policy, policy), false);
         backend = new(storage, new(accountId, policy.Version), threadId,
             () => Volatile.Read(ref current).Policy, authorize);
-        Binding = new(backend, authorizeNote);
+        Binding = ephemeralSummary ? new(backend, true) : new(backend, authorizeNote);
     }
+
+    private CodexMemoryPolicy Effective(CodexMemoryPolicy pinned, CodexMemoryPolicy settings) =>
+        pinned.WithConfiguration((!ephemeral || ephemeralSummary) && settings.MemoryToolEnabled,
+            (!ephemeral || ephemeralSummary) && settings.UseMemories, !ephemeral && settings.DedicatedTools);
 
     /// <summary>Thread-bound native agent integration and memory tool executor.</summary>
     public CodexMemoryTurnBinding Binding { get; }
@@ -329,8 +356,7 @@ public sealed class CodexMemoryThreadSession : IDisposable
             var prior = Volatile.Read(ref current);
             ObjectDisposedException.ThrowIf(prior.Closed, this);
             if (revision <= prior.Revision) return false;
-            var effective = ephemeral ? prior.Policy : prior.Policy.WithConfiguration(
-                settings.MemoryToolEnabled, settings.UseMemories, settings.DedicatedTools);
+            var effective = Effective(prior.Policy, settings);
             var next = new Configuration(revision, effective, false);
             if (ReferenceEquals(Interlocked.CompareExchange(ref current, next, prior), prior)) return true;
         }
@@ -342,6 +368,8 @@ public sealed class CodexMemoryThreadSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(authorize);
         ObjectDisposedException.ThrowIf(Volatile.Read(ref current).Closed, this);
+        if (ephemeralSummary && lifecycle is not null)
+            throw new ArgumentException("A summary reader cannot expose lifecycle operations.", nameof(lifecycle));
         return new(accountId, (id, _) => ValueTask.FromResult<CodexMemoryBackend?>(id == threadId ? backend : null),
             async (access, token) =>
             {

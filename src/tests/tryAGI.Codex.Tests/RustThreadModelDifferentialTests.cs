@@ -197,11 +197,17 @@ internal sealed class RustThreadModelDifferentialFixture : IAsyncDisposable
 
     internal async Task<(string Native, string Rust)> StartAsync(JsonObject? memoryConfig = null)
     {
-        var nativeResult = await Native.InvokeAsync("thread/start", Json("{}"), ct: Ct);
+        // Match the upstream memory_read fixture. Ephemeral turns skip background consolidation.
+        var start = memoryConfig is null ? Json("{}") : Json("""{"ephemeral":true}""");
+        var nativeResult = await Native.InvokeAsync("thread/start", start, ct: Ct);
         // Native currently projects paginated history but does not accept the
         // Rust historyMode parameter. This scenario compares behavior only.
         var parameters = new JsonObject { ["model"] = Recommended, ["historyMode"] = "paginated" };
-        if (memoryConfig is not null) parameters["config"] = memoryConfig;
+        if (memoryConfig is not null)
+        {
+            parameters["ephemeral"] = true;
+            parameters["config"] = memoryConfig;
+        }
         if (SyntheticTurns is { Mode: RustSyntheticTurnMode.Tool } provider) parameters["dynamicTools"] = provider.RustTools;
         var rustResult = await Rust.RequestAsync("thread/start", parameters, Ct)
             .WaitAsync(TimeSpan.FromSeconds(30), Ct);

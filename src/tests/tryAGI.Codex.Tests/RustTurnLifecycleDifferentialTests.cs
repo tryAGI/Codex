@@ -467,7 +467,7 @@ public sealed class RustMemoryDifferentialTests
         if (configured is { } selected) config["memories.version"] = selected == CodexMemoryVersion.V1 ? "v1" : "v2";
         var ids = await f.StartAsync(config);
         var thread = await f.NativeStore.ReadAsync(Guid.Parse(ids.Native), ct);
-        using var session = new CodexMemoryThreadSession(thread,
+        using var session = CodexMemoryThreadSession.CreateEphemeralSummaryReader(thread,
             CodexMemoryPolicy.ForThreadStart(true, enabled, false, configured, legacy), 1,
             storage, (_, _) => ValueTask.CompletedTask);
         Assert.Equal(expected, session.Version);
