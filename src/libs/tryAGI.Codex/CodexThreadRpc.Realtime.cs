@@ -179,6 +179,7 @@ public sealed partial class CodexThreadRpc
             InitialItems = items, DelegationAckFillerSetting = filler,
         };
         if (hasVoiceOverride) sessionOptions = sessionOptions with { Voice = voice };
+        CodexRealtimeProtocol.ValidateSessionOptions(sessionOptions);
         return new(thread, p.Clone(), sessionOptions, new CodexRealtimeCoordinatorOptions
         {
             DirectAudio = transport == "websocket", ClientManagedHandoffs = Flag(p, "clientManagedHandoffs"),
@@ -195,11 +196,27 @@ public sealed partial class CodexThreadRpc
         await realtimeAdmission.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (Volatile.Read(ref stopping) || realtime.ContainsKey(id))
-                throw Invalid("Thread already has a realtime binding or host is draining.");
-            if (realtime.Count >= maximumConcurrentTurns) throw Invalid("Native realtime capacity exhausted.");
+            if (Volatile.Read(ref stopping)) throw Invalid("Native realtime host is draining.");
+            if (!realtime.TryGetValue(id, out var previous) && realtime.Count >= maximumConcurrentTurns)
+                throw Invalid("Native realtime capacity exhausted.");
             RequireNoArchiveTransition(id);
             var request = RealtimeStart(CodexThreadStore.RequireUnarchived(await store.ReadAsync(id, ct).ConfigureAwait(false)), p);
+            if (previous is not null)
+            {
+                // An explicit, unused identity distinguishes a replacement from a retry.
+                // Neither an observer nor a provider-owned call can be hung up by start.
+                if (!request.CoordinatorOptions.DirectAudio ||
+                    previous.Binding.Coordinator.TransportKind != CodexRealtimeTransportKind.DirectWebSocket ||
+                    request.SessionOptions.SessionId is not { } replacement ||
+                    request.Thread.RealtimeSessions?.Any(session => session.SessionId == replacement) == true)
+                    throw Invalid("Replacing a direct realtime session requires a new explicit session identity.");
+                await FinishRealtimeAsync(id, previous, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                if (Volatile.Read(ref stopping)) throw Invalid("Native realtime host is draining.");
+                RequireNoArchiveTransition(id);
+                // End commits the transcript tail and advances the revision used by the factory.
+                request = RealtimeStart(CodexThreadStore.RequireUnarchived(await store.ReadAsync(id, ct).ConfigureAwait(false)), p);
+            }
             var binding = await factory(request, ct).ConfigureAwait(false);
             var coordinator = binding.Coordinator;
             var expectedKind = request.CoordinatorOptions.DirectAudio
@@ -274,24 +291,29 @@ public sealed partial class CodexThreadRpc
     }
 
     private VoiceRun Voice(JsonElement p) => realtime.TryGetValue(Id(p, "threadId"), out var run)
-        ? run : throw Invalid("Thread has no native realtime binding.");
+        && Volatile.Read(ref run.StopRequested) == 0 && run.Pump?.IsCompleted != true
+        ? run : throw Invalid("conversation is not running");
 
     private JsonElement AppendRealtimeAudio(JsonElement p)
     {
         ValidateFields(p, ["threadId", "audio"]);
         var run = Voice(p);
+        if (run.Binding.Coordinator.TransportKind != CodexRealtimeTransportKind.DirectWebSocket)
+            throw Invalid("WebRTC audio must be sent through the media transport.");
         if (!p.TryGetProperty("audio", out var audio) || audio.ValueKind != JsonValueKind.Object) throw Invalid("Audio is required.");
         ValidateFields(audio, ["data", "itemId", "numChannels", "sampleRate", "samplesPerChannel"]);
-        if (!audio.TryGetProperty("sampleRate", out var rate) || !rate.TryGetInt32(out var hz) || hz != 24000 ||
-            !audio.TryGetProperty("numChannels", out var count) || !count.TryGetInt32(out var channels) || channels != 1)
+        if (!audio.TryGetProperty("sampleRate", out var rate) || rate.ValueKind != JsonValueKind.Number || !rate.TryGetInt32(out var hz) || hz != 24000 ||
+            !audio.TryGetProperty("numChannels", out var count) || count.ValueKind != JsonValueKind.Number || !count.TryGetInt32(out var channels) || channels != 1)
             throw Invalid("Direct audio requires 24kHz mono PCM16.");
         var encoded = Text(audio, "data") ?? throw Invalid("Audio data is required.");
         if (encoded.Length > 90_000) throw Invalid("Audio frame exceeds bound.");
         byte[] bytes;
         try { bytes = Convert.FromBase64String(encoded); }
         catch (FormatException) { throw Invalid("Audio is not valid base64."); }
+        if (bytes.Length is 0 or > 65536 || bytes.Length % 2 != 0)
+            throw Invalid("A bounded PCM16 frame is required.");
         if (audio.TryGetProperty("samplesPerChannel", out var samples) && samples.ValueKind != JsonValueKind.Null &&
-            (!samples.TryGetUInt32(out var sampleCount) || sampleCount != bytes.Length / 2))
+            (samples.ValueKind != JsonValueKind.Number || !samples.TryGetUInt32(out var sampleCount) || sampleCount != bytes.Length / 2))
             throw Invalid("Audio sample count does not match PCM16 data.");
         if (!run.Binding.Coordinator.TryAppendAudio(bytes)) throw Invalid("Realtime audio queue is full or not running.");
         return Json("{}");
@@ -315,19 +337,27 @@ public sealed partial class CodexThreadRpc
         await realtimeAdmission.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var run = Voice(p);
-            ct.ThrowIfCancellationRequested();
-            Volatile.Write(ref run.StopRequested, 1);
-            var ended = await run.Binding.Coordinator.EndAsync(run.EndId, run.Binding.EndProvider, ct).ConfigureAwait(false);
-            if (ended != CodexRealtimeLifecycleStatus.Ended)
-                throw Invalid("Realtime history recovery required before acknowledging stop.");
-            ReconcileRealtimeNotices(await store.ReadAsync(id, CancellationToken.None).ConfigureAwait(false));
-            await FlushRealtimeNoticesAsync(id, ct).ConfigureAwait(false);
-            realtime.TryRemove(id, out _);
-            await run.Binding.Coordinator.DisposeAsync().ConfigureAwait(false);
+            if (!realtime.TryGetValue(id, out var run)) throw Invalid("conversation is not running");
+            await FinishRealtimeAsync(id, run, ct).ConfigureAwait(false);
             return Json("{}");
         }
         finally { realtimeAdmission.Release(); }
+    }
+
+    // The admission lock serializes explicit stops and replacements. Retain the run
+    // and its original operation ID on uncertain outcomes so a retry can reconcile.
+    private async Task FinishRealtimeAsync(Guid id, VoiceRun run, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Volatile.Write(ref run.StopRequested, 1);
+        var ended = await run.Binding.Coordinator.EndAsync(run.EndId, run.Binding.EndProvider, ct).ConfigureAwait(false);
+        if (ended != CodexRealtimeLifecycleStatus.Ended)
+            throw Invalid("Realtime history recovery required before acknowledging stop.");
+        ReconcileRealtimeNotices(await store.ReadAsync(id, CancellationToken.None).ConfigureAwait(false));
+        await FlushRealtimeNoticesAsync(id, ct).ConfigureAwait(false);
+        if (run.Pump is { } pump) await pump.WaitAsync(ct).ConfigureAwait(false);
+        await run.Binding.Coordinator.DisposeAsync().ConfigureAwait(false);
+        realtime.TryRemove(id, out _);
     }
 
     private async Task DrainRealtimeAsync(CancellationToken ct)

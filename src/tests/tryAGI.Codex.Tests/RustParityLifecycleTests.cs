@@ -159,6 +159,124 @@ public sealed class RustParityLifecycleTests
         }
     }
 
+    // core/tests/suite/realtime_conversation.rs: conversation_audio_before_start_emits_error,
+    // conversation_text_before_start_emits_error and conversation_second_start_replaces_runtime.
+    [Theory]
+    [InlineData("appendAudio")]
+    [InlineData("appendText")]
+    [InlineData("appendSpeech")]
+    public async Task InputBeforeStartFailsWithoutOpeningTransport(string method)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new CodexThreadStore(new MemoryStorage(), "fixture-account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Parse("{}"), ct);
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Parse("{}"), (_, _, _) => throw new InvalidOperationException(), (_, _) => Task.CompletedTask);
+        rpc.EnableRealtime((_, _) => throw new InvalidOperationException("Unexpected transport."));
+        try
+        {
+            var input = method == "appendAudio"
+                ? Parse($$"""{"threadId":"{{thread.Id}}","audio":{"data":"AAA=","sampleRate":24000,"numChannels":1} }""")
+                : Parse($$"""{"threadId":"{{thread.Id}}","text":"hello"}""");
+            var error = await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+                rpc.InvokeAsync("thread/realtime/" + method, input, ct));
+            Assert.Equal(-32602, error.Code);
+            Assert.Equal("conversation is not running", error.Message);
+            Assert.Equal(thread.Revision, (await store.ReadAsync(thread.Id, ct)).Revision);
+        }
+        finally { await rpc.StopAsync(ct); }
+    }
+
+    [Fact]
+    public async Task SecondDirectStartDrainsOldSessionBeforeRoutingAudioToReplacement()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        var ct = deadline.Token;
+        var store = new CodexThreadStore(new MemoryStorage(), "fixture-account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Parse("{}"), ct);
+        using var first = new DirectRealtimeTestSocket
+        {
+            FinalObservation = """{"type":"input_transcript.added","item":{"text":"prior tail"}}""",
+        };
+        using var second = new DirectRealtimeTestSocket();
+        var events = Channel.CreateUnbounded<string>();
+        var agent = new CodexThreadAgent(store, new NoNetworkCredentials(), new SyntheticBudget());
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Parse("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected inference."),
+            (name, body) =>
+            {
+                if (name == "thread/realtime/started") events.Writer.TryWrite(body.GetProperty("realtimeSessionId").GetString() ?? "");
+                if (name is "thread/realtime/closed" or "thread/realtime/error") events.Writer.TryWrite(name);
+                return Task.CompletedTask;
+            });
+        var opened = 0;
+        rpc.EnableRealtime(async (request, token) =>
+        {
+            var session = request.SessionOptions.SessionId ?? throw new InvalidOperationException();
+            var socket = session == "old" ? first : second;
+            if (session == "new")
+            {
+                Assert.Equal(1, first.Disposals);
+                var ended = Assert.Single(request.Thread.RealtimeSessions ?? []);
+                Assert.Equal("ended", ended.State);
+                Assert.NotNull(ended.History);
+                Assert.Equal("prior tail", Assert.Single(ended.History.Frames).Text);
+            }
+            await store.CreateDirectRealtimeSessionAsync(thread.Id, request.Thread.Revision, session, "v3", "owner", token);
+            opened++;
+            socket.Incoming.Writer.TryWrite("""{"type":"session.started","session":{"id":"provider"}}""");
+            var controller = CodexRealtimeSessionController.CreateDirect(store, thread.Id, session, "owner",
+                (_, cancel) => CodexClient.InitializeDirectRealtimeWebSocketAsync(socket, request.SessionOptions, cancellationToken: cancel));
+            return new CodexNativeRealtimeBinding(new CodexRealtimeCoordinator(store, agent, rpc, controller,
+                thread.Id, session, "owner", "fixture-account", _ => throw new InvalidOperationException(),
+                (_, _) => throw new InvalidOperationException(), request.CoordinatorOptions));
+        });
+        Task<JsonElement> Start(string session) => rpc.InvokeAsync("thread/realtime/start",
+            Parse($$"""{"threadId":"{{thread.Id}}","realtimeSessionId":"{{session}}","version":"v3","outputModality":"audio"}"""), ct);
+        Task<JsonElement> Audio(string frame) => rpc.InvokeAsync("thread/realtime/appendAudio",
+            Parse($$"""{"threadId":"{{thread.Id}}","audio":{{frame}} }"""), ct);
+        try
+        {
+            await Start("old");
+            Assert.Equal("old", await events.Reader.ReadAsync(ct));
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => Start("old"));
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => Start("invalid/session"));
+            foreach (var frame in new[]
+            {
+                """{"data":"AAA=","sampleRate":"24000","numChannels":1}""",
+                """{"data":"AAA=","sampleRate":24000,"numChannels":false}""",
+                """{"data":"AAA=","sampleRate":24000,"numChannels":1,"samplesPerChannel":"1"}""",
+                """{"data":"AQ==","sampleRate":24000,"numChannels":1}""",
+                """{"data":"","sampleRate":24000,"numChannels":1}""",
+                """{"data":"AAA=","sampleRate":24000,"numChannels":1,"samplesPerChannel":2}""",
+            })
+                Assert.Equal(-32602, (await Assert.ThrowsAsync<CodexThreadRpcException>(() => Audio(frame))).Code);
+            Assert.Equal(0, first.CloseCommands);
+            Assert.Equal(1, opened);
+            await Start("new");
+            Assert.Equal("thread/realtime/closed", await events.Reader.ReadAsync(ct));
+            Assert.Equal("new", await events.Reader.ReadAsync(ct));
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => Start("old"));
+            await Audio("""{"data":"AQI=","sampleRate":24000,"numChannels":1,"samplesPerChannel":1}""");
+            string sent;
+            do { sent = await second.Outgoing.Reader.ReadAsync(ct); }
+            while (!sent.Contains("input_audio.append", StringComparison.Ordinal));
+            Assert.Contains("AQI=", sent);
+            Assert.Equal(2, opened);
+            await rpc.InvokeAsync("thread/realtime/stop", Parse($$"""{"threadId":"{{thread.Id}}"}"""), ct);
+            Assert.Equal("thread/realtime/closed", await events.Reader.ReadAsync(ct));
+            Assert.Equal(1, second.CloseCommands);
+            Assert.Equal(1, second.Disposals);
+            Assert.All((await store.ReadAsync(thread.Id, ct)).RealtimeSessions ?? [], s => Assert.Equal("ended", s.State));
+        }
+        finally
+        {
+            using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await rpc.StopAsync(cleanup.Token);
+        }
+    }
+
     private sealed class MemoryStorage : ICodexThreadStorage
     {
         private readonly object gate = new();
