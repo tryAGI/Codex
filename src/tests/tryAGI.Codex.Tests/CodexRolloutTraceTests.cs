@@ -181,4 +181,80 @@ public sealed class CodexRolloutTraceTests
         Assert.Equal("first", trace.History[1].InferenceId);
         Assert.True(encoded.CanRead);
     }
+
+    private const string Turn = """{"type":"codex_turn_started","thread_id":"root","codex_turn_id":"turn"}""";
+    private const string Finished = """{"type":"codex_turn_ended","codex_turn_id":"turn","status":"completed"}""";
+    private static string Sample => Start.Insert(1, "\"codex_turn_id\":\"turn\",");
+
+    [Theory]
+    [InlineData("completed", "inference_cancelled")]
+    [InlineData("cancelled", "inference_cancelled")]
+    [InlineData("aborted", "inference_aborted")]
+    [InlineData("failed", "inference_failed")]
+    public void CloseAtTurnBoundaryPreservingLateServerEvidence(string status, string phase)
+    {
+        var trace = Read(Turn, Sample, Finished.Replace("completed", status, StringComparison.Ordinal), End);
+        var attempt = Assert.Single(trace.Attempts);
+        Assert.True(attempt.ClosedByTurn);
+        Assert.Equal(phase, attempt.Diagnostic.Phase);
+        Assert.Equal(1d, attempt.Diagnostic.ElapsedMilliseconds);
+        Assert.Equal("turn", attempt.TurnId);
+        Assert.Equal("remote", attempt.Diagnostic.UpstreamRequestId);
+        Assert.Equal("answer", Assert.Single(attempt.OutputIds));
+    }
+
+    [Fact]
+    public void ClosingTurnLeavesAlreadyCompletedCallIntact()
+    {
+        var trace = Read(Turn, Sample, End, Sample.Replace("first", "retry", StringComparison.Ordinal), Finished);
+        Assert.False(trace.Attempts[0].ClosedByTurn);
+        Assert.True(trace.Attempts[1].ClosedByTurn);
+        Assert.Equal("inference_completed", trace.Attempts[0].Diagnostic.Phase);
+    }
+
+    [Fact]
+    public void TurnCannotOwnAnotherThreadsCall() =>
+        Assert.Throws<InvalidDataException>(() => CodexRolloutTrace.Read(Json(Manifest), [Event(1, Begin), Event(2, Turn.Replace("root", "other", StringComparison.Ordinal), "other"), Event(3, Sample)], Bodies()));
+
+    [Fact]
+    public void UnknownTurnRejected() => Assert.Throws<InvalidDataException>(() => Read(Sample));
+
+    [Fact]
+    public void EndedTurnRejected() => Assert.Throws<InvalidDataException>(() => Read(Turn, Finished, Sample));
+
+    [Fact]
+    public void RepeatedTurnEndRejected() => Assert.Throws<InvalidDataException>(() => Read(Turn, Finished, Finished));
+
+    [Theory]
+    [InlineData("omitted")]
+    [InlineData("truncated")]
+    public void CappedReceiptPreservesAcceptance(string status)
+    {
+        var capped = Tool.Replace("\"raw_payload_id\":\"tool\"",
+            "\"raw_payload_id\":\"missing\",\"capture\":{\"status\":\"" + status + "\"}", StringComparison.Ordinal);
+        var item = Assert.Single(Read(capped).History);
+        Assert.Equal("out", item.ItemId);
+        Assert.Equal(2UL, item.AcceptedAt);
+    }
+
+    [Fact]
+    public void WarmupSuppliesActualPrefillInsteadOfEmptyDelta()
+    {
+        var bodies = Bodies();
+        bodies["delta"] = Json("""{"input":[]}""");
+        var call = Start.Replace("\"q\"", "\"delta\"", StringComparison.Ordinal)
+            .Insert(1, "\"warmup_context_payload\":{\"raw_payload_id\":\"q\"},");
+        var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(call), bodies);
+        Assert.Equal("question", Assert.Single(Assert.Single(trace.Attempts).InputIds));
+    }
+
+    [Fact]
+    public void RequestOrderRemainsIndependentOfReceiptOrder()
+    {
+        var bodies = Bodies();
+        bodies["q"] = Json("""{"input":[{"id":"a","type":"message"},{"id":"out","type":"function_call_output"}]}""");
+        var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(Tool, Start), bodies);
+        Assert.Equal(new[] { "a", "out" }, Assert.Single(trace.Attempts).InputIds);
+        Assert.Equal("out", trace.History[0].ItemId);
+    }
 }

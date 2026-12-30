@@ -28,6 +28,12 @@ public sealed record CodexTraceHistoryItem(string ThreadId, int Generation, stri
 public sealed record CodexTraceInference(string ThreadId, int Generation,
     CodexResponseDiagnostic Diagnostic, IReadOnlyList<string> OutputIds)
 {
+    /// <summary>Turn identity at dispatch, if recorded.</summary>
+    public string? TurnId { get; init; }
+    /// <summary>Identified prefill in request order, including inherited items.</summary>
+    public IReadOnlyList<string> InputIds { get; init; } = [];
+    /// <summary>True if a turn boundary closed this attempt before transport completion.</summary>
+    public bool ClosedByTurn { get; init; }
     /// <inheritdoc/>
     public override string ToString() => nameof(CodexTraceInference);
 }
@@ -171,6 +177,10 @@ public sealed class CodexRolloutTrace
         var generations = new Dictionary<string, int>(StringComparer.Ordinal);
         var starts = new Dictionary<string, Start>(StringComparer.Ordinal);
         var attempts = new Dictionary<string, CodexTraceInference>(StringComparer.Ordinal);
+        var turns = new Dictionary<string, string>(StringComparer.Ordinal);
+        var pending = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var ended = new HashSet<string>(StringComparer.Ordinal);
+        var terminal = new HashSet<string>(StringComparer.Ordinal);
         var history = new Dictionary<Key, CodexTraceHistoryItem>();
         var order = new List<Key>();
         var outputs = new Dictionary<Key, string?>();
@@ -183,7 +193,7 @@ public sealed class CodexRolloutTrace
         JsonElement Body(JsonElement payload, string name)
         {
             var reference = Field(payload, name);
-            CheckComplete(reference);
+            Check(IsComplete(reference));
             return resolve(reference);
         }
 
@@ -243,12 +253,54 @@ public sealed class CodexRolloutTrace
                 case "recording_completed":
                     completed = true;
                     break;
+                case "codex_turn_started":
+                {
+                    var turn = Id(payload, "codex_turn_id");
+                    var thread = Id(payload, "thread_id");
+                    Check((context is null || context == thread) && turns.TryAdd(turn, thread));
+                    pending.Add(turn, new(StringComparer.Ordinal));
+                    break;
+                }
+                case "codex_turn_ended":
+                {
+                    var turn = Id(payload, "codex_turn_id");
+                    Check(turns.TryGetValue(turn, out var thread) && (context is null || context == thread));
+                    var phase = Id(payload, "status") switch
+                    {
+                        "running" => null,
+                        "completed" or "cancelled" => "inference_cancelled",
+                        "failed" => "inference_failed",
+                        "aborted" => "inference_aborted",
+                        _ => throw Invalid(),
+                    };
+                    if (phase is null) break;
+                    Check(ended.Add(turn));
+                    foreach (var key in pending[turn])
+                    {
+                        var attempt = attempts[key];
+                        attempts[key] = attempt with
+                        {
+                            ClosedByTurn = true,
+                            Diagnostic = attempt.Diagnostic with
+                            {
+                                Phase = phase,
+                                ElapsedMilliseconds = Math.Max(0, (double)time - starts[key].Time),
+                            },
+                        };
+                    }
+                    pending.Remove(turn);
+                    break;
+                }
                 case "history_item_accepted":
                 {
                     var thread = context ?? throw Invalid();
                     var id = Id(payload, "item_id");
-                    if (payload.TryGetProperty("tool_output_payload", out var tool) && tool.ValueKind != JsonValueKind.Null)
-                        Check(Id(Body(payload, "tool_output_payload"), "id") == id);
+                    foreach (var field in new[] { "agent_message_payload", "tool_output_payload" })
+                    {
+                        if (!payload.TryGetProperty(field, out var receipt) || receipt.ValueKind == JsonValueKind.Null) continue;
+                        if (IsComplete(receipt)) Check(Id(Body(payload, field), "id") == id);
+                        break;
+                    }
                     Observe(thread, generations.GetValueOrDefault(thread), id, true, Optional(payload, "source_tool_call_id"));
                     break;
                 }
@@ -272,7 +324,16 @@ public sealed class CodexRolloutTrace
                     var generation = generations.GetValueOrDefault(thread);
                     var call = Id(payload, "inference_call_id");
                     Check(starts.TryAdd(call, new(thread, generation, time, sequence)));
-                    var request = Body(payload, "request_payload");
+                    var turn = Optional(payload, "codex_turn_id");
+                    if (turn is not null)
+                    {
+                        Check(turns.TryGetValue(turn, out var owner) && owner == thread && !ended.Contains(turn));
+                        Check(Optional(entry, "codex_turn_id") is not { } envelopeTurn || envelopeTurn == turn);
+                        pending[turn].Add(call);
+                    }
+                    var warm = payload.TryGetProperty("warmup_context_payload", out var warmup) &&
+                        warmup.ValueKind != JsonValueKind.Null;
+                    var request = Body(payload, warm ? "warmup_context_payload" : "request_payload");
                     var stripped = new Dictionary<int, string>();
                     if (payload.TryGetProperty("stripped_tool_output_ids", out var pairs))
                     {
@@ -285,9 +346,13 @@ public sealed class CodexRolloutTrace
                         }
                     }
                     var input = Field(request, "input");
-                    foreach (var id in ItemIds(input, stripped)) Observe(thread, generation, id);
-                    var count = input.GetArrayLength();
-                    attempts.Add(call, new(thread, generation, new(kind, call, 0) { InputItems = count }, []));
+                    var inputs = ItemIds(input, stripped).ToArray();
+                    foreach (var id in inputs) Observe(thread, generation, id);
+                    attempts.Add(call, new(thread, generation, new(kind, call, 0) { InputItems = input.GetArrayLength() }, [])
+                    {
+                        TurnId = turn,
+                        InputIds = Array.AsReadOnly(inputs),
+                    });
                     break;
                 }
                 case "inference_completed":
@@ -297,7 +362,8 @@ public sealed class CodexRolloutTrace
                     var call = Id(payload, "inference_call_id");
                     if (!starts.TryGetValue(call, out var start)) throw Invalid();
                     var attempt = attempts[call];
-                    Check((context is null || context == start.Thread) && attempt.Diagnostic.Phase == "inference_started");
+                    Check((context is null || context == start.Thread) && terminal.Add(call));
+                    if (attempt.TurnId is { } turn && pending.TryGetValue(turn, out var active)) active.Remove(call);
                     var field = kind == "inference_completed" ? "response_payload" : "partial_response_payload";
                     var ids = new List<string>();
                     if (kind == "inference_completed" ||
@@ -315,8 +381,9 @@ public sealed class CodexRolloutTrace
                         OutputIds = ids.AsReadOnly(),
                         Diagnostic = attempt.Diagnostic with
                         {
-                            Phase = kind,
-                            ElapsedMilliseconds = Math.Max(0, (double)time - start.Time),
+                            Phase = attempt.ClosedByTurn ? attempt.Diagnostic.Phase : kind,
+                            ElapsedMilliseconds = attempt.ClosedByTurn
+                                ? attempt.Diagnostic.ElapsedMilliseconds : Math.Max(0, (double)time - start.Time),
                             ResponseId = Optional(payload, "response_id"),
                             UpstreamRequestId = Optional(payload, "upstream_request_id"),
                         },
@@ -342,13 +409,20 @@ public sealed class CodexRolloutTrace
         };
     }
 
-    private static void CheckComplete(JsonElement reference)
+    private static bool IsComplete(JsonElement reference)
     {
         Check(reference.ValueKind == JsonValueKind.Object);
-        if (reference.TryGetProperty("capture", out var capture)) Check(Id(capture, "status") == "complete");
-        if (!reference.TryGetProperty("parts", out var parts)) return;
+        if (reference.TryGetProperty("capture", out var capture))
+        {
+            var status = Id(capture, "status");
+            if (status is "truncated" or "omitted") return false;
+            Check(status == "complete");
+        }
+        if (!reference.TryGetProperty("parts", out var parts)) return true;
         Check(parts.ValueKind == JsonValueKind.Array);
-        foreach (var part in parts.EnumerateArray()) CheckComplete(part);
+        foreach (var part in parts.EnumerateArray())
+            if (!IsComplete(part)) return false;
+        return true;
     }
 
     private static JsonElement Field(JsonElement obj, string key) =>
