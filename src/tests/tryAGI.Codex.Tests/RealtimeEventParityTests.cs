@@ -134,6 +134,164 @@ public sealed class RealtimeEventParityTests
         Assert.True(transcript.ReplaceFinalText);
     }
 
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_session_updated_event
+    [Fact]
+    public void RustParseSessionUpdatedEvent()
+    {
+        var item = Event("v1", """{"type":"session.updated","session":{"id":"sess_123","instructions":"backend prompt"}}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeSessionReceipt("sess_123", "backend prompt", null), item.Session);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_conversation_item_added_event
+    [Fact]
+    public void RustParseConversationItemAddedEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.item.added","item":{"type":"message","seq":7}}""");
+        Assert.True(item.RecognizedByRust);
+        var message = Assert.IsType<CodexRealtimeConversationItem>(item.ConversationItem);
+        Assert.False(message.Done);
+        Assert.True(JsonElement.DeepEquals(item.Payload.GetProperty("item"), message.Item));
+        Assert.Null(message.Id);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_conversation_item_done_event
+    [Fact]
+    public void RustParseConversationItemDoneEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.item.done","item":{"id":"item_123","type":"message"}}""");
+        Assert.True(item.RecognizedByRust);
+        var message = Assert.IsType<CodexRealtimeConversationItem>(item.ConversationItem);
+        Assert.True(message.Done);
+        Assert.True(JsonElement.DeepEquals(item.Payload.GetProperty("item"), message.Item));
+        Assert.Equal("item_123", message.Id);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_handoff_requested_event
+    [Fact]
+    public void RustParseHandoffRequestedEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.handoff.requested","handoff_id":"handoff_123","item_id":"item_123","input_transcript":"delegate this"}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeHandoff("handoff_123", "item_123", "delegate this"), item.Handoff);
+        Assert.Equal(new CodexDelegation("handoff_123", "delegate this"), item.Delegation);
+        Assert.Null(item.Noop);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_v1_item_done_output_text_event
+    [Fact]
+    public void RustParseV1ItemDoneOutputTextEvent()
+    {
+        var item = Event("v1", """{"type":"conversation.item.done","item":{"id":"item_output_1","type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"},{"type":"output_text","text":" world"}]}}""");
+        Assert.True(item.RecognizedByRust);
+        var message = Assert.IsType<CodexRealtimeConversationItem>(item.ConversationItem);
+        Assert.True(message.Done);
+        Assert.True(JsonElement.DeepEquals(item.Payload.GetProperty("item"), message.Item));
+        Assert.Equal("item_output_1", message.Id);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_handoff_tool_call_event
+    [Fact]
+    public void RustParseRealtimeV2HandoffToolCallEvent()
+    {
+        var item = Event("v2", """{"type":"conversation.item.done","item":{"id":"item_123","type":"function_call","name":"background_agent","call_id":"call_123","arguments":"{\"prompt\":\"delegate this\"}"}}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeHandoff("call_123", "item_123", "delegate this"), item.Handoff);
+        Assert.Equal(new CodexDelegation("call_123", "delegate this"), item.Delegation);
+        Assert.Null(item.Noop);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_noop_tool_call_event
+    [Fact]
+    public void RustParseRealtimeV2NoopToolCallEvent()
+    {
+        var item = Event("v2", """{"type":"conversation.item.done","item":{"id":"item_silent","type":"function_call","name":"remain_silent","call_id":"call_silent","arguments":"{}"}}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeNoop("call_silent", "item_silent"), item.Noop);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_conversation_item_created_event
+    [Fact]
+    public void RustParseRealtimeV2ConversationItemCreatedEvent()
+    {
+        var item = Event("v2", """{"type":"conversation.item.created","item":{"type":"message","role":"user"}}""");
+        Assert.True(item.RecognizedByRust);
+        var message = Assert.IsType<CodexRealtimeConversationItem>(item.ConversationItem);
+        Assert.False(message.Done);
+        Assert.True(JsonElement.DeepEquals(item.Payload.GetProperty("item"), message.Item));
+        Assert.Null(message.Id);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_item_done_output_text_event
+    [Fact]
+    public void RustParseRealtimeV2ItemDoneOutputTextEvent()
+    {
+        var item = Event("v2", """{"type":"conversation.item.done","item":{"id":"item_output_1","type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"},{"type":"output_text","text":" world"}]}}""");
+        Assert.True(item.RecognizedByRust);
+        var message = Assert.IsType<CodexRealtimeConversationItem>(item.ConversationItem);
+        Assert.True(message.Done);
+        Assert.True(JsonElement.DeepEquals(item.Payload.GetProperty("item"), message.Item));
+        Assert.Equal("item_output_1", message.Id);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_speech_started_event
+    [Fact]
+    public void RustParseRealtimeV2SpeechStartedEvent()
+    {
+        var item = Event("v2", """{"type":"input_audio_buffer.speech_started","item_id":"item_input_1"}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeSpeechStarted("item_input_1", null), item.SpeechStarted);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_response_cancelled_event
+    [Fact]
+    public void RustParseRealtimeV2ResponseCancelledEvent()
+    {
+        var item = Event("v2", """{"type":"response.cancelled","response":{"id":"resp_cancelled_1"}}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeResponseReceipt("response.cancelled", "resp_cancelled_1", null), item.Response);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_response_done_event
+    [Fact]
+    public void RustParseRealtimeV2ResponseDoneEvent()
+    {
+        var item = Event("v2", """{"type":"response.done","response":{"output":[{"id":"item_123","type":"function_call","name":"background_agent","call_id":"call_123","arguments":"{\"prompt\":\"delegate from done\"}"}]}}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeResponseReceipt("response.done", null, null), item.Response);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
+    // codex-api/src/endpoint/realtime_websocket/methods.rs::parse_realtime_v2_response_created_event
+    [Fact]
+    public void RustParseRealtimeV2ResponseCreatedEvent()
+    {
+        var item = Event("v2", """{"type":"response.created","response":{"id":"resp_created_1"}}""");
+        Assert.True(item.RecognizedByRust);
+        Assert.Equal(new CodexRealtimeResponseReceipt("response.created", "resp_created_1", null), item.Response);
+        Assert.Null(item.Handoff);
+        Assert.Null(item.Delegation);
+    }
+
     private static CodexLiveDecisionPolicy DecisionPolicy()
         => new("trigger_1", new("session.input_transcript.delta",
             [new("route", "Select a route.", ["reasoning", "speech", "none"]),
