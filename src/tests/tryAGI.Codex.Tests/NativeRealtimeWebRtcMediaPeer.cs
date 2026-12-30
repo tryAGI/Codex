@@ -219,15 +219,7 @@ internal sealed class NativeRealtimeWebRtcMediaPeer : IAsyncDisposable
         // Stop application reads before the SCTP owner disposes its channels.
         // A remote graceful close may race this local shutdown.
         await lifetime.CancelAsync();
-        try { await peer.CloseAsync(ct); }
-        catch (InvalidOperationException error) when (
-            error.Message == "SCTP is not established." && !ct.IsCancellationRequested &&
-            peer.State == PeerConnectionState.Closed &&
-            peer.Completion.IsCompletedSuccessfully && peer.Completion.Result is null)
-        {
-            // The remote SCTP shutdown can win between IsConnected and RequireReady.
-            // PeerConnection.CloseAsync has already awaited disposal in its finally.
-        }
+        await peer.CloseAsync(ct);
         ct.ThrowIfCancellationRequested();
         if (await peer.Completion.WaitAsync(ct) is not null || peer.GetDiagnostics().DroppedAudioPackets != 0)
             throw new IOException("Native WebRTC did not close cleanly.");
