@@ -423,9 +423,27 @@ public sealed class RealtimeSessionControllerTests
     }
 
     [Fact]
+    public async Task RejectedHandoffWithoutSpeechCannotBecomeCarryover()
+    {
+        var (_, store, thread, attachment) = await RealtimeHistoryTests.Setup();
+        thread = await RealtimeHistoryTests.Observe(store, thread, attachment, "handoff",
+            """{"type":"delegation.created","item":{"id":"pending","type":"delegation","target":"client","content":[{"type":"input_text","text":"task only"}]}}""");
+        var detached = await store.DetachRealtimeSessionAsync(thread.Id, thread.Revision, "session", "owner", attachment, Ct);
+        var end = await store.BeginRealtimeEndAsync(thread.Id, detached.Revision, "session", "owner", null, Guid.NewGuid(), Ct);
+        var history = RealtimeHistoryTests.Session(end.Thread).History;
+        Assert.NotNull(history);
+        Assert.Equal("rejected", Assert.Single(history.Handoffs).State);
+        Assert.Empty(history.Frames);
+        Assert.Empty(history.Carryover);
+        Assert.Empty(end.Thread.Turns);
+    }
+
+    [Fact]
     public async Task CleanDetachRetiresPendingHandoffWithoutDiscardingSpeech()
     {
         var (_, store, thread, attachment) = await RealtimeHistoryTests.Setup();
+        thread = await RealtimeHistoryTests.Observe(store, thread, attachment, "speech",
+            """{"type":"input_transcript.added","item":{"text":"keep this"}}""");
         thread = await RealtimeHistoryTests.Observe(store, thread, attachment, "handoff",
             """{"type":"delegation.created","item":{"id":"pending","type":"delegation","target":"client","content":[{"type":"input_text","text":"keep this"}]}}""");
         var detached = await store.DetachRealtimeSessionAsync(thread.Id, thread.Revision, "session", "owner", attachment, Ct);
@@ -582,6 +600,8 @@ public sealed class RealtimeSessionControllerTests
         Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await controller.AttachAsync(Ct));
         var attached = await store.ReadAsync(thread.Id, Ct);
         var attachment = Assert.Single(factory.Requests).AttachmentId;
+        attached = await RealtimeHistoryTests.Observe(store, attached, attachment, "speech",
+            """{"type":"input_transcript.added","item":{"text":"save my speech"}}""");
         await RealtimeHistoryTests.Observe(store, attached, attachment, "handoff",
             """{"type":"delegation.created","item":{"id":"pending","type":"delegation","target":"client","content":[{"type":"input_text","text":"save my speech"}]}}""");
         var effects = 0;

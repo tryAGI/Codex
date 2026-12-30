@@ -22,6 +22,67 @@ public sealed class RustParityPresentationTests
         return (store, thread, attachment);
     }
 
+    [Theory]
+    [InlineData("assistant", "user")]
+    [InlineData("user", "assistant")]
+    public async Task ClosePreservesFirstActivityOrderForBothSpeakers(string first, string second)
+    {
+        var (store, thread, attachment) = await StartLegacyAsync();
+        foreach (var role in new[] { first, second })
+        {
+            var kind = role == "assistant" ? "response.output_audio_transcript.delta" :
+                "conversation.item.input_audio_transcription.delta";
+            var source = RealtimeHistoryTests.Event($$"""{"type":"{{kind}}","delta":"{{role}} speech"}""") with { Protocol = "v2" };
+            thread = (await store.RecordRealtimeObservationAsync(thread.Id, thread.Revision, "voice-1", "owner",
+                attachment, role, source, Ct)).Thread;
+        }
+        var end = Guid.NewGuid();
+        thread = (await store.BeginRealtimeEndAsync(thread.Id, thread.Revision, "voice-1", "owner", attachment, end, Ct)).Thread;
+        await store.CompleteRealtimeEndAsync(thread.Id, thread.Revision, "voice-1", "owner", end, Ct);
+        var segments = Timeline(await store.ReadAsync(thread.Id, Ct)).Where(item => Type(item) == "transcriptSegment").ToArray();
+        Assert.Equal(new[] { first, second }, segments.Select(s => (string?)s["role"]));
+        Assert.Equal(new[] { first + " speech", second + " speech" }, segments.Select(s => (string?)s["text"]));
+    }
+
+    [Theory]
+    [InlineData("v2")]
+    [InlineData("v3")]
+    public async Task HandoffOnlyContextHasNoSpeechOrSourceEvenAfterRestart(string protocol)
+    {
+        var storage = new RealtimeHistoryTests.Storage();
+        var store = new CodexThreadStore(storage, "account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Json("{}"), Ct);
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "rtc_voice", protocol, "owner", Ct);
+        thread = await store.ConfigureRealtimeHistoryAsync(thread.Id, thread.Revision, "voice", "owner",
+            protocol == "v2" ? CodexRealtimeHistoryMode.LegacyFlush : CodexRealtimeHistoryMode.Canonical, Ct);
+        var attachment = Guid.NewGuid();
+        thread = await store.AttachRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "owner", attachment, Ct);
+        var payload = protocol == "v2"
+            ? """{"type":"conversation.item.done","item":{"id":"upstream","type":"function_call","name":"background_agent","call_id":"fallback","arguments":"only available in the handoff"}}"""
+            : """{"type":"delegation.created","item":{"type":"delegation","target":"client","id":"fallback","content":[{"type":"input_text","text":"only available in the handoff"}]}}""";
+        thread = (await store.RecordRealtimeObservationAsync(thread.Id, thread.Revision, "voice", "owner", attachment,
+            "request", RealtimeHistoryTests.Event(payload) with { Protocol = protocol }, Ct)).Thread;
+        var session = RealtimeHistoryTests.Session(thread);
+        var input = CodexThreadStore.PrepareRealtimeHandoffInput(session, "fallback");
+        Assert.NotNull(input);
+        Assert.Contains("<input>only available in the handoff</input>", input.Text);
+        Assert.Contains("<transcript_delta>user: only available in the handoff</transcript_delta>", input.Text);
+        Assert.Empty(input.SourceIds);
+        var accepted = await store.AdmitRealtimeHandoffAsync(thread.Id, thread.Revision, "voice", "owner", attachment,
+            "fallback", Guid.NewGuid(), null, "runner", input.Text, Ct);
+        Assert.True(accepted.Admitted);
+        var restored = await new CodexThreadStore(storage, "account").ReadAsync(thread.Id, Ct);
+        var history = RealtimeHistoryTests.Session(restored).History;
+        Assert.NotNull(history);
+        Assert.Empty(history.Frames);
+        Assert.Empty(Assert.Single(history.Handoffs).FrameIds);
+        var items = Timeline(restored);
+        Assert.DoesNotContain(items, item => Type(item) is "frame" or "transcriptSegment");
+        var receipt = Assert.Single(items, item => Type(item) == "turnInputAccepted");
+        Assert.Equal(input.Text, (string?)receipt["input"]);
+        Assert.Empty(Assert.IsType<JsonArray>(receipt["source_event_ids"]));
+    }
+
     private static JsonElement Call(string id) => Json(new JsonObject
     {
         ["type"] = "function_call", ["id"] = id + "-item", ["call_id"] = id,

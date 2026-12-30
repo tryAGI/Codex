@@ -31,7 +31,12 @@ public sealed record CodexStoredRealtimeHistoryEvent(
     Guid? TurnId = null,
     long? CommitRevision = null,
     CodexStoredRealtimePromotion? Promotion = null,
-    bool? PublishFinalTranscript = null);
+    bool? PublishFinalTranscript = null)
+{
+    /// <summary>New observations distinguish tool-supplied context from observed speech during replay.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SeparateHandoffContext { get; init; }
+}
 
 /// <summary>A reconciled transcript frame, ordered by its first observation rather than final arrival.</summary>
 public sealed record CodexStoredRealtimeFrame(
@@ -58,7 +63,12 @@ public sealed record CodexStoredRealtimeCarryover(
 
 /// <summary>Captured handoff and the exact frames associated with its durable admission.</summary>
 public sealed record CodexStoredRealtimeHandoffCapture(
-    string HandoffId, string InputTranscript, string[] FrameIds, string State, Guid? TurnId = null);
+    string HandoffId, string InputTranscript, string[] FrameIds, string State, Guid? TurnId = null)
+{
+    /// <summary>The tool supplied a context row without a corresponding speech frame.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasContextOnlyInput { get; init; }
+}
 
 /// <summary>Append-only history events plus their validated materialized frame projection.</summary>
 public sealed record CodexStoredRealtimeHistory(
@@ -209,7 +219,8 @@ public sealed partial class CodexThreadStore
                 source.Type, source.Payload.Clone(), source.ReceivedAfterConnectMs,
                 CommitRevision: checked(before.Revision + 1),
                 PublishFinalTranscript: (session.Protocol == "v3" || session.CanonicalLegacySegments) &&
-                    source.Transcript?.Final == true ? true : null);
+                    source.Transcript?.Final == true ? true : null)
+            { SeparateHandoffContext = source.Delegation is not null };
             known.Add(item.Id, item);
             added.Add(item);
             admitted[i] = true;
@@ -597,6 +608,8 @@ public sealed partial class CodexThreadStore
                     var source = new CodexRealtimeEvent(type, payload, elapsed);
                     if (!IsRealtimeHistoryEvent(source)) throw new InvalidDataException("Unexpected realtime history event type.");
                     observed.Add(item.Id, (sequence, item.ObservedAtMs));
+                    if (item.SeparateHandoffContext && source.Delegation is null)
+                        throw new InvalidDataException("Handoff context requires a delegation.");
                     var handoff = accumulator.Observe(source, item.Id);
                     // Presentation completion is distinct from consuming transcript carryover.
                     // Only newly enrolled final observations publish immediately; old snapshots
@@ -615,12 +628,19 @@ public sealed partial class CodexThreadStore
                     }
                     if (handoff is { IsNew: true })
                     {
-                        AddFrames(handoff.Entries, item, handoff.Id);
+                        // CaptureHandoff appends an unobserved tool input only when needed.
+                        // Older journals must retain their original frame IDs and input digests.
+                        var entries = handoff.Entries;
+                        var contextOnly = item.SeparateHandoffContext && entries.Length > 0 &&
+                            entries[^1].Fragments.Length == 0;
+                        if (contextOnly) entries = entries[..^1];
+                        AddFrames(entries, item, handoff.Id);
                         var capturedIds = splitFrames.Where(id => frames[id].Disposition == "pending")
-                            .Concat(handoff.Entries.Select(e => e.Id)).ToArray();
+                            .Concat(entries.Select(e => e.Id)).ToArray();
                         splitFrames.Clear();
                         foreach (var id in capturedIds) frames[id] = frames[id] with { HandoffId = handoff.Id };
-                        if (!handoffs.TryAdd(handoff.Id, new(handoff.Id, handoff.InputTranscript, capturedIds, "pending")))
+                        if (!handoffs.TryAdd(handoff.Id, new(handoff.Id, handoff.InputTranscript, capturedIds, "pending")
+                            { HasContextOnlyInput = contextOnly }))
                             throw new InvalidDataException("Realtime handoff capture identity collided.");
                     }
                     var completed = accumulator.TakeCompleted();

@@ -34,12 +34,16 @@ public sealed partial class CodexThreadStore
         var capture = history.Handoffs.SingleOrDefault(h => h.HandoffId == handoffId)
             ?? throw new InvalidOperationException("Unknown persisted realtime handoff.");
         var frames = history.Frames.ToDictionary(f => f.Id, StringComparer.Ordinal);
-        return CodexRealtimeDelegationInput.FromEntries(capture.InputTranscript,
-            capture.FrameIds.Select(id =>
-            {
-                var frame = frames[id];
-                return new CodexRealtimeDelegationEntry(frame.Id, frame.Role, frame.Text);
-            }).ToArray(), preserveTranscript: history.Mode == CodexRealtimeHistoryMode.Canonical);
+        var entries = new List<CodexRealtimeDelegationEntry>(capture.FrameIds.Length + 1);
+        foreach (var id in capture.FrameIds)
+        {
+            var frame = frames[id];
+            entries.Add(new(frame.Id, frame.Role, frame.Text));
+        }
+        if (capture.HasContextOnlyInput)
+            entries.Add(new(null, "user", capture.InputTranscript.Trim()));
+        return CodexRealtimeDelegationInput.FromEntries(capture.InputTranscript, entries,
+            preserveTranscript: history.Mode == CodexRealtimeHistoryMode.Canonical);
     }
 
     /// <summary>Atomically accept the exact observed handoff into a new or existing turn. A null
