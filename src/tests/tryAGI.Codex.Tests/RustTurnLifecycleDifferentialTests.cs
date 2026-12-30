@@ -65,6 +65,8 @@ internal sealed class RustSyntheticTurnProvider : IAsyncDisposable
 
     internal (string Name, string Arguments)? MemoryTool { get; set; }
 
+    internal string? AssistantText { get; set; }
+
     private string Events(int index)
     {
         var id = $"synthetic-response-{index}";
@@ -74,7 +76,7 @@ internal sealed class RustSyntheticTurnProvider : IAsyncDisposable
             ["status"] = "completed",
             ["content"] = new JsonArray(new JsonObject
             {
-                ["type"] = "output_text", ["text"] = index == 1 ? FirstAnswer : SecondAnswer,
+                ["type"] = "output_text", ["text"] = AssistantText ?? (index == 1 ? FirstAnswer : SecondAnswer),
             }),
         };
         if (Mode == RustSyntheticTurnMode.Tool && index == 1)
@@ -313,7 +315,7 @@ public sealed class RustTurnLifecycleDifferentialTests
         method == "turn/completed" && IsThread(payload, threadId) && TurnId(payload) == turnId;
 
     private static void AssertLifecycle(IReadOnlyList<(string Method, JsonElement Payload)> events,
-        string threadId, string turnId, string answer)
+        string threadId, string turnId, string answer, Action<JsonElement>? checkMessage)
     {
         var relevant = events.Where(e => IsThread(e.Payload, threadId)).ToArray();
         var started = Assert.Single(relevant, e => e.Method == "turn/started" && TurnId(e.Payload) == turnId);
@@ -323,6 +325,7 @@ public sealed class RustTurnLifecycleDifferentialTests
             && e.Payload.TryGetProperty("turnId", out var id) && id.GetString() == turnId
             && e.Payload.GetProperty("item").GetProperty("type").GetString() == "agentMessage");
         Assert.Equal(answer, message.Payload.GetProperty("item").GetProperty("text").GetString());
+        checkMessage?.Invoke(message.Payload.GetProperty("item"));
         var itemId = message.Payload.GetProperty("item").GetProperty("id").GetString();
         Assert.False(string.IsNullOrEmpty(itemId));
         var messageStarted = Assert.Single(relevant, e => e.Method == "item/started"
@@ -334,7 +337,7 @@ public sealed class RustTurnLifecycleDifferentialTests
     }
 
     internal static async Task RunPairAsync(RustThreadModelDifferentialFixture f, (string Native, string Rust) ids,
-        string prompt, string answer)
+        string prompt, string answer, Action<JsonElement>? checkMessage = null)
     {
         var native = await f.CallNative("turn/start", Input(ids.Native, prompt)).WaitAsync(TimeSpan.FromSeconds(25), Ct);
         var rust = await f.CallRust("turn/start", Input(ids.Rust, prompt));
@@ -360,8 +363,8 @@ public sealed class RustTurnLifecycleDifferentialTests
         Assert.True(terminal, "Rust terminal notification missing.");
         while (!f.NativeNotifications.Any(e => IsTerminal(e.Method, e.Payload, ids.Native, nativeTurn)))
             await Task.Delay(20, deadline.Token);
-        AssertLifecycle(f.NativeNotifications.ToArray(), ids.Native, nativeTurn, answer);
-        AssertLifecycle(rustEvents, ids.Rust, rustTurn, answer);
+        AssertLifecycle(f.NativeNotifications.ToArray(), ids.Native, nativeTurn, answer, checkMessage);
+        AssertLifecycle(rustEvents, ids.Rust, rustTurn, answer, checkMessage);
     }
 
     private static string[] PublicHistory(JsonElement result)
@@ -620,6 +623,39 @@ public sealed class RustMemoryToolDifferentialTests
             var path = "extensions/ad_hoc/notes/" + Filename;
             Assert.Equal(Note, (await backend.ReadAsync(path, cancellationToken: ct)).Content);
             Assert.Equal(Note, await File.ReadAllTextAsync(Path.Combine(root, path), ct));
+        }
+    }
+}
+
+public sealed class RustMemoryCitationDifferentialTests
+{
+    [Fact]
+    public async Task CitationMatchesInCompletedNotificationAndThreadRead()
+    {
+        await using var f = await RustThreadModelDifferentialFixture.CreateAsync(enableSyntheticTurns: true);
+        var provider = f.SyntheticTurns ?? throw new InvalidOperationException();
+        const string id = "1a99a409-a3a8-4e2a-a793-a1f4fa58f847";
+        provider.AssistantText = "Answer<oai-mem-citation><citation_entries>\nMEMORY.md:1-2|note=[summary]\n" +
+            "</citation_entries><rollout_ids>\n" + id + "\n" + id + "\n</rollout_ids></oai-mem-citation>";
+        static void Check(JsonElement item)
+        {
+            Assert.Equal("Answer", item.GetProperty("text").GetString());
+            var citation = item.GetProperty("memoryCitation");
+            Assert.Equal(id, Assert.Single(citation.GetProperty("threadIds").EnumerateArray()).GetString());
+            var entry = Assert.Single(citation.GetProperty("entries").EnumerateArray());
+            Assert.Equal("MEMORY.md", entry.GetProperty("path").GetString());
+            Assert.Equal("summary", entry.GetProperty("note").GetString());
+            Assert.Equal(1u, entry.GetProperty("lineStart").GetUInt32());
+            Assert.Equal(2u, entry.GetProperty("lineEnd").GetUInt32());
+        }
+        var ids = await f.StartAsync();
+        await RustTurnLifecycleDifferentialTests.RunPairAsync(f, ids, RustSyntheticTurnProvider.FirstPrompt, "Answer", Check);
+        var native = await f.CallNative("thread/read", new JsonObject { ["threadId"] = ids.Native, ["includeTurns"] = true });
+        var rust = await f.CallRust("thread/read", new JsonObject { ["threadId"] = ids.Rust, ["includeTurns"] = true });
+        foreach (var response in new[] { native, rust })
+        {
+            var turn = Assert.Single(response.GetProperty("thread").GetProperty("turns").EnumerateArray());
+            Check(Assert.Single(turn.GetProperty("items").EnumerateArray(), i => i.GetProperty("type").GetString() == "agentMessage"));
         }
     }
 }

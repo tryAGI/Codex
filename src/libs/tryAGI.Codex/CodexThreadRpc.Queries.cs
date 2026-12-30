@@ -693,7 +693,9 @@ public sealed partial class CodexThreadRpc
                 var text = item.TryGetProperty("content", out var c) && c.ValueKind == JsonValueKind.Array
                     ? string.Concat(c.EnumerateArray().Where(v => Text(v, "type") == "output_text").Select(v => Text(v, "text") ?? ""))
                     : c.ValueKind == JsonValueKind.String ? c.GetString() ?? "" : "";
-                var message = new JsonObject { ["id"] = id, ["type"] = "agentMessage", ["text"] = text };
+                var citation = CodexMemoryCitation.Extract(text, out var visible);
+                var message = new JsonObject { ["id"] = id, ["type"] = "agentMessage", ["text"] = visible };
+                if (citation is not null) message["memoryCitation"] = citation.ToAppServer();
                 if (Text(item, "phase") is { } phase) message["phase"] = phase;
                 result.Add(message);
             }

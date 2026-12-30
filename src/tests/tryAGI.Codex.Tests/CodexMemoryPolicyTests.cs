@@ -81,4 +81,40 @@ public sealed class CodexMemoryPolicyTests
         Assert.Equal(expected, CodexMemoryPolicy.IsExtractionCandidate(document.RootElement));
         Assert.Equal(json, document.RootElement.GetRawText());
     }
+
+    [Fact]
+    public void CitationsPreservePathsAndDeduplicateAcrossLegacyAndCurrentBlocks()
+    {
+        const string text = "A<oai-mem-citation><citation_entries>\n" +
+            "MEMORY.md:1-2|note=[summary]\r\nC:/a:b.md: 10 - 12 |note=[ details ]\n" +
+            "</citation_entries><thread_ids>one\ntwo</thread_ids></oai-mem-citation>B" +
+            "<oai-mem-citation><thread_ids>ignored</thread_ids><rollout_ids> two \nthree\n</rollout_ids>";
+        var result = Assert.IsType<CodexMemoryCitation>(CodexMemoryCitation.Extract(text, out var visible));
+        Assert.Equal("AB", visible);
+        Assert.Equal(new[] { "one", "two", "three" }, result.RolloutIds);
+        Assert.Equal(new CodexMemoryCitationEntry("MEMORY.md", 1, 2, "summary"), result.Entries[0]);
+        Assert.Equal(new CodexMemoryCitationEntry("C:/a:b.md", 10, 12, "details"), result.Entries[1]);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("file:1-2|note=[unfinished")]
+    [InlineData("file:-1-2|note=[negative]")]
+    [InlineData("file:1-4294967296|note=[overflow]")]
+    [InlineData("file:1-2x|note=[suffix]")]
+    public void InvalidCitationMetadataNeverBecomesVisibleText(string entry)
+    {
+        var text = "before<oai-mem-citation><citation_entries>" + entry +
+            "</citation_entries></oai-mem-citation>after";
+        Assert.Null(CodexMemoryCitation.Extract(text, out var visible));
+        Assert.Equal("beforeafter", visible);
+    }
+
+    [Fact]
+    public void PlainAssistantTextIsUnchanged()
+    {
+        const string text = "example <oai-mem-cita";
+        Assert.Null(CodexMemoryCitation.Extract(text, out var visible));
+        Assert.Same(text, visible);
+    }
 }
