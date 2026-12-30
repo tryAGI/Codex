@@ -221,6 +221,7 @@ internal sealed class RustSyntheticTurnProvider : IAsyncDisposable
         public Task IncompleteAsync(string id, string model, CancellationToken ct) => Task.CompletedTask;
     }
 
+    internal CodexMemoryTurnBinding? MemoryBinding { get; set; }
     private readonly Budget budget = new();
     internal async Task<CodexThreadDocument> RunNativeAsync(CodexThreadStore store, CodexThreadRun run,
         Func<CodexThreadDocument, Task> started, CancellationToken ct)
@@ -228,6 +229,12 @@ internal sealed class RustSyntheticTurnProvider : IAsyncDisposable
         var agent = new CodexThreadAgent(store, new Credentials(), budget,
             clientFactory: (credentials, observer) => new CodexClient(credentials,
                 handler: new NativeHandler(this), usageObserver: observer));
+        if (MemoryBinding is { } binding)
+            return (await binding.RunWithMemoryAsync(agent, run.Thread, run.TurnId, run.OwnerId, run.Options,
+                run.Input, (_, _) => throw new InvalidOperationException("Unexpected memory tool call."),
+                maximumRequests: 1, turnStarted: (document, _) => started(document),
+                cancellationToken: ct, control: run.Control, validatedItem: run.ValidatedItem,
+                observeAsync: run.ObserveProvider)).Thread;
         return (await agent.RunAsync(run.Thread.Id, run.Thread.Revision, run.TurnId, run.OwnerId,
             run.Options, run.Input,
             (call, token) =>
@@ -411,5 +418,83 @@ public sealed class RustTurnLifecycleDifferentialTests
             AssertRequestHistory(requests[0], expected[0]);
             AssertRequestHistory(requests[1], expected[0], expected[1], expected[2]);
         }
+    }
+}
+
+public sealed class RustMemoryDifferentialTests
+{
+    [Fact]
+    public Task ExplicitLegacy() => CompareAsync(CodexMemoryVersion.V1, true, true, CodexMemoryVersion.V1);
+
+    [Fact]
+    public Task ExplicitCurrent() => CompareAsync(CodexMemoryVersion.V2, true, true, CodexMemoryVersion.V2);
+
+    [Fact]
+    public Task ImplicitLegacy() => CompareAsync(null, true, true, CodexMemoryVersion.V1);
+
+    [Fact]
+    public Task ImplicitCurrent() => CompareAsync(null, false, true, CodexMemoryVersion.V2);
+
+    [Fact]
+    public Task DisabledCurrent() => CompareAsync(CodexMemoryVersion.V2, true, false, CodexMemoryVersion.V2);
+
+    private static async Task CompareAsync(CodexMemoryVersion? configured, bool legacy, bool enabled,
+        CodexMemoryVersion expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var f = await RustThreadModelDifferentialFixture.CreateAsync(enableSyntheticTurns: true, memory: true);
+        var provider = f.SyntheticTurns ?? throw new InvalidOperationException();
+        var storage = new CodexMemoryBackendTests.Storage();
+        const string file = "memory_summary.md";
+        static string Marker(CodexMemoryVersion version) =>
+            version == CodexMemoryVersion.V1 ? "legacy-only-marker" : "v2-only-marker";
+        static string Summary(CodexMemoryVersion version) => $"v1\n{Marker(version)}\n";
+        string PathFor(CodexMemoryVersion version) => Path.Combine(f.MemoryHome,
+            version == CodexMemoryVersion.V1 ? "memories" : "memories_v2", file);
+        foreach (var version in new[] { CodexMemoryVersion.V1, CodexMemoryVersion.V2 })
+        {
+            if (!legacy && version == CodexMemoryVersion.V1) continue;
+            var path = PathFor(version);
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new InvalidOperationException());
+            await File.WriteAllTextAsync(path, Summary(version), ct);
+            storage.Put(new("synthetic-account", version), file, Summary(version));
+        }
+        var config = new JsonObject
+        {
+            ["memories.generate_memories"] = false,
+            ["memories.use_memories"] = enabled,
+        };
+        if (configured is { } selected) config["memories.version"] = selected == CodexMemoryVersion.V1 ? "v1" : "v2";
+        var ids = await f.StartAsync(config);
+        var thread = await f.NativeStore.ReadAsync(Guid.Parse(ids.Native), ct);
+        using var session = new CodexMemoryThreadSession(thread,
+            CodexMemoryPolicy.ForThreadStart(true, enabled, false, configured, legacy), 1,
+            storage, (_, _) => ValueTask.CompletedTask);
+        Assert.Equal(expected, session.Version);
+        provider.MemoryBinding = session.Binding;
+        var rpc = session.CreateRpc((_, _) => ValueTask.CompletedTask);
+        var dispatcher = new CodexNativeRpcDispatcher(additionalRoutes: rpc.CreateRoutes());
+        async Task CheckReadAsync(string? summary)
+        {
+            const string method = "thread/memory/read";
+            var native = await dispatcher.InvokeAsync(method,
+                RustThreadModelDifferentialFixture.Json(RustThreadModelDifferentialFixture.Params(ids.Native).ToJsonString()), ct);
+            var rust = await f.CallRust(method, RustThreadModelDifferentialFixture.Params(ids.Rust));
+            Assert.Equal(summary, native.GetProperty("summary").GetString());
+            Assert.Equal(summary, rust.GetProperty("summary").GetString());
+        }
+        await CheckReadAsync(enabled ? Summary(expected) : null);
+        await RustTurnLifecycleDifferentialTests.RunPairAsync(f, ids,
+            RustSyntheticTurnProvider.FirstPrompt, RustSyntheticTurnProvider.FirstAnswer);
+        foreach (var request in new[] { Assert.Single(provider.NativeRequests), Assert.Single(provider.RustRequests) })
+        {
+            var body = request.GetRawText();
+            Assert.Equal(enabled, body.Contains(Marker(expected), StringComparison.Ordinal));
+            Assert.DoesNotContain(Marker(expected == CodexMemoryVersion.V1 ? CodexMemoryVersion.V2 : CodexMemoryVersion.V1), body);
+        }
+        File.Delete(PathFor(expected));
+        storage.Put(new("synthetic-account", expected), file, null);
+        await CheckReadAsync(null);
+        if (!enabled) Assert.Equal(0, storage.OpenCount);
     }
 }

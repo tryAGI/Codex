@@ -12,6 +12,9 @@ internal sealed class RustThreadModelDifferentialFixture : IAsyncDisposable
     private readonly string executable;
     private readonly string rustRoot;
     private readonly string codexHome;
+    internal string MemoryHome => codexHome;
+    private CodexThreadStore? nativeStore;
+    internal CodexThreadStore NativeStore => nativeStore ?? throw new InvalidOperationException("Missing store.");
     private readonly string nativeRoot;
     private readonly Storage storage = new();
     private CodexAppServerClient? rust;
@@ -98,7 +101,7 @@ internal sealed class RustThreadModelDifferentialFixture : IAsyncDisposable
         codexHome = root.CreateSubdirectory("codex-home").FullName;
     }
 
-    internal static async Task<RustThreadModelDifferentialFixture> CreateAsync(bool enableSyntheticTurns = false, RustSyntheticTurnMode mode = RustSyntheticTurnMode.Text)
+    internal static async Task<RustThreadModelDifferentialFixture> CreateAsync(bool enableSyntheticTurns = false, RustSyntheticTurnMode mode = RustSyntheticTurnMode.Text, bool memory = false)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("CODEX_RUST_DIFFERENTIAL") == "1",
             "Use the explicit isolated Rust differential runner.");
@@ -142,6 +145,8 @@ internal sealed class RustThreadModelDifferentialFixture : IAsyncDisposable
                 cli_auth_credentials_store = "file"
                 {providerSelection}
 
+                {(memory ? "[features]\nmemories = true" : "")}
+
                 [analytics]
                 enabled = false
 
@@ -165,7 +170,7 @@ internal sealed class RustThreadModelDifferentialFixture : IAsyncDisposable
             await rust.DisposeAsync();
             rust = null;
         }
-        var store = new CodexThreadStore(storage, "synthetic-account");
+        var store = nativeStore = new CodexThreadStore(storage, "synthetic-account");
         var defaults = Json(new JsonObject
         {
             ["model"] = Recommended, ["modelProvider"] = "openai", ["cwd"] = nativeRoot,
@@ -190,12 +195,13 @@ internal sealed class RustThreadModelDifferentialFixture : IAsyncDisposable
         }, Ct);
     }
 
-    internal async Task<(string Native, string Rust)> StartAsync()
+    internal async Task<(string Native, string Rust)> StartAsync(JsonObject? memoryConfig = null)
     {
         var nativeResult = await Native.InvokeAsync("thread/start", Json("{}"), ct: Ct);
         // Native currently projects paginated history but does not accept the
         // Rust historyMode parameter. This scenario compares behavior only.
         var parameters = new JsonObject { ["model"] = Recommended, ["historyMode"] = "paginated" };
+        if (memoryConfig is not null) parameters["config"] = memoryConfig;
         if (SyntheticTurns is { Mode: RustSyntheticTurnMode.Tool } provider) parameters["dynamicTools"] = provider.RustTools;
         var rustResult = await Rust.RequestAsync("thread/start", parameters, Ct)
             .WaitAsync(TimeSpan.FromSeconds(30), Ct);

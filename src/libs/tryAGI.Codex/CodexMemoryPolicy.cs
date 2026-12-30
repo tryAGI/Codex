@@ -17,6 +17,16 @@ public enum CodexMemoryVersion
 /// </summary>
 public sealed class CodexMemoryPolicy
 {
+    /// <summary>
+    /// Resolves a new thread's namespace from explicit configuration or the authorized
+    /// account's existing V1 workspace. Hosts supply the observation once at thread start.
+    /// Subsequent configuration changes retain the selected namespace.
+    /// </summary>
+    public static CodexMemoryPolicy ForThreadStart(bool memoryToolEnabled, bool useMemories,
+        bool dedicatedTools, CodexMemoryVersion? configuredVersion, bool hasV1Workspace) =>
+        new(memoryToolEnabled, useMemories, dedicatedTools,
+            configuredVersion ?? (hasV1Workspace ? CodexMemoryVersion.V1 : CodexMemoryVersion.V2));
+
     /// <summary>Creates the effective memory read policy for a newly started thread.</summary>
     public CodexMemoryPolicy(bool memoryToolEnabled, bool useMemories, bool dedicatedTools,
         CodexMemoryVersion version = CodexMemoryVersion.V1)

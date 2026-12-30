@@ -44,7 +44,9 @@ INTERRUPT_CLASS = "RustTurnInterruptionDifferentialTests"
 INTERRUPT = "InterruptBlockedResponseFencesWrongAndRepeatedTurnIdsWithoutReplay"
 TOOL_CLASS = "RustToolContinuationDifferentialTests"
 TOOL = "CorrelatedDynamicTextResultContinuesExactlyOnceOnBothRuntimes"
+MEMORY = ("ExplicitLegacy", "ExplicitCurrent", "ImplicitLegacy", "ImplicitCurrent", "DisabledCurrent")
 SUITES = {
+    "memory": ("RustMemoryDifferentialTests", TURN_PATH, MEMORY),
     "filesystem": (CLASS, TEST_PATH, (BINARY, DIRECTORY, INVALID, RELATIVE, COPY)),
     "thread-lifecycle": (THREAD_CLASS, THREAD_MODEL_PATH, (NAME, ARCHIVE)),
     "model-catalog": (MODEL_CLASS, THREAD_MODEL_PATH, (MODEL,)),
@@ -56,6 +58,7 @@ SUITES = {
 SCENARIOS = {("clientRequests", method): ("filesystem", cases)
              for method, cases in METHOD_CASES.items()}
 SCENARIOS.update({
+    ("clientRequests", "thread/memory/read"): ("memory", MEMORY),
     ("clientRequests", "thread/name/set"): ("thread-lifecycle", (NAME,)),
     ("serverNotifications", "thread/name/updated"): ("thread-lifecycle", (NAME,)),
     ("clientRequests", "thread/archive"): ("thread-lifecycle", (ARCHIVE,)),
@@ -79,6 +82,8 @@ ADDITIONAL_SCENARIOS = {
     ("clientRequests", "model/list", "provider-model-catalog"): ("provider-model-catalog", (PROVIDER_MODEL,)),
     ("clientRequests", "thread/read", "turn-interruption"): ("turn-interruption", (INTERRUPT,)),
     ("clientRequests", "thread/resume", "turn-interruption"): ("turn-interruption", (INTERRUPT,)),
+    ("clientRequests", "turn/start", "memory"): ("memory", MEMORY),
+    ("serverNotifications", "turn/completed", "memory"): ("memory", MEMORY),
     ("clientRequests", "turn/start", "tool-continuation"): ("tool-continuation", (TOOL,)),
     ("serverNotifications", "turn/completed", "turn-interruption"): ("turn-interruption", (INTERRUPT,)),
     ("serverNotifications", "turn/completed", "tool-continuation"): ("tool-continuation", (TOOL,)),

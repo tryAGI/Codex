@@ -582,7 +582,19 @@ public sealed class CodexMemoryBackendTests
         }
     }
 
-    private sealed class Storage : ICodexMemoryStorage
+    [Theory]
+    [InlineData(null, false, CodexMemoryVersion.V2)]
+    [InlineData(null, true, CodexMemoryVersion.V1)]
+    [InlineData(CodexMemoryVersion.V1, false, CodexMemoryVersion.V1)]
+    [InlineData(CodexMemoryVersion.V2, true, CodexMemoryVersion.V2)]
+    public void ThreadStartSelectsNamespaceOnce(CodexMemoryVersion? configured, bool legacy, CodexMemoryVersion expected)
+    {
+        var policy = CodexMemoryPolicy.ForThreadStart(true, true, true, configured, legacy);
+        Assert.Equal(expected, policy.Version);
+        Assert.Equal(expected, policy.WithConfiguration(false, false, false).Version);
+    }
+
+    internal sealed class Storage : ICodexMemoryStorage
     {
         private readonly Dictionary<CodexMemoryScope, SortedDictionary<string, string>> namespaces = [];
         private int revision;
@@ -602,7 +614,13 @@ public sealed class CodexMemoryBackendTests
 
         public void Put(string path, string content)
         {
-            Files(Scope)[path] = content;
+            Put(Scope, path, content);
+        }
+
+        internal void Put(CodexMemoryScope scope, string path, string? content)
+        {
+            if (content is null) Files(scope).Remove(path);
+            else Files(scope)[path] = content;
             revision++;
         }
 
