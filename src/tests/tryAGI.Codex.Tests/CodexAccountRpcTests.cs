@@ -10,6 +10,73 @@ public sealed class CodexAccountRpcTests
         new(selection.SelectionEpoch, selection.AccountId, selection.UserId, value);
 
     [Fact]
+    public async Task RateRequestBindsProviderFlagsAndRechecksSelection()
+    {
+        var selection = Selection();
+        var ct = TestContext.Current.CancellationToken;
+        var change = false;
+        var method = CodexAppServerMethods.GetAccountRateLimits;
+        var request = JsonSerializer.SerializeToElement(new CodexAppServerGetAccountRateLimitsParams(
+            "019FC8AB1FB270008000000000000123", true, true), method.ParamsType);
+        var rpc = new CodexAccountRpc((_, _) => Task.FromResult(selection))
+        {
+            ScopedRateLimits = (owner, options, _) =>
+            {
+                Assert.Equal("019fc8ab-1fb2-7000-8000-000000000123", options.ThreadId);
+                Assert.True(options.ExcludeResetCreditDetails);
+                Assert.Equal(owner.AuthMode == "chatgpt", options.SupportsLunaReserve);
+                if (change) selection = Selection("other");
+                return Task.FromResult(Observe(owner, Rates()));
+            }
+        };
+        var result = await rpc.InvokeAsync(method.Name, request, ct);
+        var typed = Assert.IsType<CodexAppServerGetAccountRateLimitsResponse>(result.Deserialize(method.ResultType));
+        Assert.False(typed.OrdinaryUsageAllowed);
+        selection = Selection(auth: "chatgptAuthTokens");
+        await rpc.InvokeAsync(method.Name, request, ct);
+        change = true;
+        await Assert.ThrowsAsync<CodexOAuthRefreshException>(() => rpc.InvokeAsync(method.Name, request, ct));
+
+        var legacy = new CodexAccountRpc((_, _) => Task.FromResult(selection),
+            (_, _) => throw new InvalidOperationException("Scoped provider must not fall back."));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => legacy.InvokeAsync(method.Name, request, ct));
+    }
+
+    [Theory]
+    [InlineData("""{"threadId":"invalid"}""")]
+    [InlineData("""{"supportsLunaReserve":null}""")]
+    [InlineData("""{"excludeResetCreditDetails":1}""")]
+    [InlineData("""{"threadId":null,"threadId":null}""")]
+    public async Task InvalidRateOptionsFailBeforeSelection(string input)
+    {
+        var rpc = new CodexAccountRpc((_, _) => throw new InvalidOperationException("Unexpected selection."));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+            rpc.InvokeAsync("account/rateLimits/read", Json(input), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void AccountWireExtensionsRemainOpaqueAndDiagnosticsRedacted()
+    {
+        var account = Json("""{"requiresOpenaiAuth":true,"account":{"future":"secret"},"extra":"secret"}""")
+            .Deserialize(CodexAppServerMethods.GetAccount.ResultType);
+        Assert.NotNull(account);
+        Assert.Equal("secret", account.Account?.GetProperty("future").GetString());
+        Assert.Equal("secret", account.AdditionalProperties?["extra"].GetString());
+        Assert.DoesNotContain("secret", account.ToString());
+        var usage = Json("""{"summary":{"future":4},"extra":2}""").Deserialize(CodexAppServerMethods.GetAccountTokenUsage.ResultType);
+        Assert.NotNull(usage);
+        Assert.Equal(4, usage.Summary.GetProperty("future").GetInt32());
+        Assert.Equal(2, usage.AdditionalProperties?["extra"].GetInt32());
+        Assert.True(CodexAppServerNotifications.AccountUpdated.TryRead(
+            new("account/updated", Json("""{"reason":"future","extra":1}""")), out var updated));
+        Assert.Equal("future", updated.Reason);
+        Assert.Equal(1, updated.AdditionalProperties?["extra"].GetInt32());
+        Assert.True(CodexAppServerNotifications.AccountRateLimitsUpdated.TryRead(
+            new("account/rateLimits/updated", Json("""{"rateLimits":{"unknown":true}}""")), out var limits));
+        Assert.True(limits.RateLimits.GetProperty("unknown").GetBoolean());
+    }
+
+    [Fact]
     public async Task AccountReadPreservesWireShapeAndOnlyRefreshesManagedAuth()
     {
         var ct = TestContext.Current.CancellationToken;

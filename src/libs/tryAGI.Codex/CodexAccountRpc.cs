@@ -82,6 +82,12 @@ public sealed class CodexAccountRpc
     private readonly Func<CodexAccountSelection, string?, CancellationToken, Task<CodexAccountObservation<CodexAccountTokenUsage>>>? readUsage;
     private readonly Func<CodexAccountSelection, string, JsonElement, CancellationToken, Task>? notify;
 
+    /// <summary>Optional scoped ChatGPT quota reader. The host must verify the loaded thread and its provider,
+    /// never redirect account credentials, and check account eligibility before enabling Luna Reserve.
+    /// A client capability cannot authorize Reserve or any charge.</summary>
+    public Func<CodexAccountSelection, CodexAppServerGetAccountRateLimitsParams, CancellationToken,
+        Task<CodexAccountObservation<CodexRpcAccountRateLimits>>>? ScopedRateLimits { get; init; }
+
     /// <summary>Registers account-bound host adapters. Usage adapters must independently verify ownership and return the observed selection stamp.
     /// The notification adapter must fence actual delivery against the captured selection, atomically with host account switching.</summary>
     public CodexAccountRpc(Func<bool, CancellationToken, Task<CodexAccountSelection>> readSelection,
@@ -105,7 +111,11 @@ public sealed class CodexAccountRpc
     {
         if (!Handles(method)) throw new CodexThreadRpcException(-32601, "Unsupported account RPC.");
         var p = parameters is { ValueKind: not JsonValueKind.Null } supplied ? supplied : Element(new JsonObject());
-        Fields(p, method switch { "account/read" => "refreshToken", "account/usage/read" => "threadId", _ => null });
+        var quota = method == "account/rateLimits/read";
+        if (quota) Fields(p, "threadId", "excludeResetCreditDetails", "supportsLunaReserve");
+        else Fields(p, method == "account/read" ? "refreshToken" : "threadId");
+        var excludeDetails = quota && Flag(p, "excludeResetCreditDetails");
+        var supportsReserve = quota && Flag(p, "supportsLunaReserve");
         var refresh = false;
         if (method == "account/read" && p.TryGetProperty("refreshToken", out var flag))
         {
@@ -113,7 +123,7 @@ public sealed class CodexAccountRpc
             refresh = flag.GetBoolean();
         }
         string? threadId = null;
-        if (method == "account/usage/read" && p.TryGetProperty("threadId", out var thread) && thread.ValueKind != JsonValueKind.Null)
+        if (method != "account/read" && p.TryGetProperty("threadId", out var thread) && thread.ValueKind != JsonValueKind.Null)
         {
             if (thread.ValueKind != JsonValueKind.String) throw Invalid("Invalid thread ID.");
             threadId = CanonicalThreadId(thread.GetString());
@@ -135,8 +145,19 @@ public sealed class CodexAccountRpc
             throw new CodexAuthorizationUnavailableException();
         if (method == "account/rateLimits/read")
         {
-            if (readRateLimits is null) throw Unavailable();
-            var observed = await readRateLimits(selection, cancellationToken).ConfigureAwait(false);
+            CodexAccountObservation<CodexRpcAccountRateLimits> observed;
+            if (ScopedRateLimits is { } scoped)
+            {
+                var request = new CodexAppServerGetAccountRateLimitsParams(threadId, excludeDetails,
+                    supportsReserve && selection.AuthMode == "chatgpt");
+                observed = await scoped(selection, request, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                if (readRateLimits is null || threadId is not null || excludeDetails || supportsReserve)
+                    throw Unavailable();
+                observed = await readRateLimits(selection, cancellationToken).ConfigureAwait(false);
+            }
             await VerifyObservationAsync(selection, observed, cancellationToken).ConfigureAwait(false);
             return Element(RateLimits(observed.Value, selection.AccountId!));
         }
@@ -321,12 +342,19 @@ public sealed class CodexAccountRpc
 
     private static JsonNode? Raw(JsonElement? value) => value is { ValueKind: not JsonValueKind.Undefined } raw ? JsonNode.Parse(raw.GetRawText()) : null;
     private static bool Bounded(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 512 && !value.Any(char.IsControl);
-    private static void Fields(JsonElement p, string? allowed)
+    private static bool Flag(JsonElement p, string name)
+    {
+        if (!p.TryGetProperty(name, out var value)) return false;
+        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw Invalid("Expected a boolean.");
+        return value.GetBoolean();
+    }
+
+    private static void Fields(JsonElement p, params string[] allowed)
     {
         if (p.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(p.GetRawText()) > 8192) throw Invalid("Invalid account parameters.");
-        var count = 0;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var field in p.EnumerateObject())
-            if (++count > 1 || field.Name != allowed) throw Invalid("Unknown or duplicate account parameter.");
+            if (!allowed.Contains(field.Name, StringComparer.Ordinal) || !seen.Add(field.Name)) throw Invalid("Unknown or duplicate account parameter.");
     }
     private static JsonElement Element(JsonNode value) { using var document = JsonDocument.Parse(value.ToJsonString()); return document.RootElement.Clone(); }
     private static CodexThreadRpcException Invalid(string message) => new(-32602, message);
