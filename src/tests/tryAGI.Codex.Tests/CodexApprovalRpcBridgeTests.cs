@@ -209,6 +209,96 @@ public sealed class CodexApprovalRpcBridgeTests
         Assert.Empty(f.Storage.Records);
     }
 
+    private const string LegacyExec = "execCommandApproval";
+    private const string LegacyFile = "applyPatchApproval";
+    private const string ExecBody = """{"conversationId":"thread","callId":"item","approvalId":"approval","command":["echo","one"],"cwd":"/fixture","parsedCmd":[]}""";
+    private const string PatchBody = """{"conversationId":"thread","callId":"item","fileChanges":{"a":{"type":"add","content":"text"}}}""";
+
+    [Fact]
+    public async Task RustSerializeServerRequestBindsCommandAndRejectsChangedPayload()
+    {
+        // codex-rs/app-server-protocol/src/protocol/common.rs, serialize_server_request
+        var request = Json("""
+            {"method":"execCommandApproval","id":7,"params":{
+                "conversationId":"67e55044-10b1-426f-9247-bb680e5fe0c8","callId":"call-42",
+                "approvalId":"approval-42","command":["echo","hello"],"cwd":"/tmp",
+                "reason":"because tests","parsedCmd":[{"type":"unknown","cmd":"echo hello"}]}}
+            """);
+        var f = new Fixture();
+        var action = Action() with { ThreadId = "67e55044-10b1-426f-9247-bb680e5fe0c8", ItemId = "call-42" };
+        var id = request.GetProperty("id");
+        var parameters = request.GetProperty("params");
+        var method = Assert.IsType<string>(request.GetProperty("method").GetString());
+        Assert.True((await f.Admit(id, method, parameters, action)).Created);
+        var changed = Json(parameters.GetRawText().Replace("hello", "changed", StringComparison.Ordinal));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Admit(id, method, changed, action));
+        Assert.Equal(CodexApprovalState.Pending, Assert.Single(f.Storage.Records).Value.State);
+    }
+
+    [Theory]
+    [InlineData(LegacyExec, ExecBody, CodexApprovalKind.Command)]
+    [InlineData(LegacyFile, PatchBody, CodexApprovalKind.FileChange)]
+    public async Task LegacyApprovalRequiresExactHostActionAndOneUse(string method, string body, CodexApprovalKind kind)
+    {
+        var f = new Fixture();
+        var id = Json("91");
+        var action = Action(kind) with { EnvironmentId = "local" };
+        var decision = Json("""{"decision":"approved"}""");
+        Assert.True(CodexApprovalRpcBridge.Handles(method));
+        var admission = await f.Admit(id, method, Json(body), action);
+        Assert.True(admission.Created);
+        var bridge = f.NewBridge();
+        Assert.False((await bridge.AdmitAsync(id, method, Json(body), action, f.Expires, Ct)).Created);
+        foreach (var other in new[] { action with { EnvironmentId = "other" }, action with { TurnId = "other" },
+                     action with { ActionSha256 = CodexApprovalAction.Fingerprint("other"u8) } })
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+                bridge.RespondAsync(id, method, other, 1, "reviewer", decision, Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => bridge.RespondAsync(id, method, action, 1, "model", decision, Ct));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+            bridge.RespondAsync(id, method, action, 1, "reviewer", Json("""{"decision":"accept"}"""), Ct));
+        var result = await bridge.RespondAsync(id, method, action, 1, "reviewer", decision, Ct);
+        Assert.Equal(CodexApprovalState.Approved, result.Record.State);
+        Assert.NotNull(await f.Store.TryConsumeAsync(admission.Record.Id, action, Ct));
+        Assert.Equal(CodexApprovalRpcDisposition.AlreadyDecided,
+            (await bridge.RespondAsync(id, method, action, 1, "reviewer", decision, Ct)).Disposition);
+        Assert.Null(await f.Store.TryConsumeAsync(admission.Record.Id, action, Ct));
+    }
+
+    [Theory]
+    [InlineData("""{"decision":"approved_for_session"}""", CodexApprovalState.Pending)]
+    [InlineData("""{"decision":"approved_mcp_policy_amendment"}""", CodexApprovalState.Pending)]
+    [InlineData("""{"decision":{"approved_execpolicy_amendment":{"proposed_execpolicy_amendment":["echo"]}}}""", CodexApprovalState.Pending)]
+    [InlineData("""{"decision":{"network_policy_amendment":{"network_policy_amendment":{}}}}""", CodexApprovalState.Pending)]
+    [InlineData("""{"decision":{"denied":{"rejection":"stop"}}}""", CodexApprovalState.Denied)]
+    [InlineData("""{"decision":"abort"}""", CodexApprovalState.Cancelled)]
+    [InlineData("""{"decision":"timed_out"}""", CodexApprovalState.Cancelled)]
+    public async Task LegacyNonAcceptResponsesNeverGrantAnAction(string body, CodexApprovalState state)
+    {
+        var f = new Fixture();
+        var action = Action();
+        var id = Json("92");
+        var admission = await f.Admit(id, LegacyExec, Json(ExecBody), action);
+        var result = await f.Bridge.RespondAsync(id, LegacyExec, action, 1, "reviewer", Json(body), Ct);
+        Assert.Equal(state, result.Record.State);
+        Assert.Equal(body, result.Response.GetRawText());
+        Assert.Equal(state == CodexApprovalState.Pending ? CodexApprovalRpcDisposition.Unsupported :
+            CodexApprovalRpcDisposition.Applied, result.Disposition);
+        Assert.Null(await f.Store.TryConsumeAsync(admission.Record.Id, action, Ct));
+    }
+
+    [Fact]
+    public async Task LegacyRequestsRejectMissingCorrelationAndMixedProtocolFields()
+    {
+        var f = new Fixture();
+        var id = Json("93");
+        foreach (var body in new[] { ExecBody.Replace("thread", "other"), ExecBody.Replace("item", "other"),
+                     ExecBody.Replace("parsedCmd", "turnId"), ExecBody.Replace("[\"echo\",\"one\"]", "[]") })
+            await Assert.ThrowsAsync<CodexThreadRpcException>(() => f.Admit(id, LegacyExec, Json(body), Action()));
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() =>
+            f.Admit(id, LegacyFile, Json(PatchBody.Replace("add", "future")), Action(CodexApprovalKind.FileChange)));
+        Assert.Empty(f.Storage.Records);
+    }
+
     private sealed class Fixture
     {
         internal Clock Clock { get; } = new();

@@ -50,6 +50,8 @@ public sealed record CodexApprovalRpcResult(CodexApprovalRpcDisposition Disposit
 /// consume the matching approval and enforce the current policy. There is no implicit session grant.</summary>
 public sealed class CodexApprovalRpcBridge
 {
+    private const string LegacyCommand = "execCommandApproval";
+    private const string LegacyPatch = "applyPatchApproval";
     private const string Command = "item/commandExecution/requestApproval";
     private const string FileChange = "item/fileChange/requestApproval";
     private const string Permissions = "item/permissions/requestApproval";
@@ -65,8 +67,8 @@ public sealed class CodexApprovalRpcBridge
         this.connectionId = connectionId;
     }
 
-    /// <summary>Returns whether the method is one of the implemented v2 approval families.</summary>
-    public static bool Handles(string method) => method is Command or FileChange or Permissions;
+    /// <summary>Returns whether the method is one of the implemented approval families.</summary>
+    public static bool Handles(string method) => method is Command or FileChange or Permissions or LegacyCommand or LegacyPatch;
 
     /// <summary>Atomically registers exact transport and action identities before publication.
     /// The action must be independently resolved by the trusted host, not inferred from display
@@ -82,15 +84,20 @@ public sealed class CodexApprovalRpcBridge
             throw Invalid("Approval action does not match its authenticated connection or method.");
         var id = ParseId(requestId);
         ValidatePayload(parameters);
-        if (RequiredIdentity(parameters, "threadId") != action.ThreadId ||
-            RequiredIdentity(parameters, "turnId") != action.TurnId ||
-            RequiredIdentity(parameters, "itemId") != action.ItemId)
-            throw Invalid("Approval action does not match the request's thread, turn or item.");
-        if (!parameters.TryGetProperty("startedAtMs", out var started) ||
-            started.ValueKind != JsonValueKind.Number || !started.TryGetInt64(out var startedAt) || startedAt < 0)
-            throw Invalid("Invalid approval start timestamp.");
-        if (method != FileChange && OptionalIdentity(parameters, "environmentId") != action.EnvironmentId)
-            throw Invalid("Approval environment mismatch.");
+        if (method is LegacyCommand or LegacyPatch)
+            ValidateLegacy(method, parameters, action);
+        else
+        {
+            if (RequiredIdentity(parameters, "threadId") != action.ThreadId ||
+                RequiredIdentity(parameters, "turnId") != action.TurnId ||
+                RequiredIdentity(parameters, "itemId") != action.ItemId)
+                throw Invalid("Approval action does not match the request's thread, turn or item.");
+            if (!parameters.TryGetProperty("startedAtMs", out var started) ||
+                started.ValueKind != JsonValueKind.Number || !started.TryGetInt64(out var startedAt) || startedAt < 0)
+                throw Invalid("Invalid approval start timestamp.");
+            if (method != FileChange && OptionalIdentity(parameters, "environmentId") != action.EnvironmentId)
+                throw Invalid("Approval environment mismatch.");
+        }
 
         var accept = method != Permissions;
         var decline = true;
@@ -191,6 +198,80 @@ public sealed class CodexApprovalRpcBridge
         return record;
     }
 
+    private static void ValidateLegacy(string method, JsonElement p, CodexApprovalAction action)
+    {
+        // The host resolves the turn and environment. V1 only identifies the conversation and call.
+        if (!ValidIdentity(action.TurnId) || RequiredIdentity(p, "conversationId") != action.ThreadId ||
+            RequiredIdentity(p, "callId") != action.ItemId)
+            throw Invalid("Legacy approval correlation mismatch.");
+        foreach (var field in p.EnumerateObject())
+        {
+            if (field.Name is "conversationId" or "callId" or "reason") continue;
+            if (method == LegacyCommand && field.Name is "command" or "cwd" or "parsedCmd" or "approvalId") continue;
+            if (method == LegacyPatch && field.Name is "fileChanges" or "grantRoot") continue;
+            throw Invalid("Unexpected legacy approval parameter.");
+        }
+        if (p.TryGetProperty("reason", out var reason) && reason.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
+            throw Invalid("Invalid approval reason.");
+        if (method == LegacyCommand)
+        {
+            _ = OptionalIdentity(p, "approvalId");
+            if (!p.TryGetProperty("command", out var command) || command.ValueKind != JsonValueKind.Array ||
+                command.GetArrayLength() == 0 || command.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String) ||
+                string.IsNullOrWhiteSpace(command[0].GetString()) ||
+                !p.TryGetProperty("cwd", out var cwd) || cwd.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(cwd.GetString()) ||
+                !p.TryGetProperty("parsedCmd", out var parsed) || parsed.ValueKind != JsonValueKind.Array ||
+                parsed.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.Object))
+                throw Invalid("Invalid legacy command request.");
+            return;
+        }
+        if (p.TryGetProperty("grantRoot", out var root) && root.ValueKind is not (JsonValueKind.String or JsonValueKind.Null))
+            throw Invalid("Invalid legacy patch root.");
+        if (!p.TryGetProperty("fileChanges", out var changes) || changes.ValueKind != JsonValueKind.Object ||
+            !changes.EnumerateObject().Any()) throw Invalid("Missing legacy patch.");
+        foreach (var entry in changes.EnumerateObject())
+        {
+            var change = entry.Value;
+            if (string.IsNullOrWhiteSpace(entry.Name) || change.ValueKind != JsonValueKind.Object ||
+                !change.TryGetProperty("type", out var kind) || kind.ValueKind != JsonValueKind.String)
+                throw Invalid("Invalid legacy change.");
+            var body = kind.GetString() switch
+            {
+                "add" or "delete" => "content",
+                "update" => "unified_diff",
+                _ => throw Invalid("Unsupported legacy change."),
+            };
+            if (!change.TryGetProperty(body, out var text) || text.ValueKind != JsonValueKind.String ||
+                change.TryGetProperty("move_path", out var move) &&
+                (body != "unified_diff" || move.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)))
+                throw Invalid("Invalid legacy change body.");
+        }
+    }
+
+    private static CodexApprovalState? LegacyDecision(JsonElement decision, CodexApprovalRpcBinding binding)
+    {
+        if (decision.ValueKind == JsonValueKind.String)
+            return decision.GetString() switch
+            {
+                "approved" when binding.AllowsAccept => CodexApprovalState.Approved,
+                "abort" or "timed_out" when binding.AllowsCancel => CodexApprovalState.Cancelled,
+                "approved_for_session" or "approved_mcp_policy_amendment" => null,
+                _ => throw Invalid("Unknown legacy approval decision."),
+            };
+        if (decision.ValueKind == JsonValueKind.Object && decision.EnumerateObject().Count() == 1)
+        {
+            var variant = decision.EnumerateObject().Single();
+            if (variant.Value.ValueKind == JsonValueKind.Object)
+            {
+                if (variant.Name is "approved_execpolicy_amendment" or "network_policy_amendment") return null;
+                if (variant.Name == "denied" && binding.AllowsDecline &&
+                    variant.Value.TryGetProperty("rejection", out var rejection) && rejection.ValueKind == JsonValueKind.String)
+                    return CodexApprovalState.Denied;
+            }
+        }
+        throw Invalid("Invalid legacy approval decision.");
+    }
+
     private static CodexApprovalState? Classify(string method, JsonElement response, CodexApprovalRpcBinding binding)
     {
         if (method == Permissions)
@@ -214,6 +295,7 @@ public sealed class CodexApprovalRpcBridge
 
         if (response.EnumerateObject().Count() != 1 || !response.TryGetProperty("decision", out var decision))
             throw Invalid("Invalid approval decision response.");
+        if (method is LegacyCommand or LegacyPatch) return LegacyDecision(decision, binding);
         if (decision.ValueKind == JsonValueKind.String)
             return decision.GetString() switch
             {
@@ -260,8 +342,8 @@ public sealed class CodexApprovalRpcBridge
 
     private static CodexApprovalKind Kind(string method) => method switch
     {
-        Command => CodexApprovalKind.Command,
-        FileChange => CodexApprovalKind.FileChange,
+        Command or LegacyCommand => CodexApprovalKind.Command,
+        FileChange or LegacyPatch => CodexApprovalKind.FileChange,
         Permissions => CodexApprovalKind.Permissions,
         _ => throw new CodexThreadRpcException(-32601, "Unsupported approval method."),
     };

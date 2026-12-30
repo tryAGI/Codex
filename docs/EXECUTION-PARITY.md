@@ -115,12 +115,22 @@ rebind the request or admit a second execution. A reviewer decision is not a dis
 the trusted dispatcher must separately consume the approval for the exact resolved action.
 Command/file one-action accept, decline and cancel are supported. An empty turn permission
 grant is denial; nonempty permission grants, acceptForSession and policy amendments retain raw
-response JSON and return Unsupported without approving anything. Legacy approval routing,
-turn/session grants and actual durable storage/dispatcher integration remain #112, #111 and #113.
+response JSON and return Unsupported without approving anything. Turn/session grants and actual durable storage/dispatcher integration remain #112, #111 and #113.
 
 Local validation on macOS arm64 / .NET 10: 32 tests passed, 0 failed, 0 skipped across
 CodexApprovalRpcBridgeTests, CodexApprovalStoreTests and CodexToolRequestLedgerTests.
 Admitted build receipt: native-20261127-e404d0fab6394321b3620247067b182c. Storage remains a test double.
+
+### Legacy approval requests (Rust 0.180.0)
+
+The bridge binds execCommandApproval and applyPatchApproval to the authenticated
+connection, account, host-resolved turn and environment, conversationId and callId.
+The host must verify the displayed command or patch against the resolved action before
+publication. The SDK binds the complete payload and action separately. The optional
+approvalId does not replace callId. Only approved records a one-action decision.
+A structured denial denies, while abort and timed_out cancel. Session-wide and
+policy amendment responses remain unsupported with the original JSON available.
+MCP elicitation and actual effect authorization are separate boundaries.
 
 ## macOS sandbox admission (#104)
 
