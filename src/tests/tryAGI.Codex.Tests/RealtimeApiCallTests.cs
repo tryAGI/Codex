@@ -159,6 +159,70 @@ public sealed class RealtimeApiCallTests
         Assert.Equal(1, requests);
     }
 
+    // codex-api/src/endpoint/realtime_call.rs at rust-v0.180.0.
+    [Theory]
+    [InlineData("v1", "rtc_test")]
+    [InlineData("v3", "rtc_backend_frameless")]
+    public async Task SubscriptionCallPostsRustSessionAsJson(string protocol, string callId)
+    {
+        const string offer = "v=offer\r\n";
+        var oauth = new OAuth();
+        using var client = new CodexClient(oauth, handler: new Handler(async (request, ct) =>
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("https://chatgpt.com/backend-api/codex/realtime/calls?intent=quicksilver&architecture=avas",
+                request.RequestUri?.AbsoluteUri);
+            Assert.Equal("sess-backend", Assert.Single(request.Headers.GetValues("x-session-id")));
+            var content = request.Content ?? throw new InvalidDataException("Missing JSON offer.");
+            Assert.Equal("application/json", content.Headers.ContentType?.MediaType);
+            using var doc = JsonDocument.Parse(await content.ReadAsStringAsync(ct));
+            Assert.Equal(offer, doc.RootElement.GetProperty("sdp").GetString());
+            var session = doc.RootElement.GetProperty("session");
+            Assert.False(session.TryGetProperty("id", out _));
+            Assert.Equal("hi", session.GetProperty("instructions").GetString());
+            Assert.Equal("gpt-realtime", session.GetProperty("model").GetString());
+            if (protocol == "v3")
+            {
+                Assert.Equal("client", session.GetProperty("delegation").GetProperty("type").GetString());
+                Assert.False(session.TryGetProperty("audio", out _));
+                var items = session.GetProperty("initial_items");
+                Assert.Equal(2, items.GetArrayLength());
+                AssertItem(items[0], "developer", "input_text", "Remember this.");
+                AssertItem(items[1], "assistant", "output_text", "Understood.");
+            }
+            else
+            {
+                Assert.Equal("quicksilver", session.GetProperty("type").GetString());
+                var audio = session.GetProperty("audio");
+                var format = audio.GetProperty("input").GetProperty("format");
+                Assert.Equal("audio/pcm", format.GetProperty("type").GetString());
+                Assert.Equal(24000, format.GetProperty("rate").GetInt32());
+                Assert.Equal("cove", audio.GetProperty("output").GetProperty("voice").GetString());
+                Assert.False(session.TryGetProperty("initial_items", out _));
+            }
+            var response = new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("v=0\r\n") };
+            response.Headers.TryAddWithoutValidation("Location", (protocol == "v3" ? "/v1/live/" : "/v1/realtime/calls/") + callId);
+            return response;
+        }));
+        var call = await client.CreateRealtimeCallAsync(offer, new("hi")
+        {
+            SessionId = "sess-backend", Protocol = protocol, Model = "gpt-realtime",
+            InitialItems = protocol == "v3" ? [new("developer", "Remember this."), new("assistant", "Understood.")] : [],
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(callId, call.CallId);
+        Assert.Equal("v=0\r\n", call.AnswerSdp);
+        Assert.Equal(1, oauth.Requests);
+
+        static void AssertItem(JsonElement item, string role, string kind, string text)
+        {
+            Assert.Equal("message", item.GetProperty("type").GetString());
+            Assert.Equal(role, item.GetProperty("role").GetString());
+            var part = Assert.Single(item.GetProperty("content").EnumerateArray());
+            Assert.Equal(kind, part.GetProperty("type").GetString());
+            Assert.Equal(text, part.GetProperty("text").GetString());
+        }
+    }
+
     // Rust realtime_call.rs sends_api_session_call_as_multipart_body and
     // sends_frameless_session_call_to_live_without_legacy_query_params.
     [Theory]
@@ -189,13 +253,16 @@ public sealed class RealtimeApiCallTests
             using var doc = JsonDocument.Parse(raw[prefix.Length..^suffix.Length]);
             if (expectedVoice is null) Assert.False(doc.RootElement.TryGetProperty("audio", out _));
             else Assert.Equal(expectedVoice, doc.RootElement.GetProperty("audio").GetProperty("output").GetProperty("voice").GetString());
-            Assert.Equal("explicit-model", doc.RootElement.GetProperty("model").GetString());
+            Assert.Equal("gpt-realtime", doc.RootElement.GetProperty("model").GetString());
+            if (protocol == "v3")
+                Assert.Equal("client", doc.RootElement.GetProperty("delegation").GetProperty("type").GetString());
             Assert.False(doc.RootElement.TryGetProperty("id", out _));
             var response = new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("v=0\r\n") };
             response.Headers.TryAddWithoutValidation("Location", "/v1/realtime/calls/calls/12345678-abcd-4321-aabc-123456789abc?forwarded=1");
             return response;
         }));
-        var call = await client.CreateRealtimeCallAsync(offer, new("hi") { Protocol = protocol, Voice = voice, Model = "explicit-model" }, TestContext.Current.CancellationToken);
+        var call = await client.CreateRealtimeCallAsync(offer, new("hi") { SessionId = "sess-api", Protocol = protocol, Voice = voice, Model = "gpt-realtime" }, TestContext.Current.CancellationToken);
+        Assert.Equal("v=0\r\n", call.AnswerSdp);
         Assert.Equal("12345678-abcd-4321-aabc-123456789abc", call.CallId);
         Assert.Equal(1, apiKeys.Requests);
     }
