@@ -31,6 +31,10 @@ public sealed record CodexStoredRealtimeSession(
     Guid? AttachmentId = null,
     Guid? EndOperationId = null)
 {
+    /// <summary>Whether the opening position uses the generated logical session UUID.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GeneratedSessionIdentity { get; init; }
+
     /// <summary>All previously admitted attachment IDs; prevents reusing a retired transport token.</summary>
     public Guid[]? UsedAttachmentIds { get; init; }
 
@@ -81,6 +85,19 @@ public sealed record CodexStoredRealtimeSession(
 
 public sealed partial class CodexThreadStore
 {
+    /// <summary>Register an existing call with a fresh local UUID independent of the provider session.
+    /// The last session of the returned document owns the generated identity.</summary>
+    public Task<CodexThreadDocument> RegisterRealtimeCallAsync(Guid threadId, long expectedRevision,
+        string callId, string protocol, string ownerId, CancellationToken cancellationToken = default)
+        => CreateRealtimeSessionCoreAsync(threadId, expectedRevision, Guid.CreateVersion7().ToString("D"), callId,
+            protocol, ownerId, CodexRealtimeTransportKind.ExistingCall, cancellationToken, generatedIdentity: true);
+
+    /// <summary>Register a direct connection with a fresh local UUID before opening the transport.</summary>
+    public Task<CodexThreadDocument> RegisterDirectRealtimeSessionAsync(Guid threadId, long expectedRevision,
+        string protocol, string ownerId, CancellationToken cancellationToken = default)
+        => CreateRealtimeSessionCoreAsync(threadId, expectedRevision, Guid.CreateVersion7().ToString("D"), null,
+            protocol, ownerId, CodexRealtimeTransportKind.DirectWebSocket, cancellationToken, generatedIdentity: true);
+
     /// <summary>Registers an existing logical call without claiming its transport. A thread can
     /// have at most one open logical realtime session. No network operation is performed.</summary>
     public Task<CodexThreadDocument> CreateRealtimeSessionAsync(Guid threadId, long expectedRevision,
@@ -96,7 +113,8 @@ public sealed partial class CodexThreadStore
             protocol, ownerId, CodexRealtimeTransportKind.DirectWebSocket, cancellationToken);
 
     private Task<CodexThreadDocument> CreateRealtimeSessionCoreAsync(Guid threadId, long expectedRevision,
-        string sessionId, string? callId, string protocol, string ownerId, CodexRealtimeTransportKind kind, CancellationToken ct)
+        string sessionId, string? callId, string protocol, string ownerId, CodexRealtimeTransportKind kind, CancellationToken ct,
+        bool generatedIdentity = false)
         => ChangeAsync(threadId, expectedRevision, document =>
         {
             Token(sessionId); Token(ownerId);
@@ -111,6 +129,7 @@ public sealed partial class CodexThreadStore
             return document with { RealtimeSessions = [.. sessions,
                 new CodexStoredRealtimeSession(1, sessionId, callId, protocol, ownerId, "detached")
                 {
+                    GeneratedSessionIdentity = generatedIdentity,
                     TransportKind = kind, StartedRevision = checked(document.Revision + 1),
                     CanonicalLegacySegments = protocol is "v1" or "v2",
                     ClosureByteReserve = true,
@@ -321,6 +340,8 @@ public sealed partial class CodexThreadStore
         foreach (var session in sessions)
         {
             if (session is null || open || session.Version != 1 ||
+                session.GeneratedSessionIdentity && (!Guid.TryParseExact(session.SessionId, "D", out var generatedId) ||
+                    generatedId == Guid.Empty) ||
                 !ValidToken(session.SessionId) || !ValidToken(session.OwnerId) || !ids.Add(session.SessionId) ||
                 !Enum.IsDefined(session.TransportKind) ||
                 session.CanonicalLegacySegments && session.Protocol is not ("v1" or "v2") ||

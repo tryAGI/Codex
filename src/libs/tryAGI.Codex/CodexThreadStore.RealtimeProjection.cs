@@ -65,7 +65,12 @@ public sealed partial class CodexThreadStore
             // These stable local boundary identities represent the persisted lifecycle;
             // timestamps that were not retained by the journal are intentionally null.
             if (Include(session.StartedRevision))
-                Add(() => new JsonObject { ["type"] = "realtimeSessionStarted" }, "session:" + session.SessionId + ":start", null, session.StartedRevision);
+            {
+                var opening = session.GeneratedSessionIdentity
+                    ? "realtime-session-start:" + session.SessionId
+                    : "session:" + session.SessionId + ":start";
+                Add(() => new JsonObject { ["type"] = "realtimeSessionStarted" }, opening, null, session.StartedRevision);
+            }
             if (session.History is { } history)
             {
                 var admissions = (session.HandoffAdmissions ?? []).ToDictionary(x => x.HandoffId, StringComparer.Ordinal);
@@ -130,7 +135,8 @@ public sealed partial class CodexThreadStore
                         if (!published.Contains(frame.Id)) activeFrames.Add(ProjectRealtimeFrame(session, frame));
             }
             if (session.State == "ended" && Include(session.ClosedRevision))
-                Add(() => new JsonObject { ["type"] = "realtimeSessionClosed", ["outcome"] = "ended" },
+                Add(() => new JsonObject { ["type"] = "realtimeSessionClosed", ["outcome"] =
+                    session.History?.Events.Any(e => e.EventType == "error") == true ? "failed" : "ended" },
                     "session:" + session.SessionId + ":end", null, session.ClosedRevision);
         }
         // Legacy unversioned items keep their existing relative positions. Subsequent

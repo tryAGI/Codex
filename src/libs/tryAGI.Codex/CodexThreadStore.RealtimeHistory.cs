@@ -99,9 +99,19 @@ public sealed partial class CodexThreadStore
     /// Audio bytes, unrelated control events and credentials are not retained here.</summary>
     public static bool IsRealtimeHistoryEvent(CodexRealtimeEvent source)
         => source.Transcript is not null || source.Delegation is not null ||
-            source.Type is "input_audio_buffer.speech_started" or "response.created" or
+            source.Type is "error" or "input_audio_buffer.speech_started" or "response.created" or
             "conversation.input_transcript.delta" or "conversation.input_transcript.turn_marked" or
             "conversation.item.input_audio_transcription.delta" or "conversation.output_transcript.delta";
+
+    // Keep error identity for duplicate checks without persisting provider messages or credentials.
+    private static JsonElement HistoryPayload(CodexRealtimeEvent source)
+    {
+        if (source.Type != "error") return source.Payload;
+        var bytes = Encoding.UTF8.GetBytes(source.Payload.GetRawText());
+        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        using var document = JsonDocument.Parse($$"""{"type":"error","digest":"{{digest}}"}""");
+        return document.RootElement.Clone();
+    }
 
     /// <summary>CAS-commit an observation before delivering it to downstream observers. Reuse the
     /// same observation ID after a lost write receipt; duplicate IDs with changed payloads fail closed.
@@ -201,10 +211,11 @@ public sealed partial class CodexThreadStore
         {
             var observation = observations[i];
             var source = observation.Event;
+            var storedPayload = HistoryPayload(source);
             if (known.TryGetValue(observation.Id, out var prior))
             {
                 if (prior.Kind != "observation" || prior.EventType != source.Type ||
-                    prior.Payload is not { } payload || payload.GetRawText() != source.Payload.GetRawText())
+                    prior.Payload is not { } payload || payload.GetRawText() != storedPayload.GetRawText())
                     throw new InvalidOperationException("Realtime observation ID was reused for different content.");
                 continue;
             }
@@ -216,7 +227,7 @@ public sealed partial class CodexThreadStore
             observedAt = Math.Max(observedAt, observation.ObservedAtMs ?? CaptureRealtimeObservationTime());
             var item = new CodexStoredRealtimeHistoryEvent(observation.Id, "observation",
                 observedAt, before.Turns.Length, attachmentId,
-                source.Type, source.Payload.Clone(), source.ReceivedAfterConnectMs,
+                source.Type, storedPayload.Clone(), source.ReceivedAfterConnectMs,
                 CommitRevision: checked(before.Revision + 1),
                 PublishFinalTranscript: (session.Protocol == "v3" || session.CanonicalLegacySegments) &&
                     source.Transcript?.Final == true ? true : null)
@@ -540,6 +551,8 @@ public sealed partial class CodexThreadStore
             lastId = checkpoint.LastId;
         }
 
+        string FrameId(string local) => session.GeneratedSessionIdentity ? sessionId + ":" + local : local;
+
         CodexStoredRealtimeFrame Frame(CodexRealtimeTranscriptEntry entry, bool sealedFrame,
             CodexStoredRealtimeHistoryEvent boundary, string? handoffId = null)
         {
@@ -548,7 +561,7 @@ public sealed partial class CodexThreadStore
             if (sources.Length == 0) sources = [boundary.Id];
             var first = sources.Select(id => observed.TryGetValue(id, out var position) ? position :
                 throw new InvalidDataException("Transcript references an unknown observation.")).MinBy(p => p.Sequence);
-            return new(entry.Id, entry.Role, entry.Text, entry.Final, sealedFrame, first.Timestamp,
+            return new(FrameId(entry.Id), entry.Role, entry.Text, entry.Final, sealedFrame, first.Timestamp,
                 first.Sequence, sources, "pending", handoffId);
         }
 
@@ -636,7 +649,7 @@ public sealed partial class CodexThreadStore
                         if (contextOnly) entries = entries[..^1];
                         AddFrames(entries, item, handoff.Id);
                         var capturedIds = splitFrames.Where(id => frames[id].Disposition == "pending")
-                            .Concat(entries.Select(e => e.Id)).ToArray();
+                            .Concat(entries.Select(e => FrameId(e.Id))).ToArray();
                         splitFrames.Clear();
                         foreach (var id in capturedIds) frames[id] = frames[id] with { HandoffId = handoff.Id };
                         if (!handoffs.TryAdd(handoff.Id, new(handoff.Id, handoff.InputTranscript, capturedIds, "pending")
@@ -661,7 +674,7 @@ public sealed partial class CodexThreadStore
                         throw new InvalidDataException("Invalid realtime artifact presentation.");
                     var split = accumulator.TakePresentationBoundary();
                     AddFrames(split, item);
-                    splitFrames.AddRange(split.Select(e => e.Id));
+                    splitFrames.AddRange(split.Select(e => FrameId(e.Id)));
                     emissions.Add(new(item, Promotion: promotion));
                     break;
                 }

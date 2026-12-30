@@ -191,13 +191,56 @@ public sealed class RustParityLifecycleTests
             => throw new InvalidOperationException("Offline lifecycle tests must not acquire provider credentials.");
     }
 
+    [Theory]
+    [InlineData("v1")]
+    [InlineData("v2")]
+    [InlineData("v3")]
+    public async Task DirectSessionOpeningSurvivesRestart(string protocol)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new MemoryStorage();
+        var store = new CodexThreadStore(storage, "fixture-account");
+        var thread = await store.CreateAsync(Guid.NewGuid(), Parse("{}"), ct);
+        thread = await store.RegisterDirectRealtimeSessionAsync(thread.Id, thread.Revision, protocol, "owner", ct);
+        var reopened = await new CodexThreadStore(storage, "fixture-account").ReadAsync(thread.Id, ct);
+        var session = Assert.Single(reopened.RealtimeSessions ?? []);
+        Assert.True(Guid.TryParseExact(session.SessionId, "D", out var uuid));
+        Assert.NotEqual(thread.Id, uuid);
+        Assert.Null(session.CallId);
+        var opening = Assert.Single(CodexThreadStore.ProjectRealtimeTimeline(reopened).Rows);
+        Assert.Equal("realtime-session-start:" + session.SessionId, opening.Id);
+        Assert.Equal(session.SessionId, opening.SessionId);
+    }
+
+    [Fact]
+    public async Task ErrorReceiptRejectsDifferentContentWithoutKeepingProviderText()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, store, thread, attachment) = await RealtimeHistoryTests.Setup();
+        var error = new CodexRealtimeEvent("error", Parse("""{"type":"error","error":{"message":"sensitive"}}"""), 0);
+        var first = await store.RecordRealtimeObservationAsync(thread.Id, thread.Revision, "session", "owner",
+            attachment, "error-id", error, ct);
+        var duplicate = await store.RecordRealtimeObservationAsync(thread.Id, first.Thread.Revision, "session", "owner",
+            attachment, "error-id", error, ct);
+        Assert.Equal(first.Thread.Revision, duplicate.Thread.Revision);
+        var changed = error with { Payload = Parse("""{"type":"error","error":{"message":"different"}}""") };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.RecordRealtimeObservationAsync(thread.Id,
+            first.Thread.Revision, "session", "owner", attachment, "error-id", changed, ct));
+        var history = Assert.Single(first.Thread.RealtimeSessions ?? []).History;
+        Assert.NotNull(history);
+        var item = Assert.Single(history.Events, e => e.EventType == "error");
+        Assert.DoesNotContain("sensitive", item.Payload?.GetRawText() ?? "");
+    }
+
     // Rust core/tests/suite/realtime_conversation.rs: conversation_records_history_without_an_event_observer.
     // Use two logical sessions on the same backing thread and a scripted caller-owned sideband.
     // A closed stream is not proof that the logical call ended: reconcile before ending it.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(bool unclean)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(bool unclean, bool providerError)
     {
         var ct = TestContext.Current.CancellationToken;
         var storage = new MemoryStorage();
@@ -205,13 +248,17 @@ public sealed class RustParityLifecycleTests
         using var settings = JsonDocument.Parse("{}");
         var thread = await store.CreateAsync(Guid.NewGuid(), settings.RootElement, ct);
         using var client = new CodexClient(new NoNetworkCredentials());
-        var sessionIds = new[] { "voice-1", "voice-2" };
-        for (var i = 0; i < sessionIds.Length; i++)
+        var providerIds = new[] { "voice-1", "voice-2" };
+        var sessionIds = new List<string>();
+        for (var i = 0; i < providerIds.Length; i++)
         {
-            var sessionId = sessionIds[i];
             var callId = "rtc_fixture_" + (i + 1);
-            thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, sessionId, callId,
-                "v2", "fixture-owner", ct);
+            thread = await store.RegisterRealtimeCallAsync(thread.Id, thread.Revision, callId, "v2", "fixture-owner", ct);
+            var sessionId = (thread.RealtimeSessions ?? []).Last().SessionId;
+            Assert.True(Guid.TryParseExact(sessionId, "D", out var uuid));
+            Assert.NotEqual(thread.Id, uuid);
+            Assert.DoesNotContain(sessionId, sessionIds);
+            sessionIds.Add(sessionId);
             thread = await store.ConfigureRealtimeHistoryAsync(thread.Id, thread.Revision, sessionId,
                 "fixture-owner", CodexRealtimeHistoryMode.Canonical, ct);
             var incoming = Channel.CreateUnbounded<string>();
@@ -234,12 +281,18 @@ public sealed class RustParityLifecycleTests
             Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await controller.AttachAsync(ct));
             await incoming.Writer.WriteAsync(JsonSerializer.Serialize(new
             {
-                type = "session.updated", session = new { id = sessionId },
+                type = "session.updated", session = new { id = providerIds[i] },
             }), ct);
             await incoming.Writer.WriteAsync("""{"type":"response.output_text.delta","event_id":"fixture-assistant","delta":"assistant first"}""", ct);
             await incoming.Writer.WriteAsync("""{"type":"conversation.item.input_audio_transcription.delta","event_id":"fixture-user","delta":"user second"}""", ct);
             // Replay the same provider identity. Deduplication is session-scoped, not thread-scoped.
             await incoming.Writer.WriteAsync("""{"type":"conversation.item.input_audio_transcription.delta","event_id":"fixture-user","delta":"user second"}""", ct);
+            if (providerError)
+            {
+                const string error = """{"type":"error","event_id":"fixture-error","error":{"message":"private fixture failure"}}""";
+                await incoming.Writer.WriteAsync(error, ct);
+                await incoming.Writer.WriteAsync(error, ct);
+            }
             incoming.Writer.TryComplete(unclean ? new IOException("Synthetic transport failure.") : null);
             Assert.Equal(CodexRealtimeLifecycleStatus.Retryable, await controller.PumpAsync(cancellationToken: ct));
 
@@ -270,6 +323,11 @@ public sealed class RustParityLifecycleTests
             thread = await recoveredStore.ReadAsync(thread.Id, ct);
             var ended = (thread.RealtimeSessions ?? []).Single(s => s.SessionId == sessionId);
             Assert.Equal("ended", ended.State);
+            var errors = ended.History?.Events.Where(e => e.EventType == "error").ToArray() ?? [];
+            if (providerError)
+                Assert.DoesNotContain("private fixture failure", Assert.Single(errors).Payload?.GetRawText() ?? "");
+            else
+                Assert.Empty(errors);
             Assert.All(ended.History!.Frames, f => Assert.Equal("carried", f.Disposition));
             var carryover = Assert.Single(ended.History.Carryover);
             Assert.Equal(ended.History.Frames.Select(f => f.Id), carryover.SourceFrameIds);
@@ -278,6 +336,18 @@ public sealed class RustParityLifecycleTests
 
         var reopened = await new CodexThreadStore(storage, "fixture-account").ReadAsync(thread.Id, ct);
         Assert.Equal(sessionIds, (reopened.RealtimeSessions ?? []).Select(s => s.SessionId));
+        var timeline = CodexThreadStore.ProjectRealtimeTimeline(reopened);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        Assert.All(timeline.Rows, row => Assert.True(seen.Add(row.Id)));
+        foreach (var id in sessionIds)
+        {
+            var items = timeline.Rows.Where(row => row.SessionId == id).Select(row => row.Materialize()).ToArray();
+            Assert.Equal("realtime-session-start:" + id, (string?)items[0]["id"]);
+            Assert.Equal("realtimeSessionStarted", (string?)items[0]["type"]);
+            Assert.Equal("realtimeSessionClosed", (string?)items[^1]["type"]);
+            Assert.Equal(providerError ? "failed" : "ended", (string?)items[^1]["outcome"]);
+            Assert.All(items, item => Assert.Equal(id, (string?)item["realtimeSessionId"]));
+        }
         Assert.Empty(reopened.Turns);
         var inputs = CodexThreadStore.RealtimeCarryoverBeforeTurn(reopened, 0);
         Assert.Equal(2, inputs.Count);
