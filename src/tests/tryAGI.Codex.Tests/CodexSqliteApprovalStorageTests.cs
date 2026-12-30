@@ -1,3 +1,4 @@
+using System.Text;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -377,5 +378,155 @@ public sealed class CodexSqliteApprovalStorageTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Dispatcher(Store(reopened)).DispatchAsync(
             id, action, (_, _) => Task.FromResult(++effects), Ct));
         Assert.Equal(1, effects);
+    }
+
+    [Fact]
+    public async Task ExactPatchCreatesOnlyTheApprovedFile()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var root = Directory.CreateDirectory(Path.Combine(fixture.Root, "workspace")).FullName;
+        const string patch = "*** Begin Patch\n*** Add File: approved.txt\n+reviewed\n*** End Patch";
+        var plan = CodexWorkspacePatch.Plan(patch, [new("approved.txt", null)], cancellationToken: Ct);
+        var change = Assert.Single(plan.Changes);
+        Assert.Equal("create", change.Operation);
+        Assert.Null(change.BeforeSha256);
+        var path = Path.Combine(root, change.Path);
+        var action = Action(CodexApprovalKind.FileChange) with
+        {
+            ActionSha256 = CodexApprovalAction.Fingerprint(Encoding.UTF8.GetBytes(
+                root + "\0create-only\0" + patch + "\0" + change.AfterSha256)),
+        };
+        async Task<bool> Apply(CodexApprovalRecord record, CancellationToken ct)
+        {
+            Assert.Equal(action, record.Action);
+            Assert.Equal("approved.txt", change.Path);
+            var bytes = change.AfterContents ?? throw new InvalidOperationException();
+            ct.ThrowIfCancellationRequested();
+            await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await file.WriteAsync(bytes, ct);
+            file.Flush(flushToDisk: true);
+            return true;
+        }
+        var id = Guid.NewGuid();
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            await Approve(store, id, action);
+            var changed = action with { ActionSha256 = CodexApprovalAction.Fingerprint("changed"u8) };
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Dispatcher(store).DispatchAsync(id, changed, Apply, Ct));
+            Assert.False(File.Exists(path));
+            Assert.True(await Dispatcher(store).DispatchAsync(id, action, Apply, Ct));
+            Assert.Equal("reviewed\n", await File.ReadAllTextAsync(path, Ct));
+            File.Delete(path);
+        }
+        await using var reopened = await fixture.Open();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            Dispatcher(Store(reopened)).DispatchAsync(id, action, Apply, Ct));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(root));
+    }
+
+    [Fact]
+    public async Task ExactToolExecutesOnlyOnceAcrossReopen()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var marker = Path.Combine(fixture.Root, "tool-result.txt");
+        var call = new CodexToolCall("item", "append_marker", "approved", CodexToolCallKind.Custom);
+        var action = Action(CodexApprovalKind.Tool) with
+        {
+            ActionSha256 = CodexApprovalAction.Fingerprint(Encoding.UTF8.GetBytes(
+                $"{marker}\0{call.Kind}\0{call.Id}\0{call.Name}\0{call.Input}")),
+        };
+        async Task<CodexToolOutput> Execute(CodexApprovalRecord consumed, CancellationToken ct)
+        {
+            Assert.Equal(action, consumed.Action);
+            Assert.Equal(call.Id, consumed.Action.ItemId);
+            await File.AppendAllTextAsync(marker, call.Input, ct);
+            return new CodexToolOutput("appended");
+        }
+        var id = Guid.NewGuid();
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            await Approve(store, id, action);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                Dispatcher(Store(db, "foreign")).DispatchAsync(id, action, Execute, Ct));
+            Assert.False(File.Exists(marker));
+            Assert.Equal("appended", (await Dispatcher(store).DispatchAsync(id, action, Execute, Ct)).Text);
+        }
+        await using var reopened = await fixture.Open();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            Dispatcher(Store(reopened)).DispatchAsync(id, action, Execute, Ct));
+        Assert.Equal(call.Input, await File.ReadAllTextAsync(marker, Ct));
+    }
+
+    [Theory]
+    [InlineData(CodexApprovalKind.FileChange)]
+    [InlineData(CodexApprovalKind.Tool)]
+    [InlineData(CodexApprovalKind.Command)]
+    public async Task RevokedApprovalRemainsUnusableAfterReopen(CodexApprovalKind kind)
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var action = Action(kind);
+        var id = Guid.NewGuid();
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            var approved = await Approve(store, id, action);
+            await store.RevokeAsync(id, action, approved.Revision, "reviewer", Ct);
+        }
+        await using var reopened = await fixture.Open();
+        var recovered = Store(reopened);
+        Assert.Equal(CodexApprovalState.Revoked, (await recovered.ReadAsync(id, Ct))?.State);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Dispatcher(recovered).DispatchAsync<bool>(
+            id, action, (_, _) => throw new InvalidOperationException(), Ct));
+    }
+
+    [Fact]
+    public async Task ChangedPolicyAfterConsumptionBurnsApproval()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var action = Action();
+        var id = Guid.NewGuid();
+        var checks = 0;
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            await Approve(store, id, action);
+            var dispatcher = new CodexApprovalDispatcher(store, (_, _) =>
+                ++checks == 1 ? ValueTask.CompletedTask : throw new UnauthorizedAccessException());
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                dispatcher.DispatchAsync<int>(id, action, (_, _) => throw new InvalidOperationException(), Ct));
+        }
+        Assert.Equal(2, checks);
+        await using var reopened = await fixture.Open();
+        Assert.Equal(CodexApprovalState.Consumed, (await Store(reopened).ReadAsync(id, Ct))?.State);
+    }
+
+    [Fact]
+    public async Task CancellationBeforeConsumptionLeavesApprovalIntact()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var action = Action();
+        var id = Guid.NewGuid();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await using (var db = await fixture.Open(create: true))
+        {
+            var store = Store(db);
+            await Approve(store, id, action);
+            var dispatcher = new CodexApprovalDispatcher(store, (_, _) =>
+            {
+                linked.Cancel();
+                return ValueTask.CompletedTask;
+            });
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                dispatcher.DispatchAsync<int>(id, action, (_, _) => throw new InvalidOperationException(), linked.Token));
+        }
+        await using var reopened = await fixture.Open();
+        Assert.Equal(CodexApprovalState.Approved, (await Store(reopened).ReadAsync(id, Ct))?.State);
     }
 }

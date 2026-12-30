@@ -49,3 +49,54 @@ jobs:
           name: global-parity-offline-receipt
           path: global-parity-offline-receipt.json
           if-no-files-found: warn
+
+  durable-approval:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Exercise actual SQLite transactions, crash recovery and guarded effects
+        run: |
+          dotnet test src/tests/tryAGI.Codex.Tests/tryAGI.Codex.Tests.csproj -c Release \
+            --filter 'FullyQualifiedName~CodexSqliteApprovalStorageTests' \
+            --logger 'console;verbosity=normal' --logger 'trx;LogFileName=approval.trx' \
+            --results-directory "$RUNNER_TEMP/approval"
+      - name: Require every approval scenario to have executed successfully
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(Path(os.environ["RUNNER_TEMP"]) / "approval" / "approval.trx")
+          cases = root.findall(".//{*}UnitTestResult")
+          names = [case.attrib["testName"] for case in cases]
+          required = {
+              "DurableRecordsSurviveIndependentConnectionReopenAndDoNotRecreate",
+              "ActualConcurrentConnectionsAdmitExactlyOneDispatch",
+              "ConcurrentRevocationAndConsumptionHaveOneDurableWinner",
+              "AmbiguousRealCommitAndFailedEffectCannotAuthorizeReplay",
+              "CurrentPolicyAndExactActionAreCheckedBeforeAnyRealDispatch",
+              "DurableApprovalGatesActualSeatbeltLeafCommand",
+              "RpcBindingRoundTripsAcrossDatabaseConnections",
+              "AbruptExitDuringActualSQLiteTransactionDoesNotPublishUncommittedRevision",
+              "MissingAndForeignDatabasesDoNotSilentlyInitialize",
+              "ExactPatchCreatesOnlyTheApprovedFile",
+              "ExactToolExecutesOnlyOnceAcrossReopen",
+              "ChangedPolicyAfterConsumptionBurnsApproval",
+              "CancellationBeforeConsumptionLeavesApprovalIntact",
+          }
+          for kind in ("FileChange", "Tool", "Command"):
+              required.add(f"RevokedApprovalRemainsUnusableAfterReopen(kind: {kind})")
+          for kind in ("FileChange", "Tool"):
+              required.add(f"RealDurableDispatchRejectsChangedDigestAndReplayAfterLostEffectReceipt(kind: {kind})")
+          missing = sorted(name for name in required if not any(case.endswith("." + name) for case in names))
+          if missing or any(case.get("outcome") != "Passed" for case in cases):
+              raise SystemExit(f"Missing cases {missing} or unsuccessful approval tests")
+          print(f"Verified {len(cases)} durable approval cases on {os.environ['GITHUB_SHA']}")
+          PY
