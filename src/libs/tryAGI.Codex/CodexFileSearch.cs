@@ -353,7 +353,7 @@ public sealed class CodexFileSearch : IAsyncDisposable
     private Session GetSession(string id)
     {
         ValidateIdentity(id);
-        return sessions.TryGetValue(id, out var session) ? session : throw Invalid("Unknown file search session.");
+        return sessions.TryGetValue(id, out var session) ? session : throw Invalid($"fuzzy file search session not found: {id}");
     }
 
     private static string[] Roots(string[]? roots, bool allowEmpty)

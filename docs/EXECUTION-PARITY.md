@@ -215,6 +215,16 @@ top-50 ranking, Unicode indices, session isolation, revocation, query replacemen
 one-shot cancellation and notification draining were checked. No real mutable-root or
 exact Rust matcher acceptance is claimed.
 
+The isolated `file-search` differential scope runs four cases in
+`RustFileSearchDifferentialTests` against the Rust 0.180.0 App Server and
+the native handler over the same immutable fixture. It compares one-shot
+results including scores and indices, accepted session responses, final
+snapshots before completion, clearing, independent sessions and missing
+session errors. Partial snapshot counts may differ with traversal timing.
+The fixture grants one exact directory. Unauthorized paths and foreign
+connections are exercised separately by `CodexFileSearchTests` because the
+Rust fixture must never be given an untrusted root.
+
 ## Durable Guardian review lifecycle (#130)
 
 `CodexGuardianReviewJournal` implements item/autoApprovalReview/started and

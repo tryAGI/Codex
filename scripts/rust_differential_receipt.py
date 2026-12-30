@@ -16,7 +16,8 @@ from realtime_parity_evidence import ROOT, PIN, PROJECT, source_revision, requir
 TAG = "rust-v0.180.0"
 ASSET = "codex-package-x86_64-unknown-linux-musl.tar.gz"
 ASSET_SHA256 = "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2"
-SCOPES = {"filesystem": ("RustFileSystemDifferentialTests", 5),
+SCOPES = {"file-search": ("RustFileSearchDifferentialTests", 4),
+          "filesystem": ("RustFileSystemDifferentialTests", 5),
           "thread-lifecycle": ("RustThreadLifecycleDifferentialTests", 2),
           "model-catalog": ("RustModelCatalogDifferentialTests", 1),
           "turn-lifecycle": ("RustTurnLifecycleDifferentialTests", 1),

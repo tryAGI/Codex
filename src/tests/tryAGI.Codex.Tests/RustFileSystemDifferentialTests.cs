@@ -10,11 +10,12 @@ public sealed class RustFileSystemDifferentialTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed class Fixture : IAsyncDisposable
+    internal sealed class Fixture : IAsyncDisposable
     {
         private readonly DirectoryInfo directory;
         private readonly CodexFileSystem native;
         private readonly CodexAppServerClient rust;
+        internal CodexAppServerClient Server => rust;
         internal string NativeRoot { get; }
         internal string RustRoot { get; }
 
@@ -209,5 +210,163 @@ public sealed class RustFileSystemDifferentialTests
             Assert.False(Directory.Exists(Path.Combine(root, "destination")));
             Assert.Equal(new byte[] { 0, 1, 2 }, await File.ReadAllBytesAsync(Path.Combine(root, "source/nested/data"), Ct));
         }
+    }
+}
+
+[Trait("Category", "RustDifferential")]
+public sealed class RustFileSearchDifferentialTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private const string Start = "fuzzyFileSearch/sessionStart";
+    private const string Update = "fuzzyFileSearch/sessionUpdate";
+    private const string Stop = "fuzzyFileSearch/sessionStop";
+    private const string Updated = "fuzzyFileSearch/sessionUpdated";
+    private const string Completed = "fuzzyFileSearch/sessionCompleted";
+
+    // Only this fixture creates entries, before the first traversal. No writers run during search.
+    private sealed class StableFixtureLease : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class Search : IAsyncDisposable
+    {
+        private readonly System.Threading.Channels.Channel<CodexAppServerNotification> events =
+            System.Threading.Channels.Channel.CreateBounded<CodexAppServerNotification>(64);
+        private readonly CodexFileSearch native;
+        private readonly CodexAppServerClient rust;
+        private readonly string root;
+
+        internal Search(RustFileSystemDifferentialTests.Fixture fixture, params string[] files)
+        {
+            root = Directory.CreateDirectory(Path.Combine(fixture.RustRoot, "search")).FullName;
+            foreach (var file in files)
+            {
+                var path = Path.Combine(root, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new InvalidOperationException());
+                File.WriteAllText(path, "x");
+            }
+            rust = fixture.Server;
+            var source = new CodexStableDirectoryFileSearchSource((request, ct) =>
+            {
+                ct.ThrowIfCancellationRequested();
+                if (request.ConnectionId != "owner" || request.Root != root) throw new UnauthorizedAccessException();
+                return ValueTask.FromResult<IAsyncDisposable>(new StableFixtureLease());
+            }, (_, _, _) => ValueTask.FromResult(false));
+            native = new("owner", source,
+                (method, body, ct) => events.Writer.WriteAsync(new(method, body.Clone()), ct),
+                (failure, _) => throw new InvalidOperationException("Native search failed.", failure.Error));
+        }
+
+        private static JsonElement Element(JsonObject data)
+        {
+            using var document = JsonDocument.Parse(data.ToJsonString());
+            return document.RootElement.Clone();
+        }
+
+        private async Task<JsonElement> CompareAsync(string method, JsonObject data)
+        {
+            var input = Element(data);
+            var actual = await native.HandleAsync(method, input, Ct).WaitAsync(TimeSpan.FromSeconds(20), Ct);
+            var expected = await rust.RequestAsync(method, input, Ct).WaitAsync(TimeSpan.FromSeconds(20), Ct);
+            Assert.True(JsonElement.DeepEquals(expected, actual), $"{method}: Rust {expected}, native {actual}");
+            return actual;
+        }
+
+        internal Task<JsonElement> OnceAsync() => CompareAsync("fuzzyFileSearch",
+            new() { ["query"] = "abe", ["roots"] = new JsonArray(root), ["cancellationToken"] = "first" });
+        internal Task<JsonElement> OpenAsync(string id) => CompareAsync(Start,
+            new() { ["sessionId"] = id, ["roots"] = new JsonArray(root) });
+        internal Task<JsonElement> StopAsync(string id) => CompareAsync(Stop, new() { ["sessionId"] = id });
+
+        internal async Task MissingAsync(string id)
+        {
+            var input = Element(new() { ["sessionId"] = id, ["query"] = "alp" });
+            var actual = await Assert.ThrowsAsync<CodexThreadRpcException>(() => native.HandleAsync(Update, input, Ct));
+            var expected = await Assert.ThrowsAsync<CodexAppServerException>(() =>
+                rust.RequestAsync(Update, input, Ct).WaitAsync(TimeSpan.FromSeconds(20), Ct));
+            Assert.Equal(-32600, expected.Code);
+            Assert.Equal(expected.Code, actual.Code);
+            Assert.Equal(expected.Message, actual.Message);
+        }
+
+        private static async Task<JsonElement> SnapshotAsync(
+            System.Threading.Channels.ChannelReader<CodexAppServerNotification> reader, string id, string query)
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(20));
+            JsonElement? latest = null;
+            while (true)
+            {
+                var notice = await reader.ReadAsync(deadline.Token);
+                if (notice.Method is not (Updated or Completed)) continue;
+                var data = notice.Params ?? throw new InvalidDataException("Missing notification body.");
+                Assert.Equal(id, data.GetProperty("sessionId").GetString());
+                if (notice.Method == Completed)
+                    return latest ?? throw new InvalidDataException("Completion before snapshot.");
+                Assert.Equal(query, data.GetProperty("query").GetString());
+                Assert.InRange(data.GetProperty("files").GetArrayLength(), 0, 50);
+                latest = data;
+            }
+        }
+
+        internal async Task<JsonElement[]> EditAsync(string id, string query)
+        {
+            await CompareAsync(Update, new() { ["sessionId"] = id, ["query"] = query });
+            var actual = await SnapshotAsync(events.Reader, id, query);
+            var expected = await SnapshotAsync(rust.Notifications, id, query);
+            Assert.True(JsonElement.DeepEquals(expected, actual), $"Rust {expected}, native {actual}");
+            return actual.GetProperty("files").EnumerateArray().ToArray();
+        }
+
+        public ValueTask DisposeAsync() => native.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task OneShotTokenScoresAndIndicesMatchRust()
+    {
+        await using var fixture = await RustFileSystemDifferentialTests.Fixture.CreateAsync();
+        await using var search = new Search(fixture, "abc", "abcde", "abexy", "zzz.txt", "👩‍💻/abce");
+        var results = (await search.OnceAsync()).GetProperty("files");
+        Assert.Equal(3, results.GetArrayLength());
+        Assert.Equal("abexy", results[0].GetProperty("path").GetString());
+    }
+
+    [Fact]
+    public async Task GraphemeCaseAndClearedSnapshotMatchRust()
+    {
+        await using var fixture = await RustFileSystemDifferentialTests.Fixture.CreateAsync();
+        await using var search = new Search(fixture, "👩‍💻alpha.txt", "beta.txt");
+        await search.OpenAsync("s");
+        var file = Assert.Single(await search.EditAsync("s", "ALP"));
+        Assert.Equal(new[] { 1, 2, 3 }, file.GetProperty("indices").EnumerateArray().Select(v => v.GetInt32()));
+        Assert.Equal("beta.txt", Assert.Single(await search.EditAsync("s", "bet")).GetProperty("path").GetString());
+        Assert.Empty(await search.EditAsync("s", ""));
+        await search.StopAsync("s");
+    }
+
+    [Fact]
+    public async Task MissingAndStoppedSessionErrorsMatchRust()
+    {
+        await using var fixture = await RustFileSystemDifferentialTests.Fixture.CreateAsync();
+        await using var search = new Search(fixture, "alpha.txt");
+        await search.MissingAsync("s");
+        await search.OpenAsync("s");
+        await search.StopAsync("s");
+        await search.MissingAsync("s");
+    }
+
+    [Fact]
+    public async Task StoppingOneSessionPreservesOtherSession()
+    {
+        await using var fixture = await RustFileSystemDifferentialTests.Fixture.CreateAsync();
+        await using var search = new Search(fixture, "alpha.txt", "beta.txt");
+        await search.OpenAsync("a");
+        await search.OpenAsync("b");
+        Assert.Single(await search.EditAsync("a", "alp"));
+        await search.StopAsync("a");
+        await search.MissingAsync("a");
+        Assert.Single(await search.EditAsync("b", "bet"));
+        await search.StopAsync("b");
     }
 }
