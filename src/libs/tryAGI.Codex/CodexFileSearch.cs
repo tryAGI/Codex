@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -53,7 +52,7 @@ public sealed record CodexFileSearchFailure(string SessionId, string Query, Exce
 /// mandatory; no implicit local filesystem or model tool is registered. Stop/update/disconnect
 /// drain prior callbacks before acknowledging the lifecycle change. Notification and source
 /// callbacks must honor cancellation and must not re-enter this host's lifecycle methods.
-/// The matcher is a deterministic native subsequence approximation, not Nucleo score parity.</summary>
+/// The bounded fuzzy matcher ranks name matches before path-only matches.</summary>
 public sealed class CodexFileSearch : IAsyncDisposable
 {
     private const int Limit = 50;
@@ -249,7 +248,8 @@ public sealed class CodexFileSearch : IAsyncDisposable
     {
         await AuthorizeAsync(roots, ct).ConfigureAwait(false);
         if (query.Length == 0) return [];
-        var pattern = Elements(query);
+        var pattern = new CodexFileSearchMatcher(query);
+        CodexFileSearchMatch? exactFolder = null;
         var ranked = new SortedSet<CodexFileSearchMatch>(MatchComparer.Instance);
         var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var scanned = 0;
@@ -264,11 +264,25 @@ public sealed class CodexFileSearch : IAsyncDisposable
                 if (!seen.Add(full)) continue;
                 retainedPathCharacters += full.Length;
                 if (retainedPathCharacters > 8 * 1024 * 1024) throw Invalid("File search path memory budget exceeded.");
-                var match = Match(root, entry, pattern);
+                var match = pattern.Match(root, entry, ct);
                 if (match is not null)
                 {
+                    // Only the strongest exactly named directory receives the folder bonus.
+                    if (match.MatchType == "directory" && match.Score >= 2 * CodexFileSearchMatcher.NameBonus)
+                    {
+                        if (exactFolder is null || MatchComparer.Instance.Compare(match, exactFolder) < 0)
+                        {
+                            if (exactFolder is not null)
+                            {
+                                ranked.Remove(exactFolder);
+                                ranked.Add(exactFolder with { Score = exactFolder.Score - 2 * CodexFileSearchMatcher.NameBonus });
+                            }
+                            exactFolder = match;
+                        }
+                        else match = match with { Score = match.Score - 2 * CodexFileSearchMatcher.NameBonus };
+                    }
                     ranked.Add(match);
-                    if (ranked.Count > Limit) ranked.Remove(ranked.Max!);
+                    while (ranked.Count > Limit) ranked.Remove(ranked.Max!);
                 }
                 if (publish is not null && scanned % 256 == 0)
                     await publish(ranked.ToArray()).ConfigureAwait(false);
@@ -299,49 +313,6 @@ public sealed class CodexFileSearch : IAsyncDisposable
         if (!CodexFileSystem.IsWithin(full, root) || string.Equals(full, root, CodexFileSystem.PathComparison))
             throw new InvalidDataException("File search source returned a path outside its root.");
         return full;
-    }
-
-    private static CodexFileSearchMatch? Match(string root, CodexFileSearchEntry entry, string[] query)
-    {
-        var path = entry.Path;
-        var name = Path.GetFileName(path);
-        var text = Elements(path);
-        var basename = Elements(name);
-        var offset = text.Length - basename.Length;
-        var indices = Find(basename, query);
-        var bonus = indices is not null ? 65536u : 0u;
-        if (indices is not null)
-        {
-            for (var i = 0; i < indices.Length; i++) indices[i] += (uint)offset;
-        }
-        else indices = Find(text, query);
-        if (indices is null) return null;
-
-        // Deterministic approximation: reward consecutive and early matches, then shorter
-        // spans. Keep the filename-priority bit separate from the bounded path score.
-        var gaps = (int)(indices[^1] - indices[0]) + 1 - indices.Length;
-        var leading = (int)indices[0] - (bonus != 0 ? offset : 0);
-        var score = (uint)Math.Clamp(query.Length * 64 - gaps * 8 - leading * 2 - Math.Min(text.Length, 256), 1, 65535);
-        return new(root, path, entry.IsDirectory ? "directory" : "file", name, bonus + score, indices);
-    }
-
-    private static string[] Elements(string value)
-    {
-        var starts = StringInfo.ParseCombiningCharacters(value);
-        var elements = new string[starts.Length];
-        for (var i = 0; i < starts.Length; i++)
-            elements[i] = value[starts[i]..(i + 1 < starts.Length ? starts[i + 1] : value.Length)].Normalize(NormalizationForm.FormC);
-        return elements;
-    }
-
-    private static uint[]? Find(string[] text, string[] query)
-    {
-        var indices = new uint[query.Length];
-        var cursor = 0;
-        for (var i = 0; i < text.Length && cursor < query.Length; i++)
-            if (string.Equals(text[i], query[cursor], StringComparison.OrdinalIgnoreCase))
-                indices[cursor++] = (uint)i;
-        return cursor == query.Length ? indices : null;
     }
 
     private static bool Same(CodexFileSearchMatch[] a, CodexFileSearchMatch[] b) =>

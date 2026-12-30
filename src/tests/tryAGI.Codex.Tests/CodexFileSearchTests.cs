@@ -20,6 +20,47 @@ public sealed class CodexFileSearchTests
     private static JsonElement[] Files(JsonElement value) => value.GetProperty("files").EnumerateArray().ToArray();
     private static string PathOf(JsonElement value) => value.GetProperty("path").GetString()!;
 
+    [Theory]
+    [InlineData("abe", "abexy", 65536 + 84, "0,1,2")]
+    [InlineData("abe", "sub/abce", 65536 + 72, "4,5,7")]
+    [InlineData("abe", "abcde", 65536 + 71, "0,1,4")]
+    [InlineData("bet", "beta.txt", 65536 + 84, "0,1,2")]
+    [InlineData("abe", "ABE", 3 * 65536 + 84, "0,1,2")]
+    [InlineData("abe", "abe/x", 84, "0,1,2")]
+    [InlineData("ab", "axb-ab", 65536 + 56, "4,5")]
+    [InlineData("ab", "ab/cab", 65536 + 36, "4,5")]
+    [InlineData("ab ab", "ab", 118, "0,1")]
+    [InlineData("b a", "ab", 50, "0,1")]
+    [InlineData("ex", "éx.txt", 65536 + 59, "0,1")]
+    [InlineData("a/b", "a/b", 84, "0,1,2")]
+    public async Task FuzzyRankingUsesPathBonusesAndSortedIndices(string query, string path, int score, string positions)
+    {
+        // First four cases come from Rust 0.180 app-server fuzzy_file_search and matcher_tests.
+        var relative = path.Replace('/', Path.DirectorySeparatorChar);
+        await using var host = Host(new Source((_, _) =>
+            Task.FromResult<CodexFileSearchEntry[]>([new(relative, false)])));
+        var file = Assert.Single(Files(await Search(host, query, [Root("rank")])));
+        Assert.Equal((uint)score, file.GetProperty("score").GetUInt32());
+        Assert.Equal(positions, string.Join(",", file.GetProperty("indices").EnumerateArray().Select(i => i.GetUInt32())));
+    }
+
+    [Fact]
+    public async Task OnlyStrongestExactDirectoryRanksAheadOfPartialFileNames()
+    {
+        await using var host = Host(new Source((_, _) => Task.FromResult<CodexFileSearchEntry[]>([
+            new("z/abc", true), new("a/abc", true), new("abc.txt", false), new("abc", false)
+        ])));
+        var results = Files(await Search(host, "abc", [Root("folders")]));
+        Assert.Equal(["abc", "a/abc", "abc.txt", "z/abc"], results.Select(PathOf));
+    }
+
+    [Fact]
+    public async Task ExplicitDiacriticsDoNotMatchUnaccentedText()
+    {
+        await using var host = Host(new Source((_, _) => Task.FromResult<CodexFileSearchEntry[]>([new("ex", false)])));
+        Assert.Empty(Files(await Search(host, "éx", [Root("diacritics")])));
+    }
+
     [Fact]
     public async Task RealStableSourceReturnsPinnedWireFieldsAndSkipsIgnoredAndExternalLinks()
     {
