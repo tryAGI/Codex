@@ -1,0 +1,184 @@
+using System.Text;
+using System.Text.Json;
+
+namespace tryAGI.Codex.Tests;
+
+public sealed class CodexRolloutTraceTests
+{
+    private const string Manifest = """{"schema_version":3,"trace_id":"t","rollout_id":"r","root_thread_id":"root","started_at_unix_ms":0,"raw_event_log":"trace.jsonl","payloads_dir":"payloads"}""";
+    private const string Begin = """{"type":"rollout_started","trace_id":"t","root_thread_id":"root"}""";
+    private const string Start = """{"type":"inference_started","thread_id":"root","inference_call_id":"first","request_payload":{"raw_payload_id":"q","shard":1}}""";
+    private const string End = """{"type":"inference_completed","inference_call_id":"first","response_id":"response","upstream_request_id":"remote","response_payload":{"raw_payload_id":"a","shard":1}}""";
+    private const string Accepted = """{"type":"history_item_accepted","item_id":"answer"}""";
+    private const string Tool = """{"type":"history_item_accepted","item_id":"out","source_tool_call_id":"tc","tool_output_payload":{"raw_payload_id":"tool"}}""";
+    private const string Compact = """{"type":"compaction_installed","compaction_id":"reset","checkpoint_payload":{"raw_payload_id":"c"}}""";
+    private const string Done = """{"type":"recording_completed"}""";
+    private const string Input = """{"input":[{"type":"message","id":"question"}]}""";
+    private const string Output = """{"output_items":[{"id":"answer","type":"message","text":"private"}]}""";
+
+    private static JsonElement Json(string value)
+    {
+        using var document = JsonDocument.Parse(value);
+        return document.RootElement.Clone();
+    }
+
+    private static JsonElement Event(int seq, string payload, string thread = "root") =>
+        Json($$"""{"schema_version":3,"seq":{{seq}},"wall_time_unix_ms":{{seq}},"rollout_id":"r","thread_id":"{{thread}}","payload":{{payload}}}""");
+
+    private static Dictionary<string, JsonElement> Bodies() => new()
+    {
+        ["q"] = Json(Input),
+        ["a"] = Json(Output),
+        ["b"] = Json(Output.Replace("answer", "discarded", StringComparison.Ordinal)),
+        ["tool"] = Json("""{"type":"function_call_output","id":"out","call_id":"tc","output":"private"}"""),
+        ["c"] = Json("""{"input_history":[{"type":"message","id":"answer"}],"replacement_history":[{"type":"configuration_update"},{"type":"message","id":"answer"}]}"""),
+    };
+
+    private static JsonElement[] Entries(params string[] entries) =>
+        entries.Prepend(Begin).Select((payload, index) => Event(index + 1, payload)).ToArray();
+
+    private static CodexRolloutTrace Read(params string[] entries) =>
+        CodexRolloutTrace.Read(Json(Manifest), Entries(entries), Bodies());
+
+    [Fact]
+    public void RetryUsesIdentityEvenWhenAcceptancePrecedesCompletion()
+    {
+        var trace = Read(Start, End.Replace("\"a\"", "\"b\"", StringComparison.Ordinal),
+            Start.Replace("first", "retry", StringComparison.Ordinal), Accepted,
+            End.Replace("first", "retry", StringComparison.Ordinal), Done);
+        Assert.True(trace.RecordingCompleted);
+        Assert.Equal("discarded", Assert.Single(trace.Attempts[0].OutputIds));
+        Assert.Equal("retry", trace.History[1].InferenceId);
+        Assert.Equal(5UL, trace.History[1].AcceptedAt);
+        Assert.Equal(2, trace.History.Count);
+        Assert.Equal("remote", trace.Attempts[1].Diagnostic.UpstreamRequestId);
+        Assert.Equal("response", trace.Attempts[1].Diagnostic.ResponseId);
+        Assert.Equal(2d, trace.Attempts[1].Diagnostic.ElapsedMilliseconds);
+        Assert.DoesNotContain("private", trace.Attempts[1].ToString());
+    }
+
+    [Fact]
+    public void LateResponseBindsOnlyToCheckpointInput()
+    {
+        var trace = Read(Start, Compact, End);
+        Assert.Equal(3, trace.History.Count);
+        Assert.Equal("first", trace.History[1].InferenceId);
+        Assert.Equal("reset", trace.History[2].ReplacementFor);
+        Assert.Null(trace.History[2].InferenceId);
+        Assert.Equal(1, trace.History[2].Generation);
+    }
+
+    [Fact]
+    public void ForkPrefillHasNoParentSamplingIdentity()
+    {
+        var bodies = Bodies();
+        bodies["child"] = Json("""{"input":[{"type":"message","id":"answer"}]}""");
+        var child = Start.Replace("first", "next", StringComparison.Ordinal)
+            .Replace("root", "child", StringComparison.Ordinal).Replace("\"q\"", "\"child\"", StringComparison.Ordinal);
+        var trace = CodexRolloutTrace.Read(Json(Manifest),
+            [.. Entries(Start, End), Event(4, child, "child"), Event(5, Accepted)], bodies);
+        Assert.Null(trace.History[1].InferenceId);
+        Assert.Null(trace.History[1].AcceptedAt);
+        Assert.Equal("first", trace.History[2].InferenceId);
+    }
+
+    [Theory]
+    [InlineData("function_call_output")]
+    [InlineData("custom_tool_call_output")]
+    public void AcceptedToolSurvivesAndReusesStrippedIdentity(string type)
+    {
+        var before = Assert.Single(Read(Tool).History);
+        Assert.Equal("tc", before.ToolCallId);
+        var bodies = Bodies();
+        bodies["q"] = Json($$$"""{"input":[{"type":"{{{type}}}","output":"trimmed"}]}""");
+        var request = Start.Insert(1, "\"stripped_tool_output_ids\":[[0,\"out\"]],");
+        Assert.Equal(before, Assert.Single(CodexRolloutTrace.Read(Json(Manifest), Entries(Tool, request), bodies).History));
+    }
+
+    [Theory]
+    [InlineData("inference_cancelled")]
+    [InlineData("inference_failed")]
+    public void TerminalDoesNotImplyAcceptance(string kind)
+    {
+        var terminal = End.Replace("inference_completed", kind, StringComparison.Ordinal)
+            .Replace("response_payload", "partial_response_payload", StringComparison.Ordinal);
+        var trace = Read(Start, terminal);
+        Assert.Equal(kind, Assert.Single(trace.Attempts).Diagnostic.Phase);
+        Assert.Equal("question", Assert.Single(trace.History).ItemId);
+        Assert.False(trace.RecordingCompleted);
+    }
+
+    [Theory]
+    [InlineData("3", "4")]
+    [InlineData("3", "2")]
+    [InlineData("trace.jsonl", "../trace.jsonl")]
+    [InlineData("payloads", "outside")]
+    public void RejectsManifestMismatch(string from, string to) =>
+        Assert.Throws<InvalidDataException>(() =>
+            CodexRolloutTrace.Read(Json(Manifest.Replace(from, to, StringComparison.Ordinal)), Entries(), Bodies()));
+
+    [Fact]
+    public void RejectsSequenceGap() => Assert.Throws<InvalidDataException>(() =>
+        CodexRolloutTrace.Read(Json(Manifest), [Event(1, Begin), Event(3, Start)], Bodies()));
+
+    [Fact]
+    public void RejectsDuplicateTerminal() => Assert.Throws<InvalidDataException>(() => Read(Start, End, End));
+
+    [Fact]
+    public void RejectsAfterSeal() => Assert.Throws<InvalidDataException>(() => Read(Done, Accepted));
+
+    [Fact]
+    public void RejectsIncompleteBody() => Assert.Throws<InvalidDataException>(() =>
+        Read(Start.Replace("\"shard\":1", "\"capture\":{\"status\":\"truncated\"}", StringComparison.Ordinal)));
+
+    private static byte[] Shard()
+    {
+        using var output = new MemoryStream();
+        using var writer = new BinaryWriter(output);
+        foreach (var (id, value) in new[] { ("q", Input), ("a", Output), ("layout", """["[","]"]""") })
+        {
+            var bytes = Encoding.UTF8.GetBytes(value);
+            writer.Write((ushort)id.Length);
+            writer.Write((ulong)bytes.Length);
+            writer.Write(Encoding.UTF8.GetBytes(id));
+            writer.Write(bytes);
+        }
+        return output.ToArray();
+    }
+
+    [Fact]
+    public void NestedFragmentsRespectExpansionBudget()
+    {
+        var records = new Dictionary<(long, string), ReadOnlyMemory<byte>>();
+        CodexRolloutTrace.IndexShard(1, Shard(), records);
+        var reference = Json("""{"raw_payload_id":"layout","shard":1,"parts":[{"raw_payload_id":"q","shard":1}]}""");
+        using var buffer = new MemoryStream();
+        var budget = Input.Length + 2;
+        CodexRolloutTrace.Expand(reference, records, buffer, ref budget);
+        Assert.Equal("[" + Input + "]", Encoding.UTF8.GetString(buffer.ToArray()));
+        Assert.Equal(0, budget);
+        Assert.Throws<InvalidDataException>(() => CodexRolloutTrace.Expand(reference, records, buffer, ref budget));
+    }
+
+    [Fact]
+    public void SealedShardRejectsPartialBody() =>
+        Assert.Throws<InvalidDataException>(() => CodexRolloutTrace.IndexShard(1, Shard()[..^1], new()));
+
+    [Fact]
+    public async Task ReadCompressedBundle()
+    {
+        var path = OperatingSystem.IsMacOS() ? "/opt/homebrew/opt/zstd/lib/libzstd.dylib" :
+            OperatingSystem.IsLinux() ? "/usr/lib/x86_64-linux-gnu/libzstd.so.1" : "";
+        Assert.SkipUnless(File.Exists(path), "Requires an installed libzstd.");
+        var ct = TestContext.Current.CancellationToken;
+        await using var codec = CodexRolloutZstandard.Open(path);
+        using var input = new MemoryStream(Shard());
+        using var encoded = new MemoryStream();
+        await codec.EncodeAsync(input, encoded, 4096, 4096, ct);
+        encoded.Position = 0;
+        var trace = await CodexRolloutTrace.ReadBundleAsync(Json(Manifest), Entries(Start, End, Accepted, Done),
+            new Dictionary<long, Stream> { [1] = encoded }, codec, 4096, ct);
+        Assert.Equal("first", trace.History[1].InferenceId);
+        Assert.True(encoded.CanRead);
+    }
+}

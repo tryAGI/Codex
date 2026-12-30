@@ -1,0 +1,374 @@
+using System.Buffers.Binary;
+using System.Text;
+using System.Text.Json;
+
+namespace tryAGI.Codex;
+
+/// <summary>Local provenance for an identified item. No prompt, result body or harness annotations are retained.</summary>
+/// <param name="ThreadId">Owning thread, including for inherited prefill.</param>
+/// <param name="Generation">Zero initially, incremented at each installed compaction.</param>
+/// <param name="ItemId">Original history identity.</param>
+/// <param name="FirstSeen">Sequence of the first history observation.</param>
+/// <param name="AcceptedAt">Explicit acceptance sequence, if observed.</param>
+/// <param name="InferenceId">Local sampling attempt, absent for inherited prefill and replacements.</param>
+/// <param name="ToolCallId">Source tool identified at acceptance.</param>
+/// <param name="ReplacementFor">Compaction which installed this item.</param>
+public sealed record CodexTraceHistoryItem(string ThreadId, int Generation, string ItemId, ulong FirstSeen,
+    ulong? AcceptedAt, string? InferenceId, string? ToolCallId, string? ReplacementFor)
+{
+    /// <inheritdoc/>
+    public override string ToString() => nameof(CodexTraceHistoryItem);
+}
+
+/// <summary>One inference attempt, including discarded and incomplete attempts.</summary>
+/// <param name="ThreadId">Originating thread.</param>
+/// <param name="Generation">History generation at dispatch.</param>
+/// <param name="Diagnostic">Identifiers and timing for the attempt.</param>
+/// <param name="OutputIds">Identified outputs, independent of history acceptance.</param>
+public sealed record CodexTraceInference(string ThreadId, int Generation,
+    CodexResponseDiagnostic Diagnostic, IReadOnlyList<string> OutputIds)
+{
+    /// <inheritdoc/>
+    public override string ToString() => nameof(CodexTraceInference);
+}
+
+/// <summary>Metadata index over decoded Rust v3 rollout bundles. No file access, callbacks or external effects.</summary>
+public sealed class CodexRolloutTrace
+{
+    private readonly record struct Key(string Thread, int Generation, string Id);
+    private sealed record Start(string Thread, int Generation, long Time, ulong Sequence);
+
+    private CodexRolloutTrace() { }
+
+    /// <summary>Identified history observations in first-seen order, across all generations.</summary>
+    public IReadOnlyList<CodexTraceHistoryItem> History { get; private init; } = [];
+    /// <summary>Attempts in dispatch order.</summary>
+    public IReadOnlyList<CodexTraceInference> Attempts { get; private init; } = [];
+    /// <summary>True only when the final recording marker was observed.</summary>
+    public bool RecordingCompleted { get; private init; }
+    /// <summary>Number of non-configuration observations without a stable history ID.</summary>
+    public int UnidentifiedItems { get; private init; }
+
+    /// <summary>
+    /// Indexes a local manifest, ordered JSONL events and already reconstructed payloads keyed by raw_payload_id.
+    /// Requires complete referenced bodies. Anonymous items are counted and never matched by text.
+    /// This is a read-only projection, not authorization to replay tools.
+    /// </summary>
+    public static CodexRolloutTrace Read(JsonElement manifest, IEnumerable<JsonElement> events,
+        IReadOnlyDictionary<string, JsonElement> payloads)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        ArgumentNullException.ThrowIfNull(payloads);
+        var bodies = new Dictionary<string, JsonElement>(payloads, StringComparer.Ordinal);
+        return ReadCore(manifest, events, reference =>
+            bodies.TryGetValue(Id(reference, "raw_payload_id"), out var body) ? body : throw Invalid());
+    }
+
+    /// <summary>
+    /// Reads sealed numbered .zst streams from an authorized local bundle. The caller owns the streams.
+    /// The byte ceiling applies independently to compressed, decoded and cumulatively expanded payloads.
+    /// </summary>
+    public static async Task<CodexRolloutTrace> ReadBundleAsync(JsonElement manifest, IEnumerable<JsonElement> events,
+        IReadOnlyDictionary<long, Stream> shards, CodexRolloutZstandard codec, int maximumBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(shards);
+        ArgumentNullException.ThrowIfNull(codec);
+        ArgumentNullException.ThrowIfNull(events);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximumBytes, 1);
+        ValidateManifest(manifest);
+        var records = new Dictionary<(long, string), ReadOnlyMemory<byte>>();
+        long encoded = maximumBytes, decoded = maximumBytes;
+        foreach (var (number, stream) in shards)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Check(number >= 0 && encoded > 0 && decoded > 0);
+            using var buffer = new MemoryStream();
+            var receipt = await codec.DecodeAsync(stream, buffer, encoded, decoded, cancellationToken).ConfigureAwait(false);
+            encoded -= receipt.EncodedBytes;
+            decoded -= receipt.LogicalBytes;
+            IndexShard(number, buffer.GetBuffer().AsMemory(0, (int)buffer.Length), records);
+        }
+        var budget = maximumBytes;
+        return ReadCore(manifest, events, reference =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var output = new MemoryStream();
+            Expand(reference, records, output, ref budget);
+            using var document = JsonDocument.Parse(output.GetBuffer().AsMemory(0, (int)output.Length));
+            return document.RootElement.Clone();
+        });
+    }
+
+    internal static void IndexShard(long number, ReadOnlyMemory<byte> bytes,
+        Dictionary<(long, string), ReadOnlyMemory<byte>> records)
+    {
+        var utf8 = new UTF8Encoding(false, true);
+        while (!bytes.IsEmpty)
+        {
+            Check(bytes.Length >= 10 && records.Count < 1_000_000);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(bytes.Span);
+            var size = BinaryPrimitives.ReadUInt64LittleEndian(bytes.Span[2..]);
+            bytes = bytes[10..];
+            Check(length is > 0 and <= 4096 && length <= bytes.Length && size <= (ulong)(bytes.Length - length));
+            var id = utf8.GetString(bytes.Span[..length]);
+            bytes = bytes[length..];
+            Check(records.TryAdd((number, id), bytes[..(int)size]));
+            bytes = bytes[(int)size..];
+        }
+    }
+
+    internal static void Expand(JsonElement reference, Dictionary<(long, string), ReadOnlyMemory<byte>> records,
+        Stream output, ref int budget)
+    {
+        if (!records.TryGetValue((Number(reference, "shard"), Id(reference, "raw_payload_id")), out var bytes))
+            throw Invalid();
+        if (!reference.TryGetProperty("parts", out var parts) || parts.GetArrayLength() == 0)
+        {
+            Check(bytes.Length <= budget);
+            budget -= bytes.Length;
+            output.Write(bytes.Span);
+            return;
+        }
+        using var layout = JsonDocument.Parse(bytes);
+        var fragments = layout.RootElement;
+        Check(fragments.ValueKind == JsonValueKind.Array && fragments.GetArrayLength() == parts.GetArrayLength() + 1);
+        var index = 0;
+        var children = parts.EnumerateArray();
+        foreach (var fragment in fragments.EnumerateArray())
+        {
+            if (index++ > 0)
+            {
+                Check(children.MoveNext());
+                Expand(children.Current, records, output, ref budget);
+            }
+            Check(fragment.ValueKind == JsonValueKind.String);
+            var value = fragment.GetString() ?? throw Invalid();
+            var count = Encoding.UTF8.GetByteCount(value);
+            Check(count <= budget);
+            budget -= count;
+            output.Write(Encoding.UTF8.GetBytes(value));
+        }
+    }
+
+    private static void ValidateManifest(JsonElement manifest)
+    {
+        Check(Number(manifest, "schema_version") == 3);
+        _ = Number(manifest, "started_at_unix_ms");
+        _ = Id(manifest, "rollout_id");
+        _ = Id(manifest, "root_thread_id");
+        _ = Id(manifest, "trace_id");
+        Check(Id(manifest, "raw_event_log") == "trace.jsonl" && Id(manifest, "payloads_dir") == "payloads");
+    }
+
+    private static CodexRolloutTrace ReadCore(JsonElement manifest, IEnumerable<JsonElement> events,
+        Func<JsonElement, JsonElement> resolve)
+    {
+        ValidateManifest(manifest);
+        var rollout = Id(manifest, "rollout_id");
+        var root = Id(manifest, "root_thread_id");
+        var trace = Id(manifest, "trace_id");
+        var generations = new Dictionary<string, int>(StringComparer.Ordinal);
+        var starts = new Dictionary<string, Start>(StringComparer.Ordinal);
+        var attempts = new Dictionary<string, CodexTraceInference>(StringComparer.Ordinal);
+        var history = new Dictionary<Key, CodexTraceHistoryItem>();
+        var order = new List<Key>();
+        var outputs = new Dictionary<Key, string?>();
+        var checkpoints = new HashSet<string>(StringComparer.Ordinal);
+        ulong sequence = 0;
+        var completed = false;
+        var unidentified = 0;
+        var remaining = 1_000_000;
+
+        JsonElement Body(JsonElement payload, string name)
+        {
+            var reference = Field(payload, name);
+            CheckComplete(reference);
+            return resolve(reference);
+        }
+
+        void Observe(string thread, int generation, string id, bool accepted = false,
+            string? tool = null, string? replacement = null)
+        {
+            var key = new Key(thread, generation, id);
+            if (!history.TryGetValue(key, out var item))
+            {
+                order.Add(key);
+                item = new(thread, generation, id, sequence, null, null, null, replacement);
+            }
+            if (accepted)
+            {
+                Check(item.AcceptedAt is null || item.ToolCallId == tool);
+                item = item with { AcceptedAt = item.AcceptedAt ?? sequence, ToolCallId = tool };
+            }
+            history[key] = item;
+        }
+
+        IEnumerable<string> ItemIds(JsonElement array, Dictionary<int, string>? stripped = null)
+        {
+            Check(array.ValueKind == JsonValueKind.Array);
+            var index = 0;
+            foreach (var item in array.EnumerateArray())
+            {
+                Check(--remaining >= 0);
+                var type = Id(item, "type");
+                var id = Optional(item, "id");
+                if (stripped is not null && stripped.Remove(index, out var restored))
+                {
+                    Check(type is "function_call_output" or "custom_tool_call_output" && (id is null || id == restored));
+                    id = restored;
+                }
+                index++;
+                if (type == "configuration_update") continue;
+                if (id is null) unidentified++;
+                else yield return id;
+            }
+            Check(stripped is null || stripped.Count == 0);
+        }
+
+        foreach (var entry in events)
+        {
+            Check(!completed && ++sequence <= 1_000_000 && Number(entry, "schema_version") == 3 &&
+                Number(entry, "seq") == (long)sequence && Id(entry, "rollout_id") == rollout);
+            var time = Number(entry, "wall_time_unix_ms");
+            var payload = Field(entry, "payload");
+            var kind = Id(payload, "type");
+            var context = Optional(entry, "thread_id");
+            Check((sequence == 1) == (kind == "rollout_started"));
+            switch (kind)
+            {
+                case "rollout_started":
+                    Check(Id(payload, "trace_id") == trace && Id(payload, "root_thread_id") == root);
+                    break;
+                case "recording_completed":
+                    completed = true;
+                    break;
+                case "history_item_accepted":
+                {
+                    var thread = context ?? throw Invalid();
+                    var id = Id(payload, "item_id");
+                    if (payload.TryGetProperty("tool_output_payload", out var tool) && tool.ValueKind != JsonValueKind.Null)
+                        Check(Id(Body(payload, "tool_output_payload"), "id") == id);
+                    Observe(thread, generations.GetValueOrDefault(thread), id, true, Optional(payload, "source_tool_call_id"));
+                    break;
+                }
+                case "compaction_installed":
+                {
+                    var thread = context ?? throw Invalid();
+                    var checkpoint = Id(payload, "compaction_id");
+                    Check(checkpoints.Add(checkpoint));
+                    var generation = generations.GetValueOrDefault(thread);
+                    var body = Body(payload, "checkpoint_payload");
+                    foreach (var id in ItemIds(Field(body, "input_history"))) Observe(thread, generation, id);
+                    generations[thread] = ++generation;
+                    foreach (var id in ItemIds(Field(body, "replacement_history")))
+                        Observe(thread, generation, id, replacement: checkpoint);
+                    break;
+                }
+                case "inference_started":
+                {
+                    var thread = Id(payload, "thread_id");
+                    Check(context is null || context == thread);
+                    var generation = generations.GetValueOrDefault(thread);
+                    var call = Id(payload, "inference_call_id");
+                    Check(starts.TryAdd(call, new(thread, generation, time, sequence)));
+                    var request = Body(payload, "request_payload");
+                    var stripped = new Dictionary<int, string>();
+                    if (payload.TryGetProperty("stripped_tool_output_ids", out var pairs))
+                    {
+                        Check(pairs.ValueKind == JsonValueKind.Array);
+                        foreach (var pair in pairs.EnumerateArray())
+                        {
+                            Check(pair.ValueKind == JsonValueKind.Array && pair.GetArrayLength() == 2 &&
+                                pair[0].ValueKind == JsonValueKind.Number && pair[0].TryGetInt32(out var index) &&
+                                index >= 0 && stripped.TryAdd(index, Text(pair[1])));
+                        }
+                    }
+                    var input = Field(request, "input");
+                    foreach (var id in ItemIds(input, stripped)) Observe(thread, generation, id);
+                    var count = input.GetArrayLength();
+                    attempts.Add(call, new(thread, generation, new(kind, call, 0) { InputItems = count }, []));
+                    break;
+                }
+                case "inference_completed":
+                case "inference_cancelled":
+                case "inference_failed":
+                {
+                    var call = Id(payload, "inference_call_id");
+                    if (!starts.TryGetValue(call, out var start)) throw Invalid();
+                    var attempt = attempts[call];
+                    Check((context is null || context == start.Thread) && attempt.Diagnostic.Phase == "inference_started");
+                    var field = kind == "inference_completed" ? "response_payload" : "partial_response_payload";
+                    var ids = new List<string>();
+                    if (kind == "inference_completed" ||
+                        (payload.TryGetProperty(field, out var partial) && partial.ValueKind != JsonValueKind.Null))
+                    {
+                        foreach (var id in ItemIds(Field(Body(payload, field), "output_items")))
+                        {
+                            ids.Add(id);
+                            var key = new Key(start.Thread, start.Generation, id);
+                            if (!outputs.TryAdd(key, call)) outputs[key] = null;
+                        }
+                    }
+                    attempts[call] = attempt with
+                    {
+                        OutputIds = ids.AsReadOnly(),
+                        Diagnostic = attempt.Diagnostic with
+                        {
+                            Phase = kind,
+                            ElapsedMilliseconds = Math.Max(0, (double)time - start.Time),
+                            ResponseId = Optional(payload, "response_id"),
+                            UpstreamRequestId = Optional(payload, "upstream_request_id"),
+                        },
+                    };
+                    break;
+                }
+            }
+        }
+        Check(sequence > 0);
+        var items = order.Select(key =>
+        {
+            var item = history[key];
+            return item.ReplacementFor is null && outputs.TryGetValue(key, out var call) &&
+                call is not null && starts[call].Sequence < item.FirstSeen
+                ? item with { InferenceId = call } : item;
+        }).ToArray();
+        return new()
+        {
+            History = Array.AsReadOnly(items),
+            Attempts = Array.AsReadOnly(starts.OrderBy(p => p.Value.Sequence).Select(p => attempts[p.Key]).ToArray()),
+            RecordingCompleted = completed,
+            UnidentifiedItems = unidentified,
+        };
+    }
+
+    private static void CheckComplete(JsonElement reference)
+    {
+        Check(reference.ValueKind == JsonValueKind.Object);
+        if (reference.TryGetProperty("capture", out var capture)) Check(Id(capture, "status") == "complete");
+        if (!reference.TryGetProperty("parts", out var parts)) return;
+        Check(parts.ValueKind == JsonValueKind.Array);
+        foreach (var part in parts.EnumerateArray()) CheckComplete(part);
+    }
+
+    private static JsonElement Field(JsonElement obj, string key) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var value) ? value : throw Invalid();
+
+    private static long Number(JsonElement obj, string key) =>
+        Field(obj, key) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var n) ? n : throw Invalid();
+
+    private static string? Optional(JsonElement obj, string key) =>
+        obj.TryGetProperty(key, out var value) && value.ValueKind != JsonValueKind.Null ? Text(value) : null;
+
+    private static string Text(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 and <= 4096 } id ? id : throw Invalid();
+
+    private static string Id(JsonElement obj, string key) => Text(Field(obj, key));
+
+    private static void Check(bool condition)
+    {
+        if (!condition) throw Invalid();
+    }
+
+    private static InvalidDataException Invalid() => new("Invalid or incomplete Rust rollout trace data.");
+}
