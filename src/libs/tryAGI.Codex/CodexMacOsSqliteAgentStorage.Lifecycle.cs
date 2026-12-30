@@ -16,7 +16,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexPendingSpawnSto
     {
         Account(accountId);
         Id(rootThreadId);
-        if (!SupportsPermanentDeletion) throw new InvalidOperationException("Deletion requires a format-2 store.");
+        if (!SupportsPermanentDeletion) throw new InvalidOperationException("Deletion requires a store with deletion support.");
         return database.ReadAsync(sql => PlanDeletion(sql, rootThreadId, cancellationToken)
             ?? throw new InvalidOperationException("Deletion scope unavailable or still owned."), cancellationToken);
     }
@@ -35,6 +35,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexPendingSpawnSto
             System.Security.Cryptography.HashAlgorithmName.SHA256);
         hash.AppendData(root.ToByteArray());
         hash.AppendData(BitConverter.GetBytes(revision));
+        if (SupportsBoards) hash.AppendData(BitConverter.GetBytes(BoardRevision(sql, root)));
         foreach (var id in ids.Order())
         {
             ct.ThrowIfCancellationRequested();
@@ -65,7 +66,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexPendingSpawnSto
         ArgumentNullException.ThrowIfNull(plan);
         Account(plan.AccountId);
         Id(plan.RootThreadId);
-        if (!SupportsPermanentDeletion) throw new InvalidOperationException("Deletion requires a format-2 store.");
+        if (!SupportsPermanentDeletion) throw new InvalidOperationException("Deletion requires a store with deletion support.");
         var targets = plan.Targets.ToArray();
         return database.WriteAsync(sql =>
         {
@@ -90,6 +91,8 @@ public sealed partial class CodexMacOsSqliteAgentStorage : ICodexPendingSpawnSto
                 if (target.Revision is { } expected)
                     ExpectOne(sql.Change("DELETE FROM agent_threads WHERE id=?1 AND revision=?2;", id, expected));
             }
+            if (SupportsBoards)
+                DeleteBoardReferences(sql, root, targets.Select(target => target.ThreadId).ToHashSet());
             if (root == plan.RootThreadId) ExpectOne(sql.Change("DELETE FROM agent_roots WHERE id=?1;", root));
             else AdvanceRoot(sql, root, revision);
             return true;

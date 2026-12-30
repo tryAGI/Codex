@@ -534,4 +534,121 @@ public sealed class SqliteAgentStorageTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Open(account: "foreign"));
         await Assert.ThrowsAsync<IOException>(() => fixture.Open(create: true));
     }
+
+    private sealed class BoardStorage : ICodexAgentIdentityStorage
+    {
+        internal CodexAgentIdentitySnapshot Snapshot { get; set; } = new(
+            new("account", Id(1), "revision", []), []);
+        internal int Reads { get; private set; }
+
+        public Task<JsonElement?> ReadAsync(Guid threadId, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Identity restoration must not read history.");
+
+        public Task<bool> CompareExchangeAsync(Guid threadId, long? expectedRevision, JsonElement document,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("Unexpected write.");
+
+        public Task<CodexThreadSpawnGraph> ReadSpawnGraphAsync(string accountId, Guid rootThreadId,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("Snapshot must contain graph and metadata together.");
+
+        public Task<bool> CompareExchangeSpawnEdgeAsync(string accountId, Guid rootThreadId, string expectedGraphRevision,
+            CodexThreadSpawnEdge edge, CancellationToken cancellationToken) => throw new InvalidOperationException("Unexpected write.");
+
+        public Task<CodexAgentIdentitySnapshot> ReadAgentIdentitySnapshotAsync(string accountId, Guid rootThreadId,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Reads++;
+            return Task.FromResult(Snapshot);
+        }
+    }
+
+    private static BoardSnapshot SampleBoard() => new(Root, new(StringComparer.Ordinal) { ["room"] = null },
+        [new(new(Id(111), Id(111), "room", "/root/left", DateTimeOffset.UnixEpoch), Child,
+            "dispatch", "hello 😀", ["/root"], true)],
+        [new("room", null, Child, true), new("room", Id(111), Root, false)]);
+
+    private static CodexInMemoryAgentBoard WorkingBoard() => new(new CodexThreadStore(new BoardStorage(), "account"),
+        Root, (_, _) => new(true, true, true, true));
+
+    [Fact]
+    public void BoardPreservesDiscussionWhenRemovingDispatchAndSubscriptionAuthority()
+    {
+        var sample = SampleBoard();
+        var copy = BoardSnapshot.Decode(sample.Encode(), Root).RemoveMembers([Child]);
+        using var board = WorkingBoard();
+        board.Restore(copy);
+        var restored = board.Capture();
+        var row = Assert.Single(restored.Posts);
+        Assert.Equal(sample.Posts[0].Metadata, row.Metadata);
+        Assert.Equal("hello 😀", row.Text);
+        Assert.Null(row.Caller);
+        Assert.Null(row.Dispatch);
+        Assert.Empty(row.Notify);
+        Assert.Equal(sample.Subscriptions[1], Assert.Single(restored.Subscriptions));
+        Assert.Equal(Child, sample.Posts[0].Caller);
+    }
+
+    [Fact]
+    public async Task RestoredBoardChecksDispatchAndUnicodeOffsets()
+    {
+        using var first = WorkingBoard();
+        var post = await first.PostAsync(Root, "d", "room", "a😀b", createChannel: true, cancellationToken: Ct);
+        await first.SetSubscriptionAsync(Root, "room", post.ThreadId, false, cancellationToken: Ct);
+        using var second = WorkingBoard();
+        second.Restore(BoardSnapshot.Decode(first.Capture().Encode(), Root));
+        Assert.Equal(post, await second.PostAsync(Root, "d", "room", "a😀b", createChannel: true, cancellationToken: Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            second.PostAsync(Root, "d", "room", "other", createChannel: true, cancellationToken: Ct));
+        Assert.Equal("😀", (await second.ReadPostAsync(Root, post.MessageId, 1, 1, Ct)).Text);
+        Assert.Single(second.Capture().Posts);
+        Assert.Contains(second.Capture().Subscriptions, s => s.Thread == post.ThreadId && !s.Enabled);
+    }
+
+    [Fact]
+    public void BoardRefusesWrongRootAndDanglingSubscription()
+    {
+        var sample = SampleBoard();
+        Assert.Throws<InvalidDataException>(() => BoardSnapshot.Decode(sample.Encode(), Child));
+        using var board = WorkingBoard();
+        Assert.Throws<KeyNotFoundException>(() => board.Restore(sample with { Posts = [] }));
+    }
+
+    [Fact]
+    public async Task BoardRevisionFencesDeletionAndConcurrentWrites()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        await using var db = await CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(fixture.Path, "account", true, Ct);
+        await Store(db).CreateAsync(Root, Json("{}"), Ct);
+        var first = await db.ReadDeletionPlanAsync("account", Root, Ct);
+        var stale = await db.ReadBoardAsync(Root, Root, Ct);
+        var board = db.OpenBoard(Root, Root, (_, _) => new(true, true, true, true));
+        var post = await board.PostAsync("d", "room", "x", createChannel: true, cancellationToken: Ct);
+        Assert.False(await db.CompareDeleteAsync(first, Ct));
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() =>
+            db.CommitBoardAsync(Root, stale.Graph, stale.Version, SampleBoard().Encode(), Ct));
+        await using var other = await CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(fixture.Path, "account", false, Ct);
+        var current = await other.ReadDeletionPlanAsync("account", Root, Ct);
+        var reopened = other.OpenBoard(Root, Root, (_, _) => new(true, true, true, true));
+        Assert.Equal(post, await reopened.PostAsync("d", "room", "x", createChannel: true, cancellationToken: Ct));
+        Assert.True(await other.CompareDeleteAsync(current, Ct));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => board.ReadPostAsync(post.MessageId, 0, 1, Ct));
+    }
+
+    [Fact]
+    public async Task BoardFormatRequiresExplicitOptIn()
+    {
+        RequireMac();
+        using var legacy = new Fixture();
+        await using var db = await CodexMacOsSqliteAgentStorage.OpenWithDeletionAsync(legacy.Path, "account", true, Ct);
+        Assert.Throws<InvalidOperationException>(() => db.OpenBoard(Root, Root, (_, _) => new()));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(legacy.Path, "account", false, Ct));
+        using var fixture = new Fixture();
+        await using var current = await CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(fixture.Path, "account", true, Ct);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            CodexMacOsSqliteAgentStorage.OpenWithDeletionAsync(fixture.Path, "account", false, Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(fixture.Path, "other", false, Ct));
+    }
 }

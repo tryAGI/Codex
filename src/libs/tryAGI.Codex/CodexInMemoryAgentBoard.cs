@@ -31,7 +31,7 @@ public sealed record CodexBoardPreview(Guid Root, Guid Recipient, string TurnId,
 /// <summary>Ephemeral Rust-style discussion board. Own one instance per authenticated store and tree.
 /// The trusted host supplies caller IDs from admitted dispatches, and a current policy evaluator.
 /// No mailbox, model execution, durable storage or remote fallback is implicit.</summary>
-public sealed class CodexInMemoryAgentBoard : IDisposable
+public sealed partial class CodexInMemoryAgentBoard : IDisposable
 {
     private readonly CodexThreadStore store;
     private readonly Guid root;
