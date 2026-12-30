@@ -9,7 +9,7 @@ internal sealed record BoardRow(CodexBoardPost Metadata, Guid? Caller, string? D
     string Text, string[] Notify, bool Created);
 internal sealed record BoardSubscription(string Name, Guid? Thread, Guid Recipient, bool Enabled);
 internal sealed record BoardSnapshot(Guid Root, Dictionary<string, string?> Channels, BoardRow[] Posts,
-    BoardSubscription[] Subscriptions)
+    BoardSubscription[] Subscriptions, Dictionary<string, BoardOrigin>? Origins = null)
 {
     internal BoardSnapshot RemoveMembers(HashSet<Guid> removed) => this with
     {
@@ -55,7 +55,7 @@ public sealed partial class CodexInMemoryAgentBoard
             }).ToArray();
             var subscriptionsCopy = subscriptions.SelectMany(pair => pair.Value.Select(member =>
                 new BoardSubscription(pair.Key.Item1, pair.Key.Item2, member.Key, member.Value))).ToArray();
-            return new(root, new(channels, StringComparer.Ordinal), rows, subscriptionsCopy);
+            return new(root, new(channels, StringComparer.Ordinal), rows, subscriptionsCopy, new(origins, StringComparer.Ordinal));
         }
     }
 
@@ -66,7 +66,7 @@ public sealed partial class CodexInMemoryAgentBoard
         {
             ValidateName(name);
             if (description is not null && Encoding.UTF8.GetByteCount(description) > 1600) throw new InvalidDataException("Invalid channel description.");
-            Create(name, description);
+            Create(name, description, snapshot.Origins?.GetValueOrDefault(name));
         }
         foreach (var row in snapshot.Posts)
         {
@@ -177,7 +177,7 @@ public sealed partial class CodexMacOsSqliteAgentStorage
 
 /// <summary>Local format-3 SQLite board. Successful writes mean durable commit only.
 /// This adapter does not deliver live previews or wake agents.</summary>
-public sealed class CodexPersistentAgentBoard
+public sealed partial class CodexPersistentAgentBoard
 {
     private readonly CodexMacOsSqliteAgentStorage storage;
     private readonly CodexThreadStore store;

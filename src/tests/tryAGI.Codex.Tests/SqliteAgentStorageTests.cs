@@ -651,4 +651,68 @@ public sealed class SqliteAgentStorageTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(fixture.Path, "other", false, Ct));
     }
+
+    [Fact]
+    public async Task BoardQueriesApplyVisibilityBeforePagination()
+    {
+        var hide = false;
+        using var board = new CodexInMemoryAgentBoard(new CodexThreadStore(new BoardStorage(), "account"), Root,
+            (_, name) => new(!hide || name != "private", true, true, true));
+        var first = await board.PostAsync(Root, "a", "visible", "One", createChannel: true, cancellationToken: Ct);
+        var secret = await board.PostAsync(Root, "b", "private", "One", createChannel: true, cancellationToken: Ct);
+        var last = await board.PostAsync(Root, "c", "visible", "ONE more", cancellationToken: Ct);
+        hide = true;
+        var channel = Assert.Single((await board.ListChannelsAsync(Root, "VIS", cancellationToken: Ct)).Results);
+        Assert.Equal("/root", channel.CreatedBy);
+        Assert.Equal(2, channel.MessageCount);
+        Assert.Equal(last.MessageId, channel.LastMessageId);
+        var page = await board.SearchPostsAsync(Root, "one", limit: 1, cancellationToken: Ct);
+        Assert.Equal("AAAAAQ", page.NextCursor);
+        Assert.Equal(last, Assert.Single(page.Results).Post);
+        var next = await board.SearchPostsAsync(Root, "one", cursor: page.NextCursor, limit: 1, cancellationToken: Ct);
+        Assert.Equal(first, Assert.Single(next.Results).Post);
+        Assert.Null(next.NextCursor);
+        var recent = await board.SearchPostsAsync(Root, author: "/root", after: first.MessageId, cancellationToken: Ct);
+        Assert.Equal(last, Assert.Single(recent.Results).Post);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            board.SearchPostsAsync(Root, after: secret.MessageId, cancellationToken: Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => board.ListThreadsAsync(Root, "private", cancellationToken: Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => board.ReadThreadAsync(Root, secret.ThreadId, cancellationToken: Ct));
+    }
+
+    [Fact]
+    public async Task DiscussionRestoresCreationMetadataAndBoundsPreviews()
+    {
+        using var board = WorkingBoard();
+        await board.CreateChannelAsync(Root, "room", "description", cancellationToken: Ct);
+        var content = new string('a', 20001);
+        var first = await board.PostAsync(Root, "1", "room", content, cancellationToken: Ct);
+        var reply = await board.PostAsync(Root, "2", "room", content, first.ThreadId, cancellationToken: Ct);
+        using var restored = WorkingBoard();
+        restored.Restore(BoardSnapshot.Decode(board.Capture().Encode(), Root));
+        var channel = Assert.Single((await restored.ListChannelsAsync(Root, cancellationToken: Ct)).Results);
+        Assert.NotNull(channel.CreatedAt);
+        Assert.Equal("description", channel.Description);
+        var summary = Assert.Single((await restored.ListThreadsAsync(Root, "room", maxChars: 30000, cancellationToken: Ct)).Results);
+        Assert.Equal(1, summary.ReplyCount);
+        Assert.Equal(reply, summary.LatestReply?.Post);
+        Assert.Equal(10000, summary.RootPost.NextOffset);
+        var thread = await restored.ReadThreadAsync(Root, first.ThreadId, maxChars: 30000, cancellationToken: Ct);
+        Assert.Equal(10000, thread.RootPost.NextOffset);
+        Assert.Equal(10000, Assert.Single(thread.Replies.Results).NextOffset);
+        Assert.Equal(20000, (await restored.ReadPostAsync(Root, first.MessageId, 0, 30000, Ct)).NextOffset);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            restored.ReadThreadAsync(Root, reply.MessageId, cancellationToken: Ct));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("AAAAAQ==")]
+    [InlineData("!AAAAA")]
+    [InlineData("AAAAAB")]
+    public async Task RejectsInvalidBoardCursor(string cursor)
+    {
+        using var board = WorkingBoard();
+        await Assert.ThrowsAsync<ArgumentException>(() => board.ListChannelsAsync(Root, cursor: cursor, cancellationToken: Ct));
+    }
 }

@@ -72,10 +72,11 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
     }
 
-    private void Create(string name, string? description)
+    private void Create(string name, string? description, BoardOrigin? origin)
     {
         if (channels.Count >= 4096 || !channels.TryAdd(name, description))
             throw new InvalidOperationException("Channel already exists or board is full.");
+        if (origin is not null) origins.Add(name, origin);
     }
 
     private Dictionary<Guid, bool> Subscribers(string name, Guid? thread)
@@ -98,7 +99,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
         {
             Check(cancellationToken);
             if (!rights(actor, name).CreateChannel) throw new UnauthorizedAccessException();
-            Create(name, description);
+            Create(name, description, new(actor.Path, clock.GetUtcNow()));
             if (subscribe) Subscribers(name, null).Add(caller, true);
         }
     }
@@ -186,7 +187,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
             Check(cancellationToken);
             if (createChannel)
             {
-                Create(name, null);
+                Create(name, null, new(actor.Path, now));
                 Subscribers(name, null).TryAdd(caller, true);
             }
             posts.Add(id, entry);
@@ -228,7 +229,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
             Check(cancellationToken);
             if (!posts.TryGetValue(message, out var entry) || !rights(actor, entry.Metadata.ChannelName).Read)
                 throw new UnauthorizedAccessException();
-            return Slice(entry, offset, limit);
+            return Slice(entry, offset, Math.Min(limit, 20000));
         }
     }
 
@@ -278,6 +279,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
             subscriptions.Clear();
             requests.Clear();
             channels.Clear();
+            origins.Clear();
             posts.Clear();
         }
     }
