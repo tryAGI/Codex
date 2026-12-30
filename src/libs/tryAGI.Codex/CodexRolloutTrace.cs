@@ -69,13 +69,20 @@ public sealed class CodexRolloutTrace
     private sealed record Acceptance(ulong Sequence, long Time, string? Turn, string? Tool);
     private Dictionary<(string Thread, string Item), JsonElement> Metadata { get; init; } = new();
 
+    private Dictionary<CodexTraceItemKey, JsonElement> ToolOutputs { get; init; } = new();
+
+    /// <summary>Read a locally retained tool output. Prefill takes precedence over the untrimmed receipt.
+    /// Disabled by default. The private value is never part of serialized trace diagnostics.</summary>
+    public bool TryGetToolOutput(CodexTraceItemKey key, out JsonElement output) =>
+        ToolOutputs.TryGetValue(key, out output);
+
     /// <summary>Read the first local passthrough annotation. Never included in serialized diagnostics.</summary>
     public bool TryGetAcceptanceMetadata(string threadId, string itemId, out JsonElement value) =>
         Metadata.TryGetValue((threadId, itemId), out value);
 
     /// <summary>Installed checkpoints in event order.</summary>
     public IReadOnlyList<CodexTraceCompaction> Compactions { get; private init; } = [];
-    /// <summary>History keys and compaction markers in first observation order.</summary>
+    /// <summary>History keys and compaction markers with injected results placed at their first request position.</summary>
     public IReadOnlyList<CodexTraceItemKey> Conversation { get; private init; } = [];
     private sealed record Start(string Thread, int Generation, long Time, ulong Sequence);
 
@@ -100,22 +107,33 @@ public sealed class CodexRolloutTrace
 
     /// <summary>Index decoded local payloads, optionally retaining private acceptance metadata for local inspection.</summary>
     public static CodexRolloutTrace Read(JsonElement manifest, IEnumerable<JsonElement> events,
-        IReadOnlyDictionary<string, JsonElement> payloads, bool retainAcceptanceMetadata)
+        IReadOnlyDictionary<string, JsonElement> payloads, bool retainAcceptanceMetadata) =>
+        Read(manifest, events, payloads, retainAcceptanceMetadata, false);
+
+    /// <summary>Index authorized local data with independent opt-ins for private annotations and tool outputs.</summary>
+    public static CodexRolloutTrace Read(JsonElement manifest, IEnumerable<JsonElement> events,
+        IReadOnlyDictionary<string, JsonElement> payloads, bool retainAcceptanceMetadata, bool retainToolOutputs)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(payloads);
         var bodies = new Dictionary<string, JsonElement>(payloads, StringComparer.Ordinal);
         return ReadCore(manifest, events, reference =>
-            bodies.TryGetValue(Id(reference, "raw_payload_id"), out var body) ? body : throw Invalid(), retainAcceptanceMetadata);
+            bodies.TryGetValue(Id(reference, "raw_payload_id"), out var body) ? body : throw Invalid(), retainAcceptanceMetadata, retainToolOutputs);
     }
 
     /// <summary>
     /// Reads sealed numbered .zst streams from an authorized local bundle. The caller owns the streams.
     /// The byte ceiling applies independently to compressed, decoded and cumulatively expanded payloads.
     /// </summary>
+    public static Task<CodexRolloutTrace> ReadBundleAsync(JsonElement manifest, IEnumerable<JsonElement> events,
+        IReadOnlyDictionary<long, Stream> shards, CodexRolloutZstandard codec, int maximumBytes,
+        CancellationToken cancellationToken = default) =>
+        ReadBundleAsync(manifest, events, shards, codec, maximumBytes, false, false, cancellationToken);
+
+    /// <summary>Decode a local bundle with explicit retention choices. Byte budgets apply before retention.</summary>
     public static async Task<CodexRolloutTrace> ReadBundleAsync(JsonElement manifest, IEnumerable<JsonElement> events,
         IReadOnlyDictionary<long, Stream> shards, CodexRolloutZstandard codec, int maximumBytes,
-        CancellationToken cancellationToken = default)
+        bool retainAcceptanceMetadata, bool retainToolOutputs, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(shards);
         ArgumentNullException.ThrowIfNull(codec);
@@ -142,7 +160,7 @@ public sealed class CodexRolloutTrace
             Expand(reference, records, output, ref budget);
             using var document = JsonDocument.Parse(output.GetBuffer().AsMemory(0, (int)output.Length));
             return document.RootElement.Clone();
-        });
+        }, retainAcceptanceMetadata, retainToolOutputs);
     }
 
     internal static void IndexShard(long number, ReadOnlyMemory<byte> bytes,
@@ -207,7 +225,7 @@ public sealed class CodexRolloutTrace
     }
 
     private static CodexRolloutTrace ReadCore(JsonElement manifest, IEnumerable<JsonElement> events,
-        Func<JsonElement, JsonElement> resolve, bool retainAcceptanceMetadata = false)
+        Func<JsonElement, JsonElement> resolve, bool retainAcceptanceMetadata, bool retainToolOutputs)
     {
         ValidateManifest(manifest);
         var rollout = Id(manifest, "rollout_id");
@@ -222,6 +240,10 @@ public sealed class CodexRolloutTrace
         var terminal = new HashSet<string>(StringComparer.Ordinal);
         var history = new Dictionary<CodexTraceItemKey, CodexTraceHistoryItem>();
         var order = new List<CodexTraceItemKey>();
+        var toolOutputs = new Dictionary<CodexTraceItemKey, JsonElement>();
+        var awaitingPrefill = new Dictionary<CodexTraceItemKey, int>();
+        var moved = new HashSet<int>();
+        var relocated = new HashSet<int>();
         var outputs = new Dictionary<CodexTraceItemKey, string?>();
         var first = new Dictionary<(string Thread, string Id), Acceptance>();
         var annotations = new Dictionary<(string Thread, string Item), JsonElement>();
@@ -247,7 +269,17 @@ public sealed class CodexRolloutTrace
             return key;
         }
 
-        IEnumerable<string> ItemIds(JsonElement array, Dictionary<int, string>? stripped = null)
+        void Snapshot(CodexTraceItemKey key, JsonElement item, bool receipt)
+        {
+            if (!retainToolOutputs || !item.TryGetProperty("output", out var value) ||
+                (receipt && toolOutputs.ContainsKey(key))) return;
+            // Detach just the output, even when the caller passed a cloned document containing other items.
+            using var isolated = JsonDocument.Parse(value.GetRawText());
+            toolOutputs[key] = isolated.RootElement.Clone();
+        }
+
+        IEnumerable<string> ItemIds(JsonElement array, Dictionary<int, string>? stripped = null,
+            string? inputThread = null, int generation = 0)
         {
             Check(array.ValueKind == JsonValueKind.Array);
             var index = 0;
@@ -264,7 +296,21 @@ public sealed class CodexRolloutTrace
                 index++;
                 if (type == "configuration_update") continue;
                 if (id is null) unidentified++;
-                else yield return id;
+                else
+                {
+                    if (inputThread is not null && type is ("function_call_output" or "custom_tool_call_output"))
+                    {
+                        var key = new CodexTraceItemKey(inputThread, generation, id);
+                        Snapshot(key, item, receipt: false);
+                        if (awaitingPrefill.Remove(key, out var position))
+                        {
+                            moved.Add(position);
+                            relocated.Add(order.Count);
+                            order.Add(key);
+                        }
+                    }
+                    yield return id;
+                }
             }
             Check(stripped is null || stripped.Count == 0);
         }
@@ -328,10 +374,23 @@ public sealed class CodexRolloutTrace
                 {
                     var thread = context ?? throw Invalid();
                     var id = Id(payload, "item_id");
+                    var generation = generations.GetValueOrDefault(thread);
+                    var key = new CodexTraceItemKey(thread, generation, id);
                     foreach (var field in new[] { "agent_message_payload", "tool_output_payload" })
                     {
                         if (!payload.TryGetProperty(field, out var receipt) || receipt.ValueKind == JsonValueKind.Null) continue;
-                        if (IsComplete(receipt)) Check(Id(Body(payload, field), "id") == id);
+                        if (field == "tool_output_payload" && !history.ContainsKey(key) && !first.ContainsKey((thread, id)))
+                            awaitingPrefill.Add(key, order.Count);
+                        if (IsComplete(receipt))
+                        {
+                            var body = Body(payload, field);
+                            Check(Id(body, "id") == id);
+                            if (field == "tool_output_payload")
+                            {
+                                if (Optional(body, "type") is "function_call_output" or "custom_tool_call_output")
+                                    Snapshot(key, body, receipt: true);
+                            }
+                        }
                         break;
                     }
                     var turn = Optional(entry, "codex_turn_id");
@@ -354,13 +413,13 @@ public sealed class CodexRolloutTrace
                     Check(checkpoints.Add(checkpoint));
                     var generation = generations.GetValueOrDefault(thread);
                     var body = Body(payload, "checkpoint_payload");
-                    var before = ItemIds(Field(body, "input_history"))
+                    var before = ItemIds(Field(body, "input_history"), inputThread: thread, generation: generation)
                         .Select(id => Observe(thread, generation, id)).ToArray();
                     var marker = new CodexTraceItemKey(thread, generation, checkpoint, IsMarker: true);
                     order.Add(marker);
                     var next = generation + 1;
                     generations[thread] = next;
-                    var after = ItemIds(Field(body, "replacement_history"))
+                    var after = ItemIds(Field(body, "replacement_history"), inputThread: thread, generation: next)
                         .Select(id => Observe(thread, next, id, checkpoint)).ToArray();
                     compactions.Add(new(marker, sequence, Array.AsReadOnly(before), Array.AsReadOnly(after)));
                     break;
@@ -394,8 +453,9 @@ public sealed class CodexRolloutTrace
                         }
                     }
                     var input = Field(request, "input");
-                    var inputs = ItemIds(input, stripped).ToArray();
-                    var keys = inputs.Select(id => Observe(thread, generation, id)).ToArray();
+                    var keys = ItemIds(input, stripped, thread, generation)
+                        .Select(id => Observe(thread, generation, id)).ToArray();
+                    var inputs = keys.Select(key => key.Id).ToArray();
                     attempts.Add(call, new(thread, generation, new(kind, call, 0) { InputItems = input.GetArrayLength() }, [])
                     {
                         TurnId = turn,
@@ -445,7 +505,7 @@ public sealed class CodexRolloutTrace
             }
         }
         Check(sequence > 0);
-        var items = order.Where(key => !key.IsMarker).Select(key =>
+        var items = order.Where((key, index) => !key.IsMarker && !relocated.Contains(index)).Select(key =>
         {
             var item = history[key];
             if (first.TryGetValue((key.ThreadId, key.Id), out var receipt))
@@ -461,7 +521,8 @@ public sealed class CodexRolloutTrace
         return new()
         {
             Metadata = annotations,
-            Conversation = order.AsReadOnly(),
+            ToolOutputs = toolOutputs,
+            Conversation = Array.AsReadOnly(order.Where((_, index) => !moved.Contains(index)).ToArray()),
             Compactions = compactions.AsReadOnly(),
             History = Array.AsReadOnly(items),
             Attempts = Array.AsReadOnly(starts.OrderBy(p => p.Value.Sequence).Select(p => attempts[p.Key]).ToArray()),

@@ -363,4 +363,128 @@ public sealed class CodexRolloutTraceTests
         Assert.Equal(trace.Attempts[1].InputKeys, trace.Conversation);
         Assert.Equal("first", trace.History[1].InferenceId);
     }
+
+    private static CodexRolloutTrace WithOutputs(Dictionary<string, JsonElement> bodies, params string[] events) =>
+        CodexRolloutTrace.Read(Json(Manifest), Entries(events), bodies,
+            retainAcceptanceMetadata: false, retainToolOutputs: true);
+
+    [Fact]
+    public void AcceptedResultsSurviveWithoutInferenceAndReuseTheirIds()
+    {
+        var bodies = Bodies();
+        var custom = Tool.Replace("\"out\"", "\"other\"", StringComparison.Ordinal)
+            .Replace("\"tool\"", "\"custom\"", StringComparison.Ordinal);
+        bodies["custom"] = Json("""{"type":"custom_tool_call_output","id":"other","output":"full custom"}""");
+        bodies["q"] = Json("""
+            {"input":[{"type":"function_call_output","id":"out","output":"trimmed"},
+                      {"type":"custom_tool_call_output","id":"other","output":"trimmed custom"}]}
+            """);
+        var before = WithOutputs(bodies, Tool, custom);
+        Assert.Empty(before.Attempts);
+        Assert.Equal(2, before.Conversation.Count);
+        var after = WithOutputs(bodies, Tool, custom, Start);
+        Assert.Equal(before.Conversation, after.Conversation);
+        Assert.Equal(before.Conversation, Assert.Single(after.Attempts).InputKeys);
+        for (var i = 0; i < 2; i++)
+        {
+            var key = before.Conversation[i];
+            Assert.Equal((ulong)i + 2, before.History[i].AcceptedAt);
+            Assert.Equal(before.History[i].AcceptedAt, after.History[i].AcceptedAt);
+            Assert.True(before.TryGetToolOutput(key, out var full));
+            Assert.True(after.TryGetToolOutput(key, out var trimmed));
+            Assert.Equal(i == 0 ? "private" : "full custom", full.GetString());
+            Assert.Equal(i == 0 ? "trimmed" : "trimmed custom", trimmed.GetString());
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InjectedResultsFollowWireOrderRegardlessOfAcceptanceOrder(bool acceptFirst)
+    {
+        var bodies = Bodies();
+        bodies["q"] = Json("""
+            {"input":[{"type":"function_call_output","id":"inherited","output":"same"},
+                      {"type":"message","id":"context"},
+                      {"type":"function_call_output","output":"same"}]}
+            """);
+        var start = Start.Insert(1, "\"stripped_tool_output_ids\":[[2,\"out\"]],");
+        var trace = WithOutputs(bodies, acceptFirst ? [Tool, start] : [start, Tool]);
+        Assert.Equal(Assert.Single(trace.Attempts).InputKeys, trace.Conversation);
+        Assert.Equal(new[] { "inherited", "context", "out" }, trace.Conversation.Select(k => k.Id));
+        Assert.Null(Assert.Single(trace.History, h => h.ItemId == "inherited").AcceptedAt);
+        Assert.NotNull(Assert.Single(trace.History, h => h.ItemId == "out").AcceptedAt);
+        Assert.True(trace.TryGetToolOutput(trace.Conversation[2], out var value));
+        Assert.Equal("same", value.GetString());
+        Assert.False(bodies["q"].GetProperty("input")[2].TryGetProperty("id", out _));
+    }
+
+    [Fact]
+    public void OutputRetentionRequiresSeparateOptIn()
+    {
+        var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(Tool), Bodies(), retainAcceptanceMetadata: true);
+        Assert.False(trace.TryGetToolOutput(Assert.Single(trace.Conversation), out _));
+        var local = WithOutputs(Bodies(), Tool);
+        Assert.DoesNotContain("private", JsonSerializer.Serialize(local));
+        Assert.DoesNotContain("private", local.ToString() ?? "");
+    }
+
+    [Fact]
+    public void NoCrossThreadOrMarkerLookup()
+    {
+        var local = WithOutputs(Bodies(), Tool);
+        var key = Assert.Single(local.Conversation);
+        Assert.False(local.TryGetToolOutput(key with { ThreadId = "child" }, out _));
+        Assert.False(local.TryGetToolOutput(key with { IsMarker = true }, out _));
+    }
+
+    [Fact]
+    public void RepeatedRequestsKeepOneResultAndTheLatestSnapshot()
+    {
+        var bodies = Bodies();
+        bodies["q"] = Json("""{"input":[{"type":"function_call_output","id":"out","output":"earlier"}]}""");
+        bodies["next"] = Json("""{"input":[{"type":"function_call_output","id":"out","output":[{"text":"latest"}]}]}""");
+        var next = Start.Replace("first", "next", StringComparison.Ordinal).Replace("\"q\"", "\"next\"", StringComparison.Ordinal);
+        var trace = WithOutputs(bodies, Tool, Start, next, Tool);
+        Assert.True(trace.TryGetToolOutput(Assert.Single(trace.Conversation), out var output));
+        Assert.Equal("latest", output[0].GetProperty("text").GetString());
+        Assert.Equal(2UL, Assert.Single(trace.History).AcceptedAt);
+    }
+
+    [Fact]
+    public void ReplacementSnapshotsDoNotRewriteTheInputGeneration()
+    {
+        var bodies = Bodies();
+        bodies["c"] = Json("""
+            {"input_history":[{"type":"function_call_output","id":"out","output":"input"}],
+             "replacement_history":[{"type":"function_call_output","id":"out","output":"summary"}]}
+            """);
+        var trace = WithOutputs(bodies, Tool, Compact);
+        var checkpoint = Assert.Single(trace.Compactions);
+        Assert.True(trace.TryGetToolOutput(Assert.Single(checkpoint.Input), out var input));
+        Assert.True(trace.TryGetToolOutput(Assert.Single(checkpoint.Replacement), out var replacement));
+        Assert.Equal("input", input.GetString());
+        Assert.Equal("summary", replacement.GetString());
+    }
+
+    [Theory]
+    [InlineData("truncated")]
+    [InlineData("omitted")]
+    public void IncompleteReceiptsDoNotInventOutputs(string status)
+    {
+        var receipt = Tool.Replace("\"raw_payload_id\":\"tool\"",
+            "\"capture\":{\"status\":\"" + status + "\"}", StringComparison.Ordinal);
+        var trace = WithOutputs(Bodies(), receipt);
+        Assert.False(trace.TryGetToolOutput(Assert.Single(trace.Conversation), out _));
+        Assert.Equal(2UL, Assert.Single(trace.History).AcceptedAt);
+    }
+
+    [Fact]
+    public void InferenceOutputWithoutAcceptanceIsNotARetainedToolResult()
+    {
+        var bodies = Bodies();
+        bodies["a"] = Json("""{"output_items":[{"id":"out","type":"function_call_output","output":"private"}]}""");
+        var trace = WithOutputs(bodies, Start, End);
+        Assert.False(trace.TryGetToolOutput(Assert.Single(Assert.Single(trace.Attempts).OutputKeys), out _));
+    }
 }
