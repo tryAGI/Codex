@@ -48,6 +48,8 @@ public sealed class CodexRolloutTraceTests
             End.Replace("first", "retry", StringComparison.Ordinal), Done);
         Assert.True(trace.RecordingCompleted);
         Assert.Equal("discarded", Assert.Single(trace.Attempts[0].OutputIds));
+        Assert.DoesNotContain(Assert.Single(trace.Attempts[0].OutputKeys), trace.Conversation);
+        Assert.Equal(trace.Attempts[1].InputKeys.Concat(trace.Attempts[1].OutputKeys), trace.Conversation);
         Assert.Equal("retry", trace.History[1].InferenceId);
         Assert.Equal(5UL, trace.History[1].AcceptedAt);
         Assert.Equal(2, trace.History.Count);
@@ -77,6 +79,9 @@ public sealed class CodexRolloutTraceTests
             .Replace("root", "child", StringComparison.Ordinal).Replace("\"q\"", "\"child\"", StringComparison.Ordinal);
         var trace = CodexRolloutTrace.Read(Json(Manifest),
             [.. Entries(Start, End), Event(4, child, "child"), Event(5, Accepted)], bodies);
+        Assert.NotEqual(Assert.Single(trace.Attempts[0].OutputKeys), Assert.Single(trace.Attempts[1].InputKeys));
+        Assert.Equal(trace.History[1].Key, trace.Attempts[1].InputKeys[0]);
+        Assert.Null(trace.History[1].AcceptedAtUnixMs);
         Assert.Null(trace.History[1].InferenceId);
         Assert.Null(trace.History[1].AcceptedAt);
         Assert.Equal("first", trace.History[2].InferenceId);
@@ -256,5 +261,106 @@ public sealed class CodexRolloutTraceTests
         var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(Tool, Start), bodies);
         Assert.Equal(new[] { "a", "out" }, Assert.Single(trace.Attempts).InputIds);
         Assert.Equal("out", trace.History[0].ItemId);
+    }
+
+    [Fact]
+    public void FirstAcceptanceWinsAcrossClockRegressionAndMetadataIsLocal()
+    {
+        var accepted = Accepted.Insert(1, "\"internal_chat_message_metadata_passthrough\":{\"turn_id\":\"private\"},");
+        var duplicate = Event(6, accepted.Replace("private", "later", StringComparison.Ordinal));
+        var reversed = Json(duplicate.GetRawText().Replace("\"wall_time_unix_ms\":6", "\"wall_time_unix_ms\":1", StringComparison.Ordinal));
+        JsonElement[] events = [.. Entries(Turn, Sample, End),
+            Json(Event(5, accepted).GetRawText().Insert(1, "\"codex_turn_id\":\"turn\",")), reversed];
+        var local = CodexRolloutTrace.Read(Json(Manifest), events, Bodies(), retainAcceptanceMetadata: true);
+        var item = local.History[1];
+        Assert.Equal(5UL, item.AcceptedAt);
+        Assert.Equal(5L, item.AcceptedAtUnixMs);
+        Assert.Equal("turn", item.AcceptedTurnId);
+        Assert.True(local.TryGetAcceptanceMetadata("root", "answer", out var annotation));
+        Assert.Equal("private", annotation.GetProperty("turn_id").GetString());
+        Assert.False(local.TryGetAcceptanceMetadata("child", "answer", out _));
+        Assert.DoesNotContain("private", JsonSerializer.Serialize(local));
+        Assert.False(CodexRolloutTrace.Read(Json(Manifest), events, Bodies()).TryGetAcceptanceMetadata("root", "answer", out _));
+    }
+
+    [Fact]
+    public void DuplicateReceiptCanSupplyTheFirstAvailableAnnotation()
+    {
+        var annotated = Accepted.Insert(1, "\"internal_chat_message_metadata_passthrough\":{\"turn_id\":\"turn\"},");
+        var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(Accepted, annotated), Bodies(), true);
+        Assert.True(trace.TryGetAcceptanceMetadata("root", "answer", out _));
+        Assert.Equal(2L, Assert.Single(trace.History).AcceptedAtUnixMs);
+    }
+
+    [Fact]
+    public void CrossThreadReceiptCannotClaimAnotherTurn()
+    {
+        var misplaced = Json(Event(3, Accepted, "child").GetRawText().Insert(1, "\"codex_turn_id\":\"turn\","));
+        Assert.Throws<InvalidDataException>(() =>
+            CodexRolloutTrace.Read(Json(Manifest), [.. Entries(Turn), misplaced], Bodies()));
+    }
+
+    [Fact]
+    public void CompactionSeparatesIdenticalWireIdsFromMarkerAndSubsequentRequest()
+    {
+        var bodies = Bodies();
+        bodies["later"] = Json("""{"input":[{"type":"message","id":"answer"}]}""");
+        var later = Start.Replace("first", "later", StringComparison.Ordinal)
+            .Replace("\"q\"", "\"later\"", StringComparison.Ordinal);
+        var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(Start,
+            Compact.Replace("reset", "answer", StringComparison.Ordinal), End, later), bodies);
+        var checkpoint = Assert.Single(trace.Compactions);
+        Assert.Equal(3UL, checkpoint.Sequence);
+        Assert.True(checkpoint.Marker.IsMarker);
+        Assert.NotEqual(checkpoint.Marker, Assert.Single(checkpoint.Input));
+        Assert.Equal(trace.Attempts[0].OutputKeys, checkpoint.Input);
+        Assert.Equal(trace.Attempts[1].InputKeys, checkpoint.Replacement);
+        Assert.NotEqual(checkpoint.Input[0], checkpoint.Replacement[0]);
+        Assert.Equal(new[] { trace.History[0].Key, checkpoint.Input[0], checkpoint.Marker,
+            checkpoint.Replacement[0] }, trace.Conversation);
+        Assert.Null(trace.History[2].InferenceId);
+    }
+
+    [Fact]
+    public void AcceptanceSurvivesReplacementWithoutCopyingItsProducer()
+    {
+        var trace = Read(Start, End, Accepted, Compact, Accepted);
+        Assert.Equal(3, trace.History.Count);
+        Assert.Equal(4UL, trace.History[2].AcceptedAt);
+        Assert.Equal(4L, trace.History[2].AcceptedAtUnixMs);
+        Assert.Null(trace.History[2].InferenceId);
+        Assert.Equal("first", trace.History[1].InferenceId);
+    }
+
+    [Fact]
+    public void DuplicateReceiptAfterRemovalDoesNotResurrectHistory()
+    {
+        var bodies = Bodies();
+        bodies["c"] = Json("""{"input_history":[{"id":"answer","type":"message"}],"replacement_history":[]}""");
+        var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(Accepted, Compact, Accepted), bodies);
+        Assert.Equal(0, Assert.Single(trace.History).Generation);
+        Assert.True(trace.Conversation[^1].IsMarker);
+    }
+
+    [Fact]
+    public void ConsecutiveCheckpointsPreserveReplacementIdentity()
+    {
+        var trace = Read(Compact, Compact.Replace("reset", "next", StringComparison.Ordinal));
+        Assert.Equal(trace.Compactions[0].Replacement, trace.Compactions[1].Input);
+        Assert.Equal(2, Assert.Single(trace.Compactions[1].Replacement).Generation);
+        Assert.Equal("reset", trace.History[1].ReplacementFor);
+        Assert.Equal("next", trace.History[2].ReplacementFor);
+    }
+
+    [Fact]
+    public void LateTerminalReusesRequestSightingWithoutChangingInputOrder()
+    {
+        var bodies = Bodies();
+        bodies["later"] = Json("""{"input":[{"type":"message","id":"question"},{"type":"message","id":"answer"}]}""");
+        var later = Start.Replace("first", "later", StringComparison.Ordinal).Replace("\"q\"", "\"later\"", StringComparison.Ordinal);
+        var trace = CodexRolloutTrace.Read(Json(Manifest), Entries(Start, later, End), bodies);
+        Assert.Equal(trace.Attempts[1].InputKeys[1], Assert.Single(trace.Attempts[0].OutputKeys));
+        Assert.Equal(trace.Attempts[1].InputKeys, trace.Conversation);
+        Assert.Equal("first", trace.History[1].InferenceId);
     }
 }

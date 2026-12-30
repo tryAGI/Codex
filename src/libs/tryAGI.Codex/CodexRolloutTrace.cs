@@ -4,6 +4,21 @@ using System.Text.Json;
 
 namespace tryAGI.Codex;
 
+/// <summary>Thread-local identity of a wire item or a distinct compaction marker.</summary>
+public readonly record struct CodexTraceItemKey(string ThreadId, int Generation, string Id, bool IsMarker = false)
+{
+    /// <inheritdoc/>
+    public override string ToString() => nameof(CodexTraceItemKey);
+}
+
+/// <summary>Ordered context on each side of a compaction, excluding configuration updates.</summary>
+public sealed record CodexTraceCompaction(CodexTraceItemKey Marker, ulong Sequence,
+    IReadOnlyList<CodexTraceItemKey> Input, IReadOnlyList<CodexTraceItemKey> Replacement)
+{
+    /// <inheritdoc/>
+    public override string ToString() => nameof(CodexTraceCompaction);
+}
+
 /// <summary>Local provenance for an identified item. No prompt, result body or harness annotations are retained.</summary>
 /// <param name="ThreadId">Owning thread, including for inherited prefill.</param>
 /// <param name="Generation">Zero initially, incremented at each installed compaction.</param>
@@ -16,6 +31,12 @@ namespace tryAGI.Codex;
 public sealed record CodexTraceHistoryItem(string ThreadId, int Generation, string ItemId, ulong FirstSeen,
     ulong? AcceptedAt, string? InferenceId, string? ToolCallId, string? ReplacementFor)
 {
+    /// <summary>Identity scoped to the receiving thread and history generation.</summary>
+    public CodexTraceItemKey Key => new(ThreadId, Generation, ItemId);
+    /// <summary>Wall time paired with the earliest acceptance sequence, even when clocks regress.</summary>
+    public long? AcceptedAtUnixMs { get; init; }
+    /// <summary>Turn on the first acceptance event, if present.</summary>
+    public string? AcceptedTurnId { get; init; }
     /// <inheritdoc/>
     public override string ToString() => nameof(CodexTraceHistoryItem);
 }
@@ -32,6 +53,10 @@ public sealed record CodexTraceInference(string ThreadId, int Generation,
     public string? TurnId { get; init; }
     /// <summary>Identified prefill in request order, including inherited items.</summary>
     public IReadOnlyList<string> InputIds { get; init; } = [];
+    /// <summary>Ordered prefill identities scoped to this attempt.</summary>
+    public IReadOnlyList<CodexTraceItemKey> InputKeys { get; internal init; } = [];
+    /// <summary>Sampled identities, including discarded results, in the original dispatch generation.</summary>
+    public IReadOnlyList<CodexTraceItemKey> OutputKeys { get; internal init; } = [];
     /// <summary>True if a turn boundary closed this attempt before transport completion.</summary>
     public bool ClosedByTurn { get; init; }
     /// <inheritdoc/>
@@ -41,7 +66,17 @@ public sealed record CodexTraceInference(string ThreadId, int Generation,
 /// <summary>Metadata index over decoded Rust v3 rollout bundles. No file access, callbacks or external effects.</summary>
 public sealed class CodexRolloutTrace
 {
-    private readonly record struct Key(string Thread, int Generation, string Id);
+    private sealed record Acceptance(ulong Sequence, long Time, string? Turn, string? Tool);
+    private Dictionary<(string Thread, string Item), JsonElement> Metadata { get; init; } = new();
+
+    /// <summary>Read the first local passthrough annotation. Never included in serialized diagnostics.</summary>
+    public bool TryGetAcceptanceMetadata(string threadId, string itemId, out JsonElement value) =>
+        Metadata.TryGetValue((threadId, itemId), out value);
+
+    /// <summary>Installed checkpoints in event order.</summary>
+    public IReadOnlyList<CodexTraceCompaction> Compactions { get; private init; } = [];
+    /// <summary>History keys and compaction markers in first observation order.</summary>
+    public IReadOnlyList<CodexTraceItemKey> Conversation { get; private init; } = [];
     private sealed record Start(string Thread, int Generation, long Time, ulong Sequence);
 
     private CodexRolloutTrace() { }
@@ -61,13 +96,17 @@ public sealed class CodexRolloutTrace
     /// This is a read-only projection, not authorization to replay tools.
     /// </summary>
     public static CodexRolloutTrace Read(JsonElement manifest, IEnumerable<JsonElement> events,
-        IReadOnlyDictionary<string, JsonElement> payloads)
+        IReadOnlyDictionary<string, JsonElement> payloads) => Read(manifest, events, payloads, false);
+
+    /// <summary>Index decoded local payloads, optionally retaining private acceptance metadata for local inspection.</summary>
+    public static CodexRolloutTrace Read(JsonElement manifest, IEnumerable<JsonElement> events,
+        IReadOnlyDictionary<string, JsonElement> payloads, bool retainAcceptanceMetadata)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(payloads);
         var bodies = new Dictionary<string, JsonElement>(payloads, StringComparer.Ordinal);
         return ReadCore(manifest, events, reference =>
-            bodies.TryGetValue(Id(reference, "raw_payload_id"), out var body) ? body : throw Invalid());
+            bodies.TryGetValue(Id(reference, "raw_payload_id"), out var body) ? body : throw Invalid(), retainAcceptanceMetadata);
     }
 
     /// <summary>
@@ -168,7 +207,7 @@ public sealed class CodexRolloutTrace
     }
 
     private static CodexRolloutTrace ReadCore(JsonElement manifest, IEnumerable<JsonElement> events,
-        Func<JsonElement, JsonElement> resolve)
+        Func<JsonElement, JsonElement> resolve, bool retainAcceptanceMetadata = false)
     {
         ValidateManifest(manifest);
         var rollout = Id(manifest, "rollout_id");
@@ -181,9 +220,12 @@ public sealed class CodexRolloutTrace
         var pending = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var ended = new HashSet<string>(StringComparer.Ordinal);
         var terminal = new HashSet<string>(StringComparer.Ordinal);
-        var history = new Dictionary<Key, CodexTraceHistoryItem>();
-        var order = new List<Key>();
-        var outputs = new Dictionary<Key, string?>();
+        var history = new Dictionary<CodexTraceItemKey, CodexTraceHistoryItem>();
+        var order = new List<CodexTraceItemKey>();
+        var outputs = new Dictionary<CodexTraceItemKey, string?>();
+        var first = new Dictionary<(string Thread, string Id), Acceptance>();
+        var annotations = new Dictionary<(string Thread, string Item), JsonElement>();
+        var compactions = new List<CodexTraceCompaction>();
         var checkpoints = new HashSet<string>(StringComparer.Ordinal);
         ulong sequence = 0;
         var completed = false;
@@ -197,21 +239,12 @@ public sealed class CodexRolloutTrace
             return resolve(reference);
         }
 
-        void Observe(string thread, int generation, string id, bool accepted = false,
-            string? tool = null, string? replacement = null)
+        CodexTraceItemKey Observe(string thread, int generation, string id, string? replacement = null)
         {
-            var key = new Key(thread, generation, id);
-            if (!history.TryGetValue(key, out var item))
-            {
+            var key = new CodexTraceItemKey(thread, generation, id);
+            if (history.TryAdd(key, new(thread, generation, id, sequence, null, null, null, replacement)))
                 order.Add(key);
-                item = new(thread, generation, id, sequence, null, null, null, replacement);
-            }
-            if (accepted)
-            {
-                Check(item.AcceptedAt is null || item.ToolCallId == tool);
-                item = item with { AcceptedAt = item.AcceptedAt ?? sequence, ToolCallId = tool };
-            }
-            history[key] = item;
+            return key;
         }
 
         IEnumerable<string> ItemIds(JsonElement array, Dictionary<int, string>? stripped = null)
@@ -301,7 +334,17 @@ public sealed class CodexRolloutTrace
                         if (IsComplete(receipt)) Check(Id(Body(payload, field), "id") == id);
                         break;
                     }
-                    Observe(thread, generations.GetValueOrDefault(thread), id, true, Optional(payload, "source_tool_call_id"));
+                    var turn = Optional(entry, "codex_turn_id");
+                    if (turn is not null) Check(turns.TryGetValue(turn, out var owner) && owner == thread);
+                    var source = Optional(payload, "source_tool_call_id");
+                    var identity = (thread, id);
+                    if (retainAcceptanceMetadata && payload.TryGetProperty("internal_chat_message_metadata_passthrough", out var annotation) &&
+                        annotation.ValueKind != JsonValueKind.Null && !annotations.ContainsKey(identity))
+                        annotations.Add(identity, annotation.Clone());
+                    if (first.TryAdd(identity, new(sequence, time, turn, source)))
+                        Observe(thread, generations.GetValueOrDefault(thread), id);
+                    else
+                        Check(first[identity].Tool == source);
                     break;
                 }
                 case "compaction_installed":
@@ -311,10 +354,15 @@ public sealed class CodexRolloutTrace
                     Check(checkpoints.Add(checkpoint));
                     var generation = generations.GetValueOrDefault(thread);
                     var body = Body(payload, "checkpoint_payload");
-                    foreach (var id in ItemIds(Field(body, "input_history"))) Observe(thread, generation, id);
-                    generations[thread] = ++generation;
-                    foreach (var id in ItemIds(Field(body, "replacement_history")))
-                        Observe(thread, generation, id, replacement: checkpoint);
+                    var before = ItemIds(Field(body, "input_history"))
+                        .Select(id => Observe(thread, generation, id)).ToArray();
+                    var marker = new CodexTraceItemKey(thread, generation, checkpoint, IsMarker: true);
+                    order.Add(marker);
+                    var next = generation + 1;
+                    generations[thread] = next;
+                    var after = ItemIds(Field(body, "replacement_history"))
+                        .Select(id => Observe(thread, next, id, checkpoint)).ToArray();
+                    compactions.Add(new(marker, sequence, Array.AsReadOnly(before), Array.AsReadOnly(after)));
                     break;
                 }
                 case "inference_started":
@@ -347,11 +395,12 @@ public sealed class CodexRolloutTrace
                     }
                     var input = Field(request, "input");
                     var inputs = ItemIds(input, stripped).ToArray();
-                    foreach (var id in inputs) Observe(thread, generation, id);
+                    var keys = inputs.Select(id => Observe(thread, generation, id)).ToArray();
                     attempts.Add(call, new(thread, generation, new(kind, call, 0) { InputItems = input.GetArrayLength() }, [])
                     {
                         TurnId = turn,
                         InputIds = Array.AsReadOnly(inputs),
+                        InputKeys = Array.AsReadOnly(keys),
                     });
                     break;
                 }
@@ -366,19 +415,22 @@ public sealed class CodexRolloutTrace
                     if (attempt.TurnId is { } turn && pending.TryGetValue(turn, out var active)) active.Remove(call);
                     var field = kind == "inference_completed" ? "response_payload" : "partial_response_payload";
                     var ids = new List<string>();
+                    var keys = new List<CodexTraceItemKey>();
                     if (kind == "inference_completed" ||
                         (payload.TryGetProperty(field, out var partial) && partial.ValueKind != JsonValueKind.Null))
                     {
                         foreach (var id in ItemIds(Field(Body(payload, field), "output_items")))
                         {
                             ids.Add(id);
-                            var key = new Key(start.Thread, start.Generation, id);
+                            var key = new CodexTraceItemKey(start.Thread, start.Generation, id);
+                            keys.Add(key);
                             if (!outputs.TryAdd(key, call)) outputs[key] = null;
                         }
                     }
                     attempts[call] = attempt with
                     {
                         OutputIds = ids.AsReadOnly(),
+                        OutputKeys = keys.AsReadOnly(),
                         Diagnostic = attempt.Diagnostic with
                         {
                             Phase = attempt.ClosedByTurn ? attempt.Diagnostic.Phase : kind,
@@ -393,15 +445,24 @@ public sealed class CodexRolloutTrace
             }
         }
         Check(sequence > 0);
-        var items = order.Select(key =>
+        var items = order.Where(key => !key.IsMarker).Select(key =>
         {
             var item = history[key];
+            if (first.TryGetValue((key.ThreadId, key.Id), out var receipt))
+                item = item with
+                {
+                    AcceptedAt = receipt.Sequence, AcceptedAtUnixMs = receipt.Time,
+                    AcceptedTurnId = receipt.Turn, ToolCallId = receipt.Tool,
+                };
             return item.ReplacementFor is null && outputs.TryGetValue(key, out var call) &&
                 call is not null && starts[call].Sequence < item.FirstSeen
                 ? item with { InferenceId = call } : item;
         }).ToArray();
         return new()
         {
+            Metadata = annotations,
+            Conversation = order.AsReadOnly(),
+            Compactions = compactions.AsReadOnly(),
             History = Array.AsReadOnly(items),
             Attempts = Array.AsReadOnly(starts.OrderBy(p => p.Value.Sequence).Select(p => attempts[p.Key]).ToArray()),
             RecordingCompleted = completed,
