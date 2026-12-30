@@ -56,8 +56,15 @@ public sealed class CodexToolRegistry
 
     private readonly Lazy<(CodexRegisteredTool Item, string[] Words)[]> searchIndex;
 
+    private readonly ResolvedToolPrefixes? prefixes;
+
     /// <summary>Validates and snapshots definitions, rejecting ambiguous identities before exposure.</summary>
     public CodexToolRegistry(IEnumerable<CodexRegisteredTool> registrations)
+        : this(registrations, null) { }
+
+    /// <summary>Snapshot host-selected indirect guidance alongside the immutable catalog.
+    /// Guidance affects only search headers and flat Code Mode descriptions.</summary>
+    public CodexToolRegistry(IEnumerable<CodexRegisteredTool> registrations, CodexIndirectToolPrefixes? guidance)
     {
         ArgumentNullException.ThrowIfNull(registrations);
         foreach (var item in registrations)
@@ -72,6 +79,7 @@ public sealed class CodexToolRegistry
             if (!tools.TryAdd(item.Identity, item with { Definition = item.Definition.Clone() }))
                 throw new ArgumentException("Ambiguous duplicate registered tool identity.", nameof(registrations));
         }
+        prefixes = guidance is null ? null : new ResolvedToolPrefixes(guidance, tools);
         // Use one immutable corpus for model and nested searches. Visibility
         // affects selection, not term frequencies or average document length.
         searchIndex = new(() => tools.Values.Where(item => IsDeferred(item.Exposure))
@@ -118,7 +126,7 @@ public sealed class CodexToolRegistry
             var frequency = candidates.Count(x => x.Words.Contains(term.Word, StringComparer.Ordinal));
             return MathF.Log(1f + (candidates.Length - frequency + 0.5f) / (frequency + 0.5f));
         }).ToArray();
-        return candidates.Select(candidate =>
+        var ranked = candidates.Select(candidate =>
         {
             var score = 0f;
             for (var i = 0; i < terms.Length; i++)
@@ -134,7 +142,8 @@ public sealed class CodexToolRegistry
             .OrderByDescending(x => x.Score)
             .ThenBy(x => x.Item.Identity.Namespace, StringComparer.Ordinal)
             .ThenBy(x => x.Item.Identity.Name, StringComparer.Ordinal)
-            .Take(limit).Select(x => x.Item).ToArray();
+            .Take(limit).Select(x => x.Item);
+        return codeMode && prefixes is not null ? ranked.Select(prefixes.Flat).ToArray() : ranked.ToArray();
     }
 
     /// <summary>Produces Rust-shaped loadable namespace specs with deferred loading and
@@ -144,7 +153,8 @@ public sealed class CodexToolRegistry
 
     /// <summary>Catalog entries eligible for a separately authorized Code Mode adapter.</summary>
     public IReadOnlyList<CodexRegisteredTool> CodeModeTools() => tools.Values.Where(item =>
-        item.Exposure is CodexToolExposure.Direct or CodexToolExposure.Deferred or CodexToolExposure.CodeModeOnly).ToArray();
+        item.Exposure is CodexToolExposure.Direct or CodexToolExposure.Deferred or CodexToolExposure.CodeModeOnly)
+        .Select(item => prefixes?.Flat(item) ?? item).ToArray();
 
     private static bool IsDeferred(CodexToolExposure exposure) =>
         exposure is CodexToolExposure.Deferred or CodexToolExposure.DeferredModelOnly;
@@ -216,7 +226,7 @@ public sealed class CodexToolRegistry
         }
     }
 
-    private static IReadOnlyList<JsonElement> BuildSpecs(IEnumerable<CodexRegisteredTool> entries, bool search)
+    private IReadOnlyList<JsonElement> BuildSpecs(IEnumerable<CodexRegisteredTool> entries, bool search)
     {
         var specs = new List<JsonNode>();
         var namespaces = new Dictionary<string, JsonArray>(StringComparer.Ordinal);
@@ -246,6 +256,7 @@ public sealed class CodexToolRegistry
                 var description = string.IsNullOrWhiteSpace(entry.NamespaceDescription)
                     ? name == "functions" ? "" : $"Tools in the {name} namespace."
                     : entry.NamespaceDescription;
+                if (search && prefixes is not null) description = prefixes.Header(name, description);
                 specs.Add(new JsonObject
                 {
                     ["type"] = "namespace", ["name"] = name, ["description"] = description, ["tools"] = children,

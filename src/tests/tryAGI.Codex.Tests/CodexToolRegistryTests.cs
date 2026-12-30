@@ -244,4 +244,114 @@ public sealed class CodexToolRegistryTests
         Assert.Empty(projected.Search("needle"));
         Assert.Single(projected.SearchModelTools("lookup"));
     }
+
+    private static Dictionary<string, string> Guidance(string key, string value) =>
+        new(StringComparer.Ordinal) { [key] = value };
+
+    [Fact]
+    public void MatchingServerAndNamespacePrefixesRenderOnceAfterCoalescing()
+    {
+        var a = Tool("desk", "a", CodexToolExposure.Deferred);
+        var b = Tool("desk", "b", CodexToolExposure.Deferred);
+        var options = new CodexIndirectToolPrefixes(Guidance("desk", "  hint "), Guidance("server", "hint"),
+            Guidance("desk", "hint"), new Dictionary<CodexToolIdentity, string> { [a.Identity] = "server" }, [b.Identity]);
+        var registry = new CodexToolRegistry([a, b], options);
+        Assert.Empty(registry.Search("hint"));
+        for (var i = 0; i < 2; i++)
+        {
+            var ns = Assert.Single(registry.SearchModelTools("example"));
+            Assert.Equal("hint\n\nTools in the desk namespace.", ns.GetProperty("description").GetString());
+            Assert.Equal(2, ns.GetProperty("tools").GetArrayLength());
+            Assert.All(ns.GetProperty("tools").EnumerateArray(),
+                child => Assert.Equal("example", child.GetProperty("description").GetString()));
+        }
+        Assert.DoesNotContain("hint", options.ToString());
+        Assert.DoesNotContain("hint", Assert.Single(registry.CreateModelTools([a.Identity])).GetRawText());
+        Assert.All(registry.Registrations, tool => Assert.Equal("example", tool.Definition.GetProperty("description").GetString()));
+    }
+
+    [Theory]
+    [InlineData("private-a", "private-b")]
+    [InlineData(" ", "private-b")]
+    [InlineData("private-a", "")]
+    public void ConflictsNameSelectorsWithoutPromptText(string first, string second)
+    {
+        var tool = Tool("desk", "a", CodexToolExposure.Deferred);
+        var options = new CodexIndirectToolPrefixes(Guidance("desk", first), Guidance("server", second),
+            McpBindings: new Dictionary<CodexToolIdentity, string> { [tool.Identity] = "server" });
+        var error = Assert.Throws<ArgumentException>(() => new CodexToolRegistry([tool], options));
+        Assert.Contains("namespaces.desk", error.Message);
+        Assert.Contains("mcp_servers.server", error.Message);
+        Assert.DoesNotContain("private-", error.Message);
+    }
+
+    [Fact]
+    public void TwoMcpServersCannotDisagreeOnFinalNamespace()
+    {
+        var a = Tool("shared", "a", CodexToolExposure.Deferred);
+        var b = Tool("shared", "b", CodexToolExposure.Deferred);
+        var options = new CodexIndirectToolPrefixes(
+            McpServers: new Dictionary<string, string> { ["left"] = "x", ["right"] = "y" },
+            McpBindings: new Dictionary<CodexToolIdentity, string> { [a.Identity] = "left", [b.Identity] = "right" });
+        var error = Assert.Throws<ArgumentException>(() => new CodexToolRegistry([a, b], options));
+        Assert.Contains("mcp_servers.left", error.Message);
+        Assert.Contains("mcp_servers.right", error.Message);
+    }
+
+    [Fact]
+    public void BuiltinPrefixIsHeaderOnlyAndRequiresRegisteredTool()
+    {
+        var tool = Tool(null, "a", CodexToolExposure.Deferred);
+        var options = new CodexIndirectToolPrefixes(BuiltinToolNamespaces: Guidance("functions", " hint "),
+            BuiltinTools: [tool.Identity]);
+        var registry = new CodexToolRegistry([tool], options);
+        Assert.Equal("hint", Assert.Single(registry.SearchModelTools("example")).GetProperty("description").GetString());
+        Assert.Equal("example", Assert.Single(registry.CodeModeTools()).Definition.GetProperty("description").GetString());
+        Assert.Equal("example", Assert.Single(registry.Search("example", codeMode: true)).Definition.GetProperty("description").GetString());
+        var other = new CodexToolRegistry([tool], options with { BuiltinTools = [new(null, "unknown")] });
+        Assert.Equal("", Assert.Single(other.SearchModelTools("example")).GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public void CatalogOwnsSnapshotAndCodeModeGuidanceNeverChangesRankingOrExposure()
+    {
+        var prefixes = Guidance("functions", "  rules  ");
+        var registry = new CodexToolRegistry([
+            Tool(null, "direct", CodexToolExposure.Direct),
+            Tool(null, "nested", CodexToolExposure.Deferred),
+            Tool(null, "model", CodexToolExposure.DeferredModelOnly),
+            Tool(null, "hidden", CodexToolExposure.Hidden)], new(prefixes));
+        prefixes.Clear();
+        Assert.Empty(registry.Search("rules", codeMode: true));
+        Assert.Equal("example", Assert.Single(registry.CreateModelTools()).GetProperty("description").GetString());
+        Assert.Equal(2, registry.CodeModeTools().Count);
+        Assert.All(registry.CodeModeTools(),
+            tool => Assert.Equal("rules\n\nexample", tool.Definition.GetProperty("description").GetString()));
+        var nested = Assert.Single(registry.Search("example", codeMode: true));
+        Assert.Equal("nested", nested.Identity.Name);
+        Assert.Equal("rules\n\nexample", nested.Definition.GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public void ExplicitEmptyNamespaceCannotBeOverriddenByBuiltin()
+    {
+        var tool = Tool(null, "a", CodexToolExposure.Deferred);
+        var options = new CodexIndirectToolPrefixes(Guidance("functions", ""),
+            BuiltinToolNamespaces: Guidance("functions", "other"), BuiltinTools: [tool.Identity]);
+        Assert.Throws<ArgumentException>(() => new CodexToolRegistry([tool], options));
+    }
+
+    [Fact]
+    public void ServerSelectorsStayOrdinalAndIgnoreMissingRegistrations()
+    {
+        var tool = Tool("desk", "a", CodexToolExposure.Deferred);
+        var options = new CodexIndirectToolPrefixes(
+            McpServers: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Desk"] = "hint" },
+            McpBindings: new Dictionary<CodexToolIdentity, string>
+            {
+                [tool.Identity] = "desk", [new("desk", "unknown")] = "Desk"
+            });
+        var registry = new CodexToolRegistry([tool], options);
+        Assert.DoesNotContain("hint", Assert.Single(registry.SearchModelTools("example")).GetRawText());
+    }
 }
