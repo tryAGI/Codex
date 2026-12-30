@@ -81,6 +81,23 @@ public sealed class CodexRolloutZstandard : IAsyncDisposable
 
     private async Task<CodexRolloutRepresentation> TranscodeAsync(Stream source, Stream destination,
         long maximumSourceBytes, long maximumDestinationBytes, bool encode, CancellationToken ct)
+        => await ProcessAsync(source, destination, maximumSourceBytes, maximumDestinationBytes, encode,
+            firstLineOnly: false, ct).ConfigureAwait(false) ?? throw new InvalidDataException("Incomplete rollout.");
+
+    /// <summary>Read only the first logical line of a compressed stream, excluding LF.
+    /// No integrity or revision claim is made about the unread tail. The input may be buffered ahead.</summary>
+    public async Task<byte[]> ReadFirstLineAsync(Stream encoded, long maximumEncodedBytes,
+        int maximumLineBytes, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximumLineBytes, 1);
+        using var output = new MemoryStream();
+        _ = await ProcessAsync(encoded, output, maximumEncodedBytes, maximumLineBytes,
+            encode: false, firstLineOnly: true, cancellationToken).ConfigureAwait(false);
+        return output.ToArray();
+    }
+
+    private async Task<CodexRolloutRepresentation?> ProcessAsync(Stream source, Stream destination,
+        long maximumSourceBytes, long maximumDestinationBytes, bool encode, bool firstLineOnly, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
@@ -137,6 +154,15 @@ public sealed class CodexRolloutZstandard : IAsyncDisposable
                             throw new InvalidDataException("Zstandard failed to advance its stream.");
                         position = step.InputPosition;
                         frameEnded = step.Ended;
+                        var end = firstLineOnly ? Array.IndexOf(output, (byte)10, 0, step.OutputBytes) : -1;
+                        if (end >= 0)
+                        {
+                            if (end > maximumDestinationBytes - destinationBytes)
+                                throw new InvalidDataException("Rollout header exceeded its byte bound.");
+                            await destination.WriteAsync(output.AsMemory(0, end), ct).ConfigureAwait(false);
+                            ct.ThrowIfCancellationRequested();
+                            return null;
+                        }
                         if (step.OutputBytes > maximumDestinationBytes - destinationBytes)
                             throw new InvalidDataException("Rollout output exceeded its byte bound.");
                         if (step.OutputBytes != 0)

@@ -117,4 +117,145 @@ public sealed class CodexRolloutZstandardTests
     [Fact]
     public void LibraryPathMustBeExplicitAndAbsolute() =>
         Assert.Throws<ArgumentException>(() => CodexRolloutZstandard.Open("libzstd"));
+
+    private sealed class MigrationLease : IAsyncDisposable
+    {
+        internal bool Released { get; private set; }
+        public ValueTask DisposeAsync()
+        {
+            Released = true;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishedSiblingPreservesModeAndLogicalHistory(bool readOnly)
+    {
+        if (OperatingSystem.IsWindows() || (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()))
+        {
+            Assert.Skip("Unix file modes required.");
+            return;
+        }
+        await using var codec = Open();
+        var directory = CodexFileSystem.Canonical(Directory.CreateTempSubdirectory("rollout-").FullName);
+        try
+        {
+            var plain = Path.Combine(directory, "history.jsonl");
+            var bytes = Encoding.UTF8.GetBytes(Header + "\n{broken\n" + Item + "\n");
+            await File.WriteAllBytesAsync(plain, bytes, Ct);
+            var mode = readOnly ? UnixFileMode.UserRead : UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            File.SetUnixFileMode(plain, mode);
+            var modified = File.GetLastWriteTimeUtc(plain);
+            var lease = new MigrationLease();
+            var compressed = await codec.PublishSiblingAsync(plain, bytes.Length,
+                Convert.ToHexString(SHA256.HashData(bytes)), 4096, (path, _) =>
+                {
+                    Assert.Equal(plain, path);
+                    return ValueTask.FromResult<IAsyncDisposable>(lease);
+                }, Ct);
+            Assert.True(lease.Released);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(plain, Ct));
+            var archive = plain + ".zst";
+            Assert.Equal(mode, File.GetUnixFileMode(archive));
+            Assert.Equal(modified, File.GetLastWriteTimeUtc(archive));
+            File.Move(plain, plain + ".original");
+            var restored = await codec.PublishSiblingAsync(archive, compressed.EncodedBytes,
+                compressed.EncodedSha256, bytes.Length, (path, _) =>
+                {
+                    Assert.Equal(plain, path);
+                    return ValueTask.FromResult<IAsyncDisposable>(new MigrationLease());
+                }, Ct);
+            Assert.True(compressed.HasSameLogicalSource(restored));
+            Assert.True(File.Exists(archive));
+            Assert.Equal(mode, File.GetUnixFileMode(plain));
+            Assert.Equal(modified, File.GetLastWriteTimeUtc(plain));
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(plain, Ct));
+            await using var input = File.OpenRead(plain);
+            var statuses = new List<CodexRolloutLineStatus>();
+            await foreach (var row in CodexRolloutReader.ReadAsync(input, restored.LogicalSha256, cancellationToken: Ct))
+                statuses.Add(row.Status);
+            Assert.Equal(new[] { CodexRolloutLineStatus.Record, CodexRolloutLineStatus.InvalidJson,
+                CodexRolloutLineStatus.Record }, statuses);
+            Assert.Empty(Directory.GetFiles(directory, ".rollout-stage-*"));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Theory]
+    [InlineData("occupied")]
+    [InlineData("digest")]
+    [InlineData("length")]
+    [InlineData("limit")]
+    [InlineData("cancel")]
+    [InlineData("symlink")]
+    [InlineData("permissions")]
+    public async Task FailedPublicationPreservesSourceAndExistingDestination(string scenario)
+    {
+        if (OperatingSystem.IsWindows() || (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()))
+        {
+            Assert.Skip("Unix file modes required.");
+            return;
+        }
+        await using var codec = Open();
+        var directory = CodexFileSystem.Canonical(Directory.CreateTempSubdirectory("rollout-").FullName);
+        try
+        {
+            var plain = Path.Combine(directory, "history.jsonl");
+            var archive = plain + ".zst";
+            var bytes = Convert.FromBase64String(Fixture);
+            await File.WriteAllBytesAsync(archive, bytes, Ct);
+            File.SetUnixFileMode(archive, UnixFileMode.UserRead |
+                (scenario == "permissions" ? UnixFileMode.GroupRead : UnixFileMode.UserWrite));
+            if (scenario == "occupied") await File.WriteAllTextAsync(plain, "winner", Ct);
+            if (scenario == "symlink") File.CreateSymbolicLink(plain, archive);
+            var lease = new MigrationLease();
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            var error = await Record.ExceptionAsync(() => codec.PublishSiblingAsync(archive,
+                scenario == "length" ? bytes.Length + 1 : bytes.Length,
+                scenario == "digest" ? new string('0', 64) : Convert.ToHexString(SHA256.HashData(bytes)),
+                scenario == "limit" ? 1 : 4096, (_, _) =>
+                {
+                    if (scenario == "cancel") stop.Cancel();
+                    return ValueTask.FromResult<IAsyncDisposable>(lease);
+                }, stop.Token));
+            switch (scenario)
+            {
+                case "cancel": Assert.IsAssignableFrom<OperationCanceledException>(error); break;
+                case "occupied" or "symlink": Assert.IsType<IOException>(error); break;
+                case "permissions": Assert.IsType<UnauthorizedAccessException>(error); break;
+                default: Assert.IsType<InvalidDataException>(error); break;
+            }
+            Assert.True(lease.Released);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(archive, Ct));
+            if (scenario == "occupied") Assert.Equal("winner", await File.ReadAllTextAsync(plain, Ct));
+            else if (scenario == "symlink") Assert.Equal(archive, new FileInfo(plain).LinkTarget);
+            else Assert.False(File.Exists(plain));
+            Assert.Empty(Directory.GetFiles(directory, ".rollout-stage-*"));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task ReadHeaderStopsBeforeInvalidUtf8AndEnforcesByteLimit()
+    {
+        await using var codec = Open();
+        var header = Encoding.UTF8.GetBytes(Header);
+        using var source = new MemoryStream([.. header, 10, 255, 254, 10]);
+        using var archive = new MemoryStream();
+        await codec.EncodeAsync(source, archive, 4096, 4096, Ct);
+        archive.Position = 0;
+        Assert.Equal(header, await codec.ReadFirstLineAsync(archive, archive.Length, header.Length, Ct));
+        archive.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            codec.ReadFirstLineAsync(archive, archive.Length, header.Length - 1, Ct));
+        archive.Position = 0;
+        using var all = new MemoryStream();
+        var identity = await codec.DecodeAsync(archive, all, 4096, 4096, Ct);
+        var rows = new List<CodexRolloutReadEntry>();
+        await foreach (var row in CodexRolloutReader.ReadAsync(all, identity.LogicalSha256, cancellationToken: Ct))
+            rows.Add(row);
+        Assert.Equal(CodexRolloutLineStatus.InvalidUtf8, rows[1].Status);
+    }
 }
