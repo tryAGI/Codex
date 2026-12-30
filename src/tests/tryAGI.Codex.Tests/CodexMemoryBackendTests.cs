@@ -444,6 +444,64 @@ public sealed class CodexMemoryBackendTests
         await Assert.ThrowsAsync<InvalidDataException>(() => rpc.ResetAsync(Guid.NewGuid(), ct));
     }
 
+    [Fact]
+    public async Task DispatcherExposesOnlyAuthorizedMemoryCapabilities()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new Storage();
+        storage.Put("memory_summary.md", "retained");
+        var policy = new CodexMemoryPolicy(true, true, false, CodexMemoryVersion.V2);
+        var backend = Create(storage, () => policy);
+        ValueTask<CodexMemoryBackend?> Resolve(Guid id, CancellationToken _) =>
+            ValueTask.FromResult<CodexMemoryBackend?>(id == Thread ? backend : null);
+        var read = new CodexMemoryRpc(Scope.AccountId, Resolve, (_, _) => ValueTask.CompletedTask);
+        Assert.Equal("thread/memory/read", Assert.Single(read.CreateRoutes(Guid.NewGuid)).Method);
+        var lifecycle = new LifecycleStorage { Observation = new(20, true, true) };
+        var rpc = new CodexMemoryRpc(Scope.AccountId, Resolve, (_, _) => ValueTask.CompletedTask, lifecycle);
+        var dispatcher = new CodexNativeRpcDispatcher(additionalRoutes: rpc.CreateRoutes());
+        Assert.False(dispatcher.Handles("memory/reset"));
+        Assert.False(dispatcher.Handles("thread/memoryMode/set"));
+        var request = Json("{\"id\":1,\"method\":\"thread/memory/read\",\"params\":{\"threadId\":\"" + Thread + "\"}}");
+        var response = await dispatcher.DispatchAsync(request, ct);
+        Assert.Equal("retained", response.GetProperty("result").GetProperty("summary").GetString());
+        policy = policy.WithConfiguration(true, false, false);
+        response = await dispatcher.DispatchAsync(request, ct);
+        Assert.Equal(JsonValueKind.Null, response.GetProperty("result").GetProperty("summary").ValueKind);
+        Assert.Equal(1, storage.ContentReads);
+        var status = await dispatcher.DispatchAsync(Json("{\"id\":2,\"method\":\"memory/status\"}"), ct);
+        Assert.True(status.GetProperty("result").GetProperty("v2Ready").GetBoolean());
+        Assert.Equal(20, status.GetProperty("result").GetProperty("v2ConsolidatedThreads").GetInt32());
+    }
+
+    [Fact]
+    public async Task DispatcherReplaysMemoryMutationsOnlyByHostIdentity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var lifecycle = new LifecycleStorage();
+        var allowed = true;
+        var rpc = new CodexMemoryRpc(Scope.AccountId, (_, _) => throw new InvalidOperationException(),
+            (_, _) => allowed ? ValueTask.CompletedTask : throw new UnauthorizedAccessException(), lifecycle);
+        var operation = Guid.Empty;
+        var dispatcher = new CodexNativeRpcDispatcher(additionalRoutes: rpc.CreateRoutes(() => operation));
+        var reset = Json("{\"id\":1,\"method\":\"memory/reset\"}");
+        Assert.True((await dispatcher.DispatchAsync(reset, ct)).TryGetProperty("error", out _));
+        operation = Guid.NewGuid();
+        var forged = Json("{\"id\":1,\"method\":\"memory/reset\",\"params\":{\"operationId\":\"" + operation + "\"}}");
+        Assert.Equal(-32602, (await dispatcher.DispatchAsync(forged, ct)).GetProperty("error").GetProperty("code").GetInt32());
+        Assert.Equal(0, lifecycle.Writes);
+        Assert.Equal("{}", (await dispatcher.DispatchAsync(reset, ct)).GetProperty("result").GetRawText());
+        var retry = Json("{\"id\":\"retry\",\"method\":\"memory/reset\"}");
+        Assert.Equal("{}", (await dispatcher.DispatchAsync(retry, ct)).GetProperty("result").GetRawText());
+        Assert.Equal(1, lifecycle.Writes);
+        operation = Guid.NewGuid();
+        var mode = Json("{\"id\":1,\"method\":\"thread/memoryMode/set\",\"params\":{\"threadId\":\"" + Thread + "\",\"mode\":\"disabled\"}}");
+        Assert.Equal("{}", (await dispatcher.DispatchAsync(mode, ct)).GetProperty("result").GetRawText());
+        allowed = false;
+        operation = Guid.NewGuid();
+        Assert.True((await dispatcher.DispatchAsync(reset, ct)).TryGetProperty("error", out _));
+        Assert.Equal(2, lifecycle.Writes);
+    }
+
     private sealed class LifecycleStorage : ICodexMemoryLifecycleStorage
     {
         private readonly Dictionary<Guid, CodexMemoryLifecycleReceipt> receipts = [];

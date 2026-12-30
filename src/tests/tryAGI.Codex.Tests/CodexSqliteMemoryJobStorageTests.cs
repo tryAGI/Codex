@@ -957,10 +957,50 @@ public sealed class CodexSqliteMemoryJobStorageTests
         public void Advance(TimeSpan duration) => now += duration;
     }
 
+    [Fact]
+    public async Task MemoryDatabaseRejectsFileAndDirectoryLinks()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        using var foreign = new Fixture();
+        var clock = new Clock();
+        await using var storage = await foreign.Open(clock, true);
+        File.CreateSymbolicLink(fixture.DatabasePath, foreign.DatabasePath);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Open(clock));
+        var directory = Path.GetDirectoryName(fixture.DatabasePath) ?? throw new InvalidOperationException();
+        var target = Path.GetDirectoryName(foreign.DatabasePath) ?? throw new InvalidOperationException();
+        var link = Path.Combine(directory, "linked");
+        Directory.CreateSymbolicLink(link, target);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => CodexMacOsSqliteMemoryJobStorage.OpenAsync(
+            Path.Combine(link, "memory.sqlite"), Scope, (_, _) => ValueTask.CompletedTask, cancellationToken: Ct));
+    }
+
+    [Fact]
+    public async Task MemoryListSearchAndSummaryIgnoreExternalLinks()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        using var foreign = new Fixture();
+        var directory = Path.GetDirectoryName(fixture.DatabasePath) ?? throw new InvalidOperationException();
+        var target = Path.GetDirectoryName(foreign.DatabasePath) ?? throw new InvalidOperationException();
+        var file = Path.Combine(target, "outside.md");
+        await File.WriteAllTextAsync(file, "externalonly", Ct);
+        File.CreateSymbolicLink(Path.Combine(directory, "memory_summary.md"), file);
+        Directory.CreateSymbolicLink(Path.Combine(directory, "rollout_summaries"), target);
+        await using var storage = await fixture.Open(new Clock(), true);
+        var thread = Guid.NewGuid();
+        Assert.True(await storage.PublishMemoryIoPolicyAsync(new(thread, 1, true, true, true), Ct));
+        var reader = LocalBackend(storage, thread);
+        Assert.Empty((await reader.ListAsync(cancellationToken: Ct)).Entries);
+        Assert.Empty((await reader.SearchAsync(new CodexMemorySearchRequest(["externalonly"]), Ct)).Matches);
+        Assert.Null(await reader.ReadRpcSummaryAsync(Ct));
+        Assert.Equal("externalonly", await File.ReadAllTextAsync(file, Ct));
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly string root = CodexFileSystem.Canonical(Directory.CreateTempSubdirectory("codex-memory-sqlite-").FullName);
-        private string DatabasePath => Path.Combine(root, "memory.sqlite");
+        internal string DatabasePath => Path.Combine(root, "memory.sqlite");
         internal Task<CodexMacOsSqliteMemoryJobStorage> Open(Clock clock, bool create = false,
             Func<CodexMemoryJobStorageAccess, CancellationToken, ValueTask>? authorize = null, CodexMemoryScope? scope = null) =>
             CodexMacOsSqliteMemoryJobStorage.OpenAsync(DatabasePath, scope ?? Scope,

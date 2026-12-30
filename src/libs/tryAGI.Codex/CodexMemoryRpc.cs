@@ -141,6 +141,28 @@ public sealed class CodexMemoryRpc
     public bool Handles(string method) => method == "thread/memory/read" ||
         lifecycle is not null && method is ("memory/status" or "memory/reset" or "thread/memoryMode/set");
 
+    /// <summary>
+    /// Supplies additional routes for a native dispatcher. By default only reads are registered.
+    /// For mutations the host must resolve the current logical operation from its own request
+    /// context, preserving the same ID across retries and isolating concurrent calls. Never
+    /// derive authority or operation identity from client parameters or a JSON-RPC request ID.
+    /// </summary>
+    public IReadOnlyList<CodexNativeRpcRoute> CreateRoutes(Func<Guid>? currentOperationId = null)
+    {
+        var routes = new List<CodexNativeRpcRoute>();
+        foreach (var method in CodexAppServerProtocol.ClientRequests.Where(Handles))
+        {
+            var mutation = method is "memory/reset" or "thread/memoryMode/set";
+            if (mutation && currentOperationId is null) continue;
+            routes.Add(new(method, (parameters, ct) =>
+            {
+                ct.ThrowIfCancellationRequested();
+                return InvokeAsync(method, parameters, mutation ? currentOperationId?.Invoke() : null, ct);
+            }));
+        }
+        return routes.AsReadOnly();
+    }
+
     /// <summary>Reads the original summary of an already started or resumed thread.</summary>
     public async Task<CodexThreadMemoryReadResult> ReadThreadAsync(Guid threadId, CancellationToken cancellationToken = default)
     {
