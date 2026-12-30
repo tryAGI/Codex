@@ -6,6 +6,12 @@ using System.Text.Json.Serialization;
 
 namespace tryAGI.Codex;
 
+/// <summary>Authorized immutable prefix slice. Position.RolloutId names the physical source,
+/// which can differ from the logical parent thread after a revert. The digest covers exactly
+/// Position.EndByteOffset bytes, including the last complete newline.</summary>
+public sealed record CodexRustRolloutPrefix(CodexRolloutHistoryBase Position, Guid ThreadId, Guid SessionId,
+    string LogicalSha256, string ArchiveReference);
+
 /// <summary>Exact host-authorized import of one archived immutable logical Rust rollout.</summary>
 /// <param name="OperationId">Stable create-only import identity.</param>
 /// <param name="ThreadId">Original logical thread ID and native destination ID.</param>
@@ -15,7 +21,12 @@ namespace tryAGI.Codex;
 /// <param name="EffectiveSettings">Resolved native settings, never taken from untrusted rollout metadata.</param>
 /// <param name="RecoverInterruptedTail">Explicit host confirmation that an unfinished source tail cannot still execute.</param>
 public sealed record CodexRustRolloutImportRequest(Guid OperationId, Guid ThreadId, string LogicalSha256,
-    long LogicalBytes, string ArchiveReference, JsonElement EffectiveSettings, bool RecoverInterruptedTail = false);
+    long LogicalBytes, string ArchiveReference, JsonElement EffectiveSettings, bool RecoverInterruptedTail = false)
+{
+    /// <summary>Optional exact authorized inherited history. Requires the referenced import entry point.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CodexRustRolloutPrefix? Prefix { get; init; }
+}
 
 /// <summary>Import/reconciliation authorization; the host verifies source ownership and immutable archival.</summary>
 /// <param name="AccountId">Authenticated native account.</param>
@@ -36,7 +47,16 @@ public sealed record CodexRustRolloutImportAccess(string AccountId, CodexRustRol
 /// <param name="Checkpoint">Verified final source cursor and identity.</param>
 public sealed record CodexRustRolloutImportProvenance(Guid OperationId, Guid ThreadId, string LogicalSha256,
     long LogicalBytes, string ArchiveReference, string SettingsSha256, bool RecoverInterruptedTail,
-    int ImportedTurns, CodexRolloutReplayCheckpoint Checkpoint);
+    int ImportedTurns, CodexRolloutReplayCheckpoint Checkpoint)
+{
+    /// <summary>Verified inherited history committed in the same journal revision.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CodexRustRolloutPrefix? Prefix { get; init; }
+
+    /// <summary>Bytes in an explicitly authorized incomplete terminal JSON fragment, retained only in the archive.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int IncompleteTailBytes { get; init; }
+}
 
 public sealed partial record CodexThreadDocument
 {
@@ -76,13 +96,31 @@ public sealed partial class CodexThreadStore
     /// wire semantics require a dedicated reducer and are refused before publication.
     /// The host must explicitly authorize the source's historical model-visible instructions.
     /// </summary>
-    public async Task<CodexThreadDocument> ImportRustRolloutAsync(CodexRustRolloutImportRequest request,
+    public Task<CodexThreadDocument> ImportRustRolloutAsync(CodexRustRolloutImportRequest request,
         Stream logicalSource, Func<CodexRustRolloutImportAccess, CancellationToken, ValueTask> authorize,
         CancellationToken cancellationToken = default)
+        => ImportRustCoreAsync(request, logicalSource, null, authorize, cancellationToken);
+
+    /// <summary>Import one complete, newline-terminated parent slice followed by a paginated
+    /// child. The host must authorize both immutable archives and supply only the specified parent
+    /// prefix. Nested references, partial parent turns and subagent initialization are refused.</summary>
+    public Task<CodexThreadDocument> ImportReferencedRustRolloutAsync(CodexRustRolloutImportRequest request,
+        Stream logicalSource, Stream parentPrefix, Func<CodexRustRolloutImportAccess, CancellationToken, ValueTask> authorize,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(parentPrefix);
+        return ImportRustCoreAsync(request, logicalSource, parentPrefix, authorize, cancellationToken);
+    }
+
+    private async Task<CodexThreadDocument> ImportRustCoreAsync(CodexRustRolloutImportRequest request,
+        Stream logicalSource, Stream? parentPrefix, Func<CodexRustRolloutImportAccess, CancellationToken, ValueTask> authorize,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(logicalSource);
         ArgumentNullException.ThrowIfNull(authorize);
         var frozen = ValidateRustImport(request);
+        if ((parentPrefix is null) != (frozen.Prefix is null) || ReferenceEquals(logicalSource, parentPrefix))
+            throw new ArgumentException("A distinct immutable parent slice must match the import request.");
         await authorize(new(accountId, frozen, false), cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -95,6 +133,7 @@ public sealed partial class CodexThreadStore
         var reducer = new PlainRustTurnReducer(frozen.RecoverInterruptedTail);
         CodexRolloutReplayFence? fence = null;
         long lastOffset = 0;
+        var incompleteTail = 0;
         DateTimeOffset created = default, updated = default;
         await foreach (var entry in CodexRolloutReader.ReadAsync(logicalSource, frozen.LogicalSha256,
             cancellationToken: cancellationToken).ConfigureAwait(false))
@@ -109,16 +148,29 @@ public sealed partial class CodexThreadStore
             {
                 if (entry.Status == CodexRolloutLineStatus.Blank) continue;
                 fence = CodexRolloutReplayFence.Begin(entry, frozen.ThreadId);
-                if (fence.HistoryBase is not null || fence.SubagentHistoryStartOrdinal is not null)
+                if (fence.HistoryBase != frozen.Prefix?.Position || fence.SubagentHistoryStartOrdinal is not null)
                     throw new CodexRustRolloutCompatibilityException(entry.LineNumber, "external or subagent history prefix");
                 var header = entry.Record!;
                 ValidateUniqueObject(header.Envelope, entry.LineNumber);
                 ValidateUniqueObject(header.Payload, entry.LineNumber);
                 created = RustTimestamp(header, entry.LineNumber);
                 updated = created;
+                if (frozen.Prefix is { } prefix && parentPrefix is not null)
+                {
+                    var latest = await ImportParentAsync(prefix, parentPrefix, reducer, cancellationToken).ConfigureAwait(false);
+                    if (latest > updated) updated = latest;
+                }
                 continue;
             }
 
+            // Only a syntactically unfinished final object is recoverable. Never advance
+            // the durable cursor over discarded bytes, including an unknown complete event.
+            if (frozen.RecoverInterruptedTail && !entry.HasNewline && lastOffset == frozen.LogicalBytes &&
+                entry.Status == CodexRolloutLineStatus.InvalidJson && IsPartialObject(raw.Span))
+            {
+                incompleteTail = raw.Length;
+                continue;
+            }
             fence.Observe(entry);
             if (entry.Status == CodexRolloutLineStatus.Blank) continue;
             var record = entry.Record!;
@@ -136,7 +188,8 @@ public sealed partial class CodexThreadStore
         var turns = reducer.Finish(updated);
         var provenance = new CodexRustRolloutImportProvenance(frozen.OperationId, frozen.ThreadId,
             frozen.LogicalSha256, frozen.LogicalBytes, frozen.ArchiveReference, Digest(frozen.EffectiveSettings),
-            frozen.RecoverInterruptedTail, turns.Length, fence.CaptureCheckpoint());
+            frozen.RecoverInterruptedTail, turns.Length, fence.CaptureCheckpoint())
+        { Prefix = frozen.Prefix, IncompleteTailBytes = incompleteTail };
         var value = new CodexThreadDocument(1, frozen.ThreadId, accountId, 1, frozen.EffectiveSettings,
             created, updated, turns) { RustRolloutImport = provenance };
         // Validate the complete native document before entering the publication boundary.
@@ -179,7 +232,10 @@ public sealed partial class CodexThreadStore
             provenance.SettingsSha256 != Digest(request.EffectiveSettings) ||
             provenance.RecoverInterruptedTail != request.RecoverInterruptedTail ||
             provenance.ImportedTurns < 0 || provenance.ImportedTurns > existing.Turns.Length ||
-            provenance.Checkpoint?.Cursor?.ByteOffset != request.LogicalBytes)
+            provenance.Prefix != request.Prefix || provenance.Checkpoint?.HistoryBase != request.Prefix?.Position ||
+            provenance.IncompleteTailBytes is < 0 or > CodexRolloutReader.MaximumLineBytes ||
+            !request.RecoverInterruptedTail && provenance.IncompleteTailBytes != 0 ||
+            provenance.Checkpoint?.Cursor?.ByteOffset != request.LogicalBytes - provenance.IncompleteTailBytes)
             throw new CodexThreadConflictException();
         _ = CodexRolloutReplayFence.RestoreCheckpoint(provenance.Checkpoint, request.ThreadId, request.LogicalSha256);
         return existing;
@@ -195,8 +251,81 @@ public sealed partial class CodexThreadStore
             request.LogicalBytes is < 1 or > MaximumRustImportBytes || request.EffectiveSettings.ValueKind != JsonValueKind.Object ||
             request.EffectiveSettings.TryGetProperty("ephemeral", out var ephemeral) && ephemeral.ValueKind is not (JsonValueKind.False or JsonValueKind.Null))
             throw new ArgumentException("Invalid durable Rust import source or effective settings.", nameof(request));
+        if (request.Prefix is { } prefix)
+        {
+            ArgumentNullException.ThrowIfNull(prefix.Position);
+            Id(prefix.ThreadId);
+            Id(prefix.SessionId);
+            Id(prefix.Position.RolloutId);
+            Token(prefix.ArchiveReference);
+            if (prefix.Position.EndByteOffset == 0 || prefix.Position.EndOrdinalExclusive == 0 ||
+                prefix.Position.EndByteOffset > (ulong)(MaximumRustImportBytes - request.LogicalBytes) ||
+                prefix.LogicalSha256 is not { Length: 64 } digest || !digest.All(Uri.IsHexDigit))
+                throw new ArgumentException("Invalid immutable Rust history prefix.", nameof(request));
+            request = request with { Prefix = prefix with { LogicalSha256 = digest.ToLowerInvariant() } };
+        }
         ValidateUniqueObject(request.EffectiveSettings, 0);
         return request with { LogicalSha256 = hash.ToLowerInvariant(), EffectiveSettings = request.EffectiveSettings.Clone() };
+    }
+
+    private static bool IsPartialObject(ReadOnlySpan<byte> bytes)
+    {
+        var reader = new Utf8JsonReader(bytes, isFinalBlock: false, state: default);
+        try
+        {
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return false;
+            while (reader.Read())
+                if (reader.TokenType == JsonTokenType.EndObject && reader.CurrentDepth == 0) return false;
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    private static async Task<DateTimeOffset> ImportParentAsync(CodexRustRolloutPrefix prefix,
+        Stream source, PlainRustTurnReducer reducer, CancellationToken ct)
+    {
+        var length = checked((long)prefix.Position.EndByteOffset);
+        if (!source.CanRead || !source.CanSeek || source.Length != length)
+            throw new InvalidDataException("Expected an exact bounded parent history slice.");
+        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        CodexRolloutReplayFence? fence = null;
+        DateTimeOffset latest = default;
+        var endsOnRecord = false;
+        await foreach (var entry in CodexRolloutReader.ReadAsync(source, prefix.LogicalSha256,
+            cancellationToken: ct).ConfigureAwait(false))
+        {
+            if (!entry.HasNewline || entry.RawLine is not { } raw || entry.NextCursor.ByteOffset > length ||
+                entry.LineNumber > 1_000_000) throw new InvalidDataException("Incomplete parent history boundary.");
+            digest.AppendData(raw.Span);
+            digest.AppendData("\n"u8);
+            endsOnRecord = entry.Status == CodexRolloutLineStatus.Record;
+            var header = fence is null;
+            if (header)
+            {
+                if (entry.Status == CodexRolloutLineStatus.Blank) continue;
+                fence = CodexRolloutReplayFence.Begin(entry, prefix.ThreadId);
+                if (!fence.IsPaginated || fence.SessionId != prefix.SessionId ||
+                    fence.HistoryBase is not null || fence.SubagentHistoryStartOrdinal is not null)
+                    throw new InvalidDataException("Unsupported parent identity or history mode.");
+            }
+            else
+            {
+                if (fence is null) throw new InvalidDataException("Missing parent history header.");
+                fence.Observe(entry);
+                if (entry.Status == CodexRolloutLineStatus.Blank) continue;
+            }
+            var record = entry.Record ?? throw new InvalidDataException("Invalid parent record.");
+            ValidateUniqueObject(record.Envelope, entry.LineNumber);
+            ValidateUniqueObject(record.Payload, entry.LineNumber);
+            var at = RustTimestamp(record, entry.LineNumber);
+            if (at > latest) latest = at;
+            if (!header) reducer.Observe(record, entry.LineNumber, at, raw.Length);
+        }
+        if (!endsOnRecord || fence is null || fence.Cursor.ByteOffset != length || reducer.HasOpenTurn ||
+            fence.NextOrdinalAtEnd() != prefix.Position.EndOrdinalExclusive ||
+            !CryptographicOperations.FixedTimeEquals(digest.GetHashAndReset(), Convert.FromHexString(prefix.LogicalSha256)))
+            throw new InvalidDataException("Parent history does not match the authorized cutoff.");
+        return latest;
     }
 
     private static void ValidateUniqueObject(JsonElement value, long line)
@@ -247,6 +376,7 @@ public sealed partial class CodexThreadStore
         private readonly HashSet<Guid> turnIds = [];
         private readonly HashSet<string> callIds = new(StringComparer.Ordinal);
         private Turn? active;
+        internal bool HasOpenTurn => active is not null;
         private long projectedBytes;
         private long lastLine;
 

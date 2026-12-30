@@ -236,4 +236,137 @@ public sealed class CodexRustRolloutImportTests
             return Task.CompletedTask;
         }
     }
+
+    private static (CodexRustRolloutImportRequest Request, byte[] Local, byte[] Parent) Referenced(
+        string variant = "")
+    {
+        var parent = Guid.NewGuid();
+        var physical = Guid.NewGuid();
+        var child = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var next = Guid.NewGuid();
+        var lines = new List<string> { Header(parent, true), Event("task_started", turn, 1),
+            User("parent", 3), Assistant("answer", 5) };
+        if (variant != "open") lines.Add(Event("task_complete", turn, 7));
+        var bytes = Encoding.UTF8.GetBytes(string.Join("\n", lines) + (variant == "cut" ? "" : "\n"));
+        var end = variant == "open" ? 6 : variant == "ordinal" ? 9 : 8;
+        var position = new CodexRolloutHistoryBase(physical, (ulong)end, (ulong)bytes.Length);
+        var prefix = new CodexRustRolloutPrefix(position, parent, parent,
+            Convert.ToHexString(SHA256.HashData(bytes)), "archived-parent");
+        var header = Record("session_meta",
+            "{\"history_mode\":\"paginated\",\"id\":\"" + child +
+            "\",\"history_base\":{\"thread_id\":\"" + physical + "\",\"end_ordinal_exclusive\":" +
+            end.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"end_byte_offset\":" +
+            bytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}", end);
+        var (request, local) = Source(child, header, Event("task_started", next, end + 1),
+            User("child", end + 2), Assistant("second answer", end + 3), Event("task_complete", next, end + 4));
+        return (request with { Prefix = prefix }, local, bytes);
+    }
+
+    [Fact]
+    public async Task ReconcilesReferencedHistoryAcrossLostSegmentedCommitReceipt()
+    {
+        var (request, local, parent) = Referenced();
+        var roots = new Roots { LoseReceipt = true };
+        var store = new CodexThreadStore(new CodexSegmentedThreadStorage(roots, new Pages(), Account), Account);
+        using var source = new MemoryStream(local, writable: false);
+        using var inherited = new MemoryStream(parent, writable: false);
+        await Assert.ThrowsAsync<CodexRustRolloutImportSettlementException>(() =>
+            store.ImportReferencedRustRolloutAsync(request, source, inherited, Authorize, Ct));
+        var result = await store.ReconcileRustRolloutImportAsync(request, Authorize, Ct);
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Turns.Length);
+        Assert.All(result.Turns, t => Assert.Equal("completed", t.Status));
+        var provenance = result.RustRolloutImport;
+        Assert.NotNull(provenance);
+        Assert.NotNull(provenance.Prefix);
+        Assert.NotEqual(provenance.Prefix.Position.RolloutId, provenance.Prefix.ThreadId);
+        Assert.Equal(provenance.Prefix.Position, provenance.Checkpoint.HistoryBase);
+        Assert.Equal(12UL, provenance.Checkpoint.LastOrdinal);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(parent)).ToLowerInvariant(), provenance.Prefix.LogicalSha256);
+        await Assert.ThrowsAsync<CodexThreadConflictException>(() =>
+            store.ReconcileRustRolloutImportAsync(request with
+            {
+                Prefix = provenance.Prefix with { ArchiveReference = "other" }
+            }, Authorize, Ct));
+        Assert.Equal(1, roots.Publications);
+    }
+
+    [Theory]
+    [InlineData("physical")]
+    [InlineData("logical")]
+    [InlineData("session")]
+    [InlineData("digest")]
+    [InlineData("length")]
+    [InlineData("ordinal")]
+    [InlineData("open")]
+    [InlineData("cut")]
+    public async Task ParentBoundaryIsVerifiedBeforePublishing(string variant)
+    {
+        var (request, local, parent) = Referenced(variant);
+        var prefix = request.Prefix ?? throw new InvalidOperationException();
+        request = request with
+        {
+            RecoverInterruptedTail = true,
+            Prefix = variant switch
+            {
+                "physical" => prefix with { Position = prefix.Position with { RolloutId = Guid.NewGuid() } },
+                "logical" => prefix with { ThreadId = Guid.NewGuid() },
+                "session" => prefix with { SessionId = Guid.NewGuid() },
+                "digest" => prefix with { LogicalSha256 = new string('0', 64) },
+                "length" => prefix with { Position = prefix.Position with { EndByteOffset = 2 } },
+                _ => prefix
+            }
+        };
+        var roots = new Roots();
+        var store = new CodexThreadStore(roots, Account);
+        using var source = new MemoryStream(local, writable: false);
+        using var inherited = new MemoryStream(parent, writable: false);
+        var error = await Xunit.Record.ExceptionAsync(() =>
+            store.ImportReferencedRustRolloutAsync(request, source, inherited, Authorize, Ct));
+        Assert.True(error is InvalidDataException or CodexRustRolloutCompatibilityException);
+        Assert.Equal(0, roots.Publications);
+
+    }
+
+    [Fact]
+    public async Task IncompleteLastObjectIsArchivedButDoesNotAdvanceTheDurableOrdinal()
+    {
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        const string fragment = "{\"timestamp\":\"partial";
+        var (request, bytes) = Source(thread, Header(thread, true), Event("task_started", turn, 1),
+            User("user", 5), fragment);
+        var roots = new Roots();
+        var store = new CodexThreadStore(roots, Account);
+        using var stream = new MemoryStream(bytes, writable: false);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportRustRolloutAsync(request, stream, Authorize, Ct));
+        var confirmed = request with { RecoverInterruptedTail = true };
+        var result = await store.ImportRustRolloutAsync(confirmed, stream, Authorize, Ct);
+        Assert.Equal("interrupted", Assert.Single(result.Turns).Status);
+        var receipt = result.RustRolloutImport;
+        Assert.NotNull(receipt);
+        Assert.Equal(fragment.Length, receipt.IncompleteTailBytes);
+        Assert.Equal(bytes.Length - fragment.Length, receipt.Checkpoint.Cursor.ByteOffset);
+        Assert.Equal(5UL, receipt.Checkpoint.LastOrdinal);
+        Assert.Equal(bytes, stream.ToArray());
+        Assert.Equal(receipt, (await store.ReconcileRustRolloutImportAsync(confirmed, Authorize, Ct))?.RustRolloutImport);
+        Assert.Equal(1, roots.Publications);
+    }
+
+    [Theory]
+    [InlineData("{bad")]
+    [InlineData("{\"timestamp\":\n")]
+    [InlineData("{}")]
+    public async Task RecoveryNeverSkipsMalformedOrCompleteUnknownRecords(string invalid)
+    {
+        var thread = Guid.NewGuid();
+        var (request, bytes) = Source(thread, Header(thread, true), invalid);
+        var roots = new Roots();
+        var store = new CodexThreadStore(roots, Account);
+        using var stream = new MemoryStream(bytes, writable: false);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportRustRolloutAsync(
+            request with { RecoverInterruptedTail = true }, stream, Authorize, Ct));
+        Assert.Equal(0, roots.Publications);
+    }
 }
