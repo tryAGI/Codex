@@ -9,6 +9,8 @@ CLASSES = (
     "ThreadRpcTests", "AppServerProtocolCatalogTests", "CodexAppServerClientTests",
     "ThreadDeletionTests", "ThreadReadStateTests", "ThreadCompactionCheckpointTests",
     "AppServerModelSchemaTests", "AppServerThreadLifecycleContractTests",
+    "AppServerWorkspaceContractTests", "AppServerRealtimeContractTests",
+    "AppServerRequestContractTests", "AppServerGeneratedContractTests",
     "CodexAccountRateLimitsTests", "CodexModelCatalogTests",
     "CodexToolRegistryTests", "CodexFileSystemTests",
     "ThreadArchiveStoreTests", "CodexModelCatalogRpcTests",

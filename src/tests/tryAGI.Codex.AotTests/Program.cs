@@ -41,6 +41,24 @@ Check("source-generated thread JSON", () =>
     var info = CodexThreadJson.Default.CodexThreadDocument;
     return info.Properties.Count > 0;
 });
+Check("schema-derived App Server contracts", () =>
+{
+    var method = CodexAppServerMethods.ThreadSectionMove;
+    var move = JsonSerializer.Deserialize("""{"threadId":"t","sectionId":null,"future":7}""", method.ParamsType);
+    if (move is null) return false;
+    var wire = JsonSerializer.SerializeToElement(move, method.ParamsType);
+    return wire.GetProperty("sectionId").ValueKind == JsonValueKind.Null &&
+        wire.GetProperty("future").GetInt32() == 7 && !wire.TryGetProperty("beforeThreadId", out _);
+});
+Check("App Server realtime and callback contracts", () =>
+{
+    var start = JsonSerializer.SerializeToElement(new CodexAppServerThreadRealtimeStartParams("audio", "t"),
+        CodexAppServerMethods.ThreadRealtimeStart.ParamsType);
+    var error = CodexAppServerRequests.DynamicToolCall.WriteResult(new(false, ErrorMessage: "declined"));
+    return start.GetProperty("outputModality").GetString() == "audio" &&
+        error.GetProperty("errorMessage").GetString() == "declined";
+});
+
 Check("typed App Server models", () =>
 {
     var parameters = JsonSerializer.SerializeToElement(
