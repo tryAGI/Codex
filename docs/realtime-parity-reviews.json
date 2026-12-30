@@ -156,9 +156,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LocationAcceptsExactRustUuid"
         ]
@@ -173,9 +173,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: False, uri: \"https://chatgpt.com/backend-api/codex/realtime/cal\"···, location: \"/v1/realtime/calls/calls/rtc_backend_test\", callId: \"rtc_backend_test\")",
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/calls/12345678-abcd-4321-aabc-1\"···, callId: \"12345678-abcd-4321-aabc-123456789abc\")",
@@ -192,9 +192,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LocationWithoutCallIdIsRejected"
         ]
@@ -209,9 +209,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: False, uri: \"https://chatgpt.com/backend-api/codex/realtime/cal\"···, location: \"/v1/realtime/calls/calls/rtc_backend_test\", callId: \"rtc_backend_test\")",
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/calls/12345678-abcd-4321-aabc-1\"···, callId: \"12345678-abcd-4321-aabc-123456789abc\")",
@@ -236,9 +236,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths(id: \".\")",
           "tryAGI.Codex.Tests.RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths(id: \"..\")",
@@ -255,9 +255,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.FramelessRewritesExistingRealtimePathAndPreservesQuery"
         ]
@@ -272,9 +272,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.V2ExistingCallUsesCallIdAndNoModelOrIntent"
         ]
@@ -297,9 +297,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LegacyNestedV1BaseAppendsRealtimePath"
         ]
@@ -314,9 +314,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LegacyV1BaseAppendsRealtimePath"
         ]
@@ -331,9 +331,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.SecureWebSocketBaseDefaultsToRealtimePath"
         ]
@@ -348,9 +348,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v1\", expected: \"wss://example.com/v1/realtime?foo=bar&intent=quick\"···)",
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v2\", expected: \"wss://example.com/v1/realtime?foo=bar&model=snapsh\"···)",
@@ -367,9 +367,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v1\", expected: \"wss://example.com/v1/realtime?foo=bar&intent=quick\"···)",
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v2\", expected: \"wss://example.com/v1/realtime?foo=bar&model=snapsh\"···)",
@@ -386,9 +386,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: False)",
           "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: True)"
@@ -404,9 +404,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.ThreadAgentTests.FullSidebandOutputStillAllowsInboundEventsEndAndReplacementDetach"
         ]
@@ -421,9 +421,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: False, providerError: False)",
           "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: False, providerError: True)",
@@ -441,9 +441,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeResponseLifecycleTests.StandaloneSilentCallReturnsOnlyExactEmptyFunctionOutput"
         ]
@@ -458,9 +458,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.ExistingCallsKeepDistinctOpeningsAndSavedTails"
         ]
@@ -475,9 +475,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"misalignment_policy_violation\", retired: True)",
           "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"other_forbidden\", retired: False)"
@@ -577,9 +577,9 @@
           "tryAGI.Codex.Tests.RustParityLifecycleTests.ExistingCallStopClosesOnlyTheObserverTransport(version: \"v1\")",
           "tryAGI.Codex.Tests.RustParityLifecycleTests.ExistingCallStopClosesOnlyTheObserverTransport(version: \"v3\")"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:core/tests/suite/realtime_attachment.rs:initiated_sideband_end_preserves_queued_transcript_in_history": {
@@ -594,9 +594,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.SidebandEndPreservesQueuedTranscriptExactlyOnce"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:core/tests/suite/realtime_attachment.rs:frame_enrolled_v3_saves_input_even_when_legacy_flush_setting_is_false": {
@@ -611,9 +611,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.CanonicalV3SavesUnfinishedSpeechWithLegacyFlushDisabled"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_input_transcript_delta_event": {
@@ -628,9 +628,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseInputTranscriptDeltaEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_v1_input_audio_transcription_delta_event": {
@@ -645,9 +645,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1InputAudioTranscriptionDeltaEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_v1_input_audio_transcription_completed_event": {
@@ -662,9 +662,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1InputAudioTranscriptionCompletedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_v1_input_transcript_turn_marked_event": {
@@ -679,9 +679,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1InputTranscriptTurnMarkedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_output_transcript_delta_event": {
@@ -696,9 +696,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseOutputTranscriptDeltaEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_v1_output_audio_transcript_delta_event": {
@@ -713,9 +713,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1OutputAudioTranscriptDeltaEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_v1_output_audio_transcript_done_event": {
@@ -730,9 +730,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1OutputAudioTranscriptDoneEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_input_audio_transcription_delta_event": {
@@ -747,9 +747,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2InputAudioTranscriptionDeltaEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_output_audio_transcript_done_event": {
@@ -764,9 +764,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2OutputAudioTranscriptDoneEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_output_text_done_event": {
@@ -781,9 +781,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2OutputTextDoneEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_session_updated_event": {
@@ -798,9 +798,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseSessionUpdatedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_conversation_item_added_event": {
@@ -815,9 +815,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseConversationItemAddedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_conversation_item_done_event": {
@@ -832,9 +832,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseConversationItemDoneEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_handoff_requested_event": {
@@ -849,9 +849,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseHandoffRequestedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_v1_item_done_output_text_event": {
@@ -866,9 +866,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1ItemDoneOutputTextEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_handoff_tool_call_event": {
@@ -883,9 +883,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2HandoffToolCallEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_noop_tool_call_event": {
@@ -900,9 +900,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2NoopToolCallEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_conversation_item_created_event": {
@@ -917,9 +917,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ConversationItemCreatedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_item_done_output_text_event": {
@@ -934,9 +934,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ItemDoneOutputTextEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_speech_started_event": {
@@ -951,9 +951,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2SpeechStartedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_response_cancelled_event": {
@@ -968,9 +968,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ResponseCancelledEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_response_done_event": {
@@ -985,9 +985,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ResponseDoneEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_websocket/methods.rs:parse_realtime_v2_response_created_event": {
@@ -1002,9 +1002,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ResponseCreatedEvent"
         ],
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191"
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43"
       }
     },
     "rust-test:codex-api/src/endpoint/realtime_call.rs:errors_when_location_is_missing": {
@@ -1016,9 +1016,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpMalformedResponseIsRejectedWithoutReplay(answer: \"v=0\\r\\n\", location: null)"
         ]
@@ -1033,9 +1033,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.WrongCredentialDomainAndV2CallsAreRejectedBeforeDispatch"
         ]
@@ -1050,9 +1050,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.ApiSessionCallUsesRustMultipart(protocol: \"v1\", voice: null, expectedVoice: \"cove\", uri: \"https://api.openai.com/v1/realtime/calls?intent=qu\"···, alpha: \"quicksilver=v1\")"
         ]
@@ -1067,9 +1067,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.ApiSessionCallUsesRustMultipart(protocol: \"v1\", voice: null, expectedVoice: \"cove\", uri: \"https://api.openai.com/v1/realtime/calls?intent=qu\"···, alpha: \"quicksilver=v1\")"
         ]
@@ -1084,9 +1084,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.ApiSessionCallUsesRustMultipart(protocol: \"v3\", voice: null, expectedVoice: null, uri: \"https://api.openai.com/v1/live\", alpha: \"quicksilver=v2\")"
         ]
@@ -1101,9 +1101,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.SubscriptionCallPostsRustSessionAsJson(protocol: \"v1\", callId: \"rtc_test\")"
         ]
@@ -1118,9 +1118,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.SubscriptionCallPostsRustSessionAsJson(protocol: \"v3\", callId: \"rtc_backend_frameless\")"
         ]
@@ -1135,9 +1135,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.HandoffOnlyContextHasNoSpeechOrSourceEvenAfterRestart(protocol: \"v2\")",
           "tryAGI.Codex.Tests.RustParityPresentationTests.HandoffOnlyContextHasNoSpeechOrSourceEvenAfterRestart(protocol: \"v3\")"
@@ -1153,9 +1153,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.ClosePreservesFirstActivityOrderForBothSpeakers(first: \"assistant\", second: \"user\")",
           "tryAGI.Codex.Tests.RustParityPresentationTests.ClosePreservesFirstActivityOrderForBothSpeakers(first: \"user\", second: \"assistant\")"
@@ -1171,9 +1171,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.LegacyInterruptedToolReceiptRetainsOriginalSessionAndStablePosition"
         ]
@@ -1188,9 +1188,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "786bdff100f00c7c6722f662454d319a09527e0e",
-        "receipt": "docs/realtime-parity-evidence/ci-786bdff-52693742809.json",
-        "receiptSha256": "ea12d9897175b13eef62ffc5f46a923397c6770956482b7c2d7856fbb2fb5191",
+        "csharpCommit": "b9373bd8c7b33797f92200659df798bc8d38bbb4",
+        "receipt": "docs/realtime-parity-evidence/ci-b9373bd-52699765447.json",
+        "receiptSha256": "c8413c357fc3a0d5bb6c803eddb0c455bac125032ede84cf481b766321649b43",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.LegacyMcpPresentationSplitsSpeechAndExcludesNonAppOrFailedCalls"
         ]
