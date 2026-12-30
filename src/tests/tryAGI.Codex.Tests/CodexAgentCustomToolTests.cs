@@ -280,4 +280,114 @@ public sealed class CodexAgentCustomToolTests
         { executions++; return Task.FromResult(new CodexToolOutput("must not execute")); }, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, executions);
     }
+
+    private const string Search = """{"type":"tool_search_call","call_id":"find","execution":"client","arguments":{"query":"lookup"}}""";
+    private static CodexToolRegistry Catalog => new([
+        new CodexRegisteredTool(new("fs", "read"), Json(FunctionDefinition), CodexToolExposure.Deferred, SearchText: "lookup")
+    ]);
+
+    private sealed class Journal : ICodexToolDiscoveryJournal
+    {
+        internal readonly Dictionary<string, CodexToolDiscoveryReceipt> Entries = new(StringComparer.Ordinal);
+
+        public ValueTask CommitAsync(IReadOnlyList<CodexToolDiscoveryReceipt> receipts, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (receipts.Any(r => Entries.ContainsKey(r.CallId))) throw new InvalidOperationException();
+            foreach (var receipt in receipts) Entries.Add(receipt.CallId, receipt);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask<bool> MatchesAsync(CodexToolDiscoveryReceipt receipt, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(Entries.TryGetValue(receipt.CallId, out var saved) &&
+                JsonElement.DeepEquals(saved.Call, receipt.Call) && JsonElement.DeepEquals(saved.Output, receipt.Output));
+        }
+    }
+
+    [Fact]
+    public async Task DiscoveryLastsOneRequestAndRequiresAnExactCommittedReceiptOnResume()
+    {
+        var journal = new Journal();
+        var ct = TestContext.Current.CancellationToken;
+        using var client = new CodexClient(new Credentials(), handler: new Handler((number, body) =>
+        {
+            var tools = body.GetProperty("tools");
+            if (number is 1 or 3)
+            {
+                Assert.Equal("tool_search", Assert.Single(tools.EnumerateArray()).GetProperty("type").GetString());
+                return number == 1 ? Completed(Search) : Completed(Message);
+            }
+            Assert.Single(journal.Entries);
+            Assert.Equal("fs", tools[0].GetProperty("name").GetString());
+            var output = body.GetProperty("input")[1];
+            Assert.Equal("tool_search_output", output.GetProperty("type").GetString());
+            Assert.Equal("completed", output.GetProperty("status").GetString());
+            Assert.True(output.GetProperty("tools")[0].GetProperty("tools")[0].GetProperty("defer_loading").GetBoolean());
+            return number == 2 ? Completed(Function("invoke", "fs")) : Completed(Message);
+        }));
+        var agent = new CodexAgent(client);
+        var options = new CodexResponseOptions("test", "test");
+        var result = await agent.RunWithToolSearchAsync(options, [], Catalog, journal,
+            (_, _) => Task.FromResult(new CodexToolOutput("ok")), cancellationToken: ct);
+        Assert.Equal(new[] { "find", "invoke" }, result.ExecutedCallIds);
+        Assert.Equal(1, result.ToolCalls);
+        var pair = result.History.Take(2).ToArray();
+        Task<CodexAgentResult> Resume(JsonElement[] history, Journal log, CodexToolRegistry catalog) =>
+            agent.RunWithToolSearchAsync(options, history, catalog, log, (_, _) => throw new InvalidOperationException(), cancellationToken: ct);
+        await Assert.ThrowsAsync<CodexProtocolException>(() => Resume(pair, new Journal(), Catalog));
+        await Assert.ThrowsAsync<CodexProtocolException>(() => Resume(pair, journal, new CodexToolRegistry([])));
+        await Assert.ThrowsAsync<CodexProtocolException>(() => Resume([pair[0]], journal, Catalog));
+        await Assert.ThrowsAsync<CodexProtocolException>(() => Resume([pair[0], pair[1], pair[1]], journal, Catalog));
+        var forged = Json(pair[1].GetRawText().Replace("\"read\"", "\"write\"", StringComparison.Ordinal));
+        await Assert.ThrowsAsync<CodexProtocolException>(() => Resume([pair[0], forged], journal, Catalog));
+        Assert.Equal("done", (await Resume(pair, journal, Catalog)).Text);
+    }
+
+    [Theory]
+    [InlineData("duplicate")]
+    [InlineData("same-step")]
+    [InlineData("wrong-namespace")]
+    [InlineData("reused")]
+    [InlineData("unknown")]
+    [InlineData("hosted")]
+    [InlineData("blank")]
+    [InlineData("zero")]
+    [InlineData("extra")]
+    [InlineData("malformed")]
+    public async Task SearchRejectsInvalidAdmissionBeforeAnyDispatch(string scenario)
+    {
+        var journal = new Journal();
+        using var client = new CodexClient(new Credentials(), handler: new Handler((number, _) => scenario switch
+        {
+            "duplicate" => Completed(Search, Search),
+            "same-step" => Completed(Search, Function("invoke", "fs")),
+            "wrong-namespace" => number == 1 ? Completed(Search) : Completed(Function("invoke", "FS")),
+            "reused" => number == 1 ? Completed(Search) : Completed(Function("find", "fs")),
+            "unknown" => number == 1 ? Completed(Search) : Completed(Custom("invoke")),
+            "hosted" => Completed(Search.Replace("client", "server", StringComparison.Ordinal)),
+            "blank" => Completed(Search.Replace("lookup", " ", StringComparison.Ordinal)),
+            "zero" => Completed(Search.Replace("\"query\"", "\"limit\":0,\"query\"", StringComparison.Ordinal)),
+            "extra" => Completed(Search.Replace("\"query\"", "\"allow\":true,\"query\"", StringComparison.Ordinal)),
+            "malformed" => Completed(Search.Replace("{\"query\":\"lookup\"}", "[]", StringComparison.Ordinal)),
+            _ => throw new InvalidOperationException()
+        }));
+        await Assert.ThrowsAsync<CodexProtocolException>(() => new CodexAgent(client).RunWithToolSearchAsync(
+            new("test", "test"), [], Catalog, journal, (_, _) => throw new InvalidOperationException(),
+            cancellationToken: TestContext.Current.CancellationToken));
+        if (scenario is not ("wrong-namespace" or "reused" or "unknown")) Assert.Empty(journal.Entries);
+    }
+
+    [Fact]
+    public async Task SearchNeverGrantsPermissionToExecute()
+    {
+        var journal = new Journal();
+        using var client = new CodexClient(new Credentials(), handler: new Handler((number, _) =>
+            number == 1 ? Completed(Search) : Completed(Function("invoke", "fs"))));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new CodexAgent(client).RunWithToolSearchAsync(
+            new("test", "test"), [], Catalog, journal, (_, _) => throw new UnauthorizedAccessException(),
+            cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Single(journal.Entries);
+    }
 }

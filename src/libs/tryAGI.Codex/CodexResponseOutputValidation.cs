@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace tryAGI.Codex;
 
 /// <summary>Validate and reconcile all output before completion can authorize tool dispatch or silence.</summary>
-internal sealed class CodexResponseOutputValidation(int maximumMessageBytes = 4 * 1024 * 1024)
+internal sealed class CodexResponseOutputValidation(int maximumMessageBytes = 4 * 1024 * 1024, bool allowToolSearch = false)
 {
     private const int MaximumItems = 4096;
     private readonly SortedDictionary<int, JsonElement> streamed = [];
@@ -143,12 +143,14 @@ internal sealed class CodexResponseOutputValidation(int maximumMessageBytes = 4 
         return true;
     }
 
-    private static string? Item(JsonElement item)
+    private string? Item(JsonElement item)
     {
         if (item.ValueKind != JsonValueKind.Object) return "invalid_item";
         var type = CodexRealtimeProtocol.Text(item, "type");
         // Rust custom-tool status is optional metadata, not the stream completion authority.
         // Agent validates tool identity/schema/status representation/replay as a whole batch.
+        if (type == "tool_search_call")
+            return allowToolSearch && CodexToolDiscovery.ValidCall(item) ? null : "invalid_tool_search_call";
         if (type is "function_call" or "custom_tool_call") return null;
         if (item.TryGetProperty("status", out var status) &&
             (status.ValueKind != JsonValueKind.String || status.GetString() != "completed")) return "unfinished_item";

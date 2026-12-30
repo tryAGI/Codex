@@ -115,6 +115,23 @@ public sealed class CodexAgent(CodexClient client)
             completeAfterSingleTool, canExecuteConcurrently, previouslyExecutedCallIds, allowCustom: true,
             allowSilentCompletion, observeAsync: observeAsync, observeValidatedItem: observeValidatedItem, control: control);
 
+    /// <summary>Search a host registry and advertise discoveries for the next request only.
+    /// Supply a durable, thread-scoped journal and enforce authorization separately in execute.
+    /// Queries are bounded to 4096 characters and at most 128 results per search.</summary>
+    public Task<CodexAgentResult> RunWithToolSearchAsync(CodexResponseOptions options,
+        IReadOnlyList<JsonElement> history, CodexToolRegistry registry, ICodexToolDiscoveryJournal journal,
+        Func<CodexToolCall, CancellationToken, Task<CodexToolOutput>> execute, int maximumRequests = 8,
+        IReadOnlyCollection<string>? previouslyExecutedCallIds = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(journal);
+        ArgumentNullException.ThrowIfNull(execute);
+        if (options.Tools.Count != 0)
+            throw new ArgumentException("Supply all tools through the registry.", nameof(options));
+        return RunToolsAsync(options, history, execute, maximumRequests, null, cancellationToken,
+            null, null, null, previouslyExecutedCallIds, allowCustom: true, discovery: new(registry, journal));
+    }
+
     private async Task<CodexAgentResult> RunToolsAsync(CodexResponseOptions options, IReadOnlyList<JsonElement> history,
         Func<CodexToolCall, CancellationToken, Task<CodexToolOutput>> execute, int maximumRequests,
         Action<CodexResponseEvent>? observe, CancellationToken cancellationToken,
@@ -126,13 +143,16 @@ public sealed class CodexAgent(CodexClient client)
         Func<JsonElement, CancellationToken, Task>? observeValidatedItem = null,
         CodexAgentControl? control = null,
         Func<CodexToolCall, string, bool>? completeAfterConfirmedAction = null,
-        Func<CodexToolCall, string, CancellationToken, Task>? observeSkippedAction = null)
+        Func<CodexToolCall, string, CancellationToken, Task>? observeSkippedAction = null,
+        CodexToolDiscovery? discovery = null)
     {
         if (maximumRequests is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(maximumRequests));
         if (options.MaximumConcurrentTools is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(options.MaximumConcurrentTools));
         var input = history.Select(x => x.Clone()).ToList();
         var seen = ExecutedIds(history, previouslyExecutedCallIds);
         var calls = 0;
+        if (discovery is not null)
+            options = options with { Tools = await discovery.RestoreAsync(input, cancellationToken).ConfigureAwait(false) };
         var advertised = CodexToolCalls.Advertised(options.Tools, allowCustom);
         CodexAgentResult FinishLocally(string text, int requests)
         {
@@ -182,6 +202,9 @@ public sealed class CodexAgent(CodexClient client)
             cancellationToken.ThrowIfCancellationRequested();
             var items = completedOutput ?? throw new CodexProtocolException("Completed response has no validated output.");
             var functions = items.Where(x => CodexRealtimeProtocol.Text(x, "type") is "function_call" or "custom_tool_call").ToArray();
+            var searches = items.Where(x => CodexRealtimeProtocol.Text(x, "type") == "tool_search_call").ToArray();
+            if (searches.Length != 0 && (discovery is null || terminalRequest || requestOptions.RequiredFirstFunction is not null))
+                throw new CodexProtocolException("Tool search is unavailable for this request.");
             if (requestOptions.RequiredFirstFunction is { } required &&
                 (functions.Length != 1 || CodexRealtimeProtocol.Text(functions[0], "type") != "function_call" ||
                  CodexRealtimeProtocol.Text(functions[0], "name") != required ||
@@ -194,9 +217,17 @@ public sealed class CodexAgent(CodexClient client)
                 foreach (var item in items) await observeValidatedItem(item, cancellationToken).ConfigureAwait(false);
             // Preserve reasoning encrypted_content and complete message/tool items for the next request.
             input.AddRange(items);
-            if (functions.Length > 16) throw new CodexProtocolException("Response exceeded the tool call limit.");
+            if (functions.Length + searches.Length > 16) throw new CodexProtocolException("Response exceeded the tool call limit.");
             if (functions.Length == 0)
             {
+                if (searches.Length != 0 && request == maximumRequests)
+                    throw new CodexAgentRequestLimitException(maximumRequests, calls);
+                if (discovery is not null && (searches.Length != 0 || endTurn == false))
+                {
+                    options = options with { Tools = await discovery.CommitAsync(searches, seen, input, cancellationToken).ConfigureAwait(false) };
+                    advertised = CodexToolCalls.Advertised(options.Tools, allowCustom);
+                    if (searches.Length != 0) continue;
+                }
                 // A validated non-final response requests another bounded inference step.
                 // An interrupted or ambiguous dispatch never authorizes a replay.
                 if (endTurn == false)
@@ -235,6 +266,14 @@ public sealed class CodexAgent(CodexClient client)
                 if (!seen.Add(call.Id)) throw new CodexProtocolException("Repeated tool call ID; refusing to replay an action.");
                 if (seen.Count > 65536) throw new CodexProtocolException("Executed call IDs exceeded the bound.");
                 validated.Add(call);
+            }
+            // Validate every call against the old visibility before committing the next step.
+            List<JsonElement>? searchOutputs = null;
+            if (discovery is not null)
+            {
+                searchOutputs = [];
+                options = options with { Tools = await discovery.CommitAsync(searches, seen, searchOutputs, cancellationToken).ConfigureAwait(false) };
+                advertised = CodexToolCalls.Advertised(options.Tools, allowCustom);
             }
             var outputs = new CodexToolOutput[validated.Count];
             // Classify the entire batch before execution. A model cannot authorize concurrent effects.
@@ -310,6 +349,7 @@ public sealed class CodexAgent(CodexClient client)
                     ["call_id"] = validated[index].Id, ["output"] = outputs[index].Content() }.ToJsonString());
                 input.Add(toolOutput.RootElement.Clone());
             }
+            if (searchOutputs is not null) input.AddRange(searchOutputs);
             calls += executedCount;
             cancellationToken.ThrowIfCancellationRequested();
             if (terminalActionIndex is { } finished)
@@ -358,7 +398,7 @@ public sealed class CodexAgent(CodexClient client)
             throw new ArgumentException("Compacted history requires the host's separately preserved executed call IDs, including an explicit empty set when no calls occurred.", nameof(previous));
         if (previous is { Count: > 65536 } || previous?.Any(string.IsNullOrWhiteSpace) == true)
             throw new ArgumentException("Executed call IDs must be nonempty and bounded.", nameof(previous));
-        var ids = history.Where(item => CodexRealtimeProtocol.Text(item, "type") is "function_call" or "function_call_output" or "custom_tool_call" or "custom_tool_call_output")
+        var ids = history.Where(item => CodexRealtimeProtocol.Text(item, "type") is "function_call" or "function_call_output" or "custom_tool_call" or "custom_tool_call_output" or "tool_search_call" or "tool_search_output")
             .Select(item => CodexRealtimeProtocol.Text(item, "call_id")).OfType<string>().ToHashSet(StringComparer.Ordinal);
         if (previous is not null) ids.UnionWith(previous);
         if (ids.Count > 65536) throw new ArgumentException("Executed call IDs exceeded the bound.");

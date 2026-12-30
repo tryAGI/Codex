@@ -298,7 +298,10 @@ public sealed partial class CodexClient
         await using var stream = response is not null
             ? await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false) : null;
         var completed = false;
-        var outputValidation = new CodexResponseOutputValidation(options.MaximumMessageBytes);
+        var outputValidation = new CodexResponseOutputValidation(options.MaximumMessageBytes,
+            settings.Tools.Any(tool => tool.ValueKind == JsonValueKind.Object &&
+                CodexRealtimeProtocol.Text(tool, "type") == "tool_search" &&
+                CodexRealtimeProtocol.Text(tool, "execution") == "client"));
         var timings = ws is null ? null : new CodexEngineTimingTracker();
         var fasterModel = response is not null && response.Headers.TryGetValues(CodexSafetyBuffering.Header, out var values)
             ? values.FirstOrDefault() : ws?.FasterModel;
