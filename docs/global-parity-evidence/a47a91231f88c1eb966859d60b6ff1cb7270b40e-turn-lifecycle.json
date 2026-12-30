@@ -1,0 +1,28 @@
+{
+  "acceptanceEligible": true,
+  "artifactSha256": "2fe2a65482e22d3d02dc0671e9a64dd6b0195ab584de661e289016c75a1fabfe",
+  "cases": {
+    "tryAGI.Codex.Tests.RustTurnLifecycleDifferentialTests.TwoCompletedTurnsRetainOrderedHistoryAcrossRestart": {
+      "method": "tryAGI.Codex.Tests.RustTurnLifecycleDifferentialTests.TwoCompletedTurnsRetainOrderedHistoryAcrossRestart",
+      "outcome": "Passed"
+    }
+  },
+  "csharpCommit": "a47a91231f88c1eb966859d60b6ff1cb7270b40e",
+  "diagnostic": null,
+  "exitCode": 0,
+  "lane": "rust-runtime-differential",
+  "networkNamespaceIsolated": true,
+  "platform": "linux-x64",
+  "releaseAsset": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+  "releaseAssetSha256": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2",
+  "rustExecutableSha256": "046cfe6da4cb02263537141873d63f8a7b457062aabc4a47d99a08c37ccec51b",
+  "rustVersion": "codex-cli 0.180.0",
+  "schemaVersion": 1,
+  "scope": "turn-lifecycle",
+  "sourceCleanAtEnd": true,
+  "sourceCleanAtStart": true,
+  "sourceTree": "a6d37d8168619513525d77877945f616429370ea1e0c3250f9963c8b622149c1",
+  "sourceTreeAtEnd": "a6d37d8168619513525d77877945f616429370ea1e0c3250f9963c8b622149c1",
+  "upstreamCommit": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
+  "upstreamRelease": "rust-v0.180.0"
+}
