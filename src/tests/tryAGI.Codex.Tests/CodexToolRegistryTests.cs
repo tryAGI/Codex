@@ -148,4 +148,100 @@ public sealed class CodexToolRegistryTests
         Assert.Throws<ArgumentException>(() => new CodexToolRegistry([
             new(new(null, "other"), spec, CodexToolExposure.Direct)]));
     }
+
+    [Fact]
+    public void RepeatedTokensChangeBm25OrderBeforeLimiting()
+    {
+        var registry = new CodexToolRegistry([
+            Tool(null, "first", CodexToolExposure.Deferred, searchText: "red"),
+            Tool(null, "second", CodexToolExposure.Deferred, searchText: "blue")]);
+        Assert.Equal("second", Assert.Single(registry.Search("blue red blue", 1)).Identity.Name);
+        Assert.Equal("first", Assert.Single(registry.Search("red blue red", 1)).Identity.Name);
+    }
+
+    private static CodexRegisteredTool External(string schema) => new(new(null, "lookup"),
+        Json("{\"type\":\"function\",\"name\":\"lookup\",\"parameters\":" + schema + "}"), CodexToolExposure.Deferred);
+
+    [Fact]
+    public void ByteThresholdUsesCompactUtf8AndKeepsInput()
+    {
+        const string compact = """{"type":"object","description":"á😀"}""";
+        var size = System.Text.Encoding.UTF8.GetByteCount(compact);
+        var tool = External(compact.Replace(",", ",   ", StringComparison.Ordinal));
+        Assert.Same(tool, tool.CompactForDiscovery(size));
+        var projected = tool.CompactForDiscovery(size - 1);
+        Assert.False(projected.Definition.GetProperty("parameters").TryGetProperty("description", out _));
+        Assert.Equal("á😀", tool.Definition.GetProperty("parameters").GetProperty("description").GetString());
+        Assert.Throws<ArgumentOutOfRangeException>(() => tool.CompactForDiscovery(0));
+    }
+
+    [Fact]
+    public void FirstPassKeepsReferencesAndDescriptionPropertyNames()
+    {
+        var tool = External("""
+            {"type":"object","properties":{"description":{"$ref":"#/$defs/Text"}},
+             "$defs":{"Text":{"type":"string","description":"LONG"}}}
+            """.Replace("LONG", new string('x', 5000), StringComparison.Ordinal));
+        var projected = tool.CompactForDiscovery();
+        var schema = projected.Definition.GetProperty("parameters");
+        Assert.Equal("#/$defs/Text", schema.GetProperty("properties").GetProperty("description").GetProperty("$ref").GetString());
+        Assert.False(schema.GetProperty("$defs").GetProperty("Text").TryGetProperty("description", out _));
+        Assert.Equal("string", schema.GetProperty("$defs").GetProperty("Text").GetProperty("type").GetString());
+    }
+
+    [Theory]
+    [InlineData("#/$defs/Text")]
+    [InlineData("#/definitions/Text/properties/name")]
+    [InlineData("#/%24defs/Text")]
+    public void LocalReferencesCollapseWithDefinitionTables(string reference)
+    {
+        var tool = External("""
+            {"type":"object","properties":{"key":{"$ref":"REF"}},"$defs":{"Text":{}},"definitions":{"Text":{}}}
+            """.Replace("REF", reference, StringComparison.Ordinal));
+        var schema = tool.CompactForDiscovery(1).Definition.GetProperty("parameters");
+        Assert.False(schema.TryGetProperty("$defs", out _));
+        Assert.False(schema.TryGetProperty("definitions", out _));
+        Assert.Empty(schema.GetProperty("properties").GetProperty("key").EnumerateObject());
+    }
+
+    [Fact]
+    public void CollapsesDeepObjectsAndCompositionsButKeepsShallowExternalRefs()
+    {
+        var tool = External("""
+            {"type":"object","properties":{
+                "deep":{"items":{"items":{"properties":{"id":{"type":"string"}}}}},
+                "alternative":{"anyOf":[{"type":"string"},{"type":"integer"}]},
+                "external":{"$ref":"https://example.test/types.json#/definitions/Text"}}}
+            """);
+        var properties = tool.CompactForDiscovery(1).Definition.GetProperty("parameters").GetProperty("properties");
+        Assert.Empty(properties.GetProperty("deep").GetProperty("items").GetProperty("items").EnumerateObject());
+        Assert.Empty(properties.GetProperty("alternative").EnumerateObject());
+        Assert.True(properties.GetProperty("external").TryGetProperty("$ref", out _));
+    }
+
+    [Fact]
+    public void CompactionCannotDropEncryptionOrRelaxStrictSchemas()
+    {
+        var protectedTool = External("""
+            {"type":"object","properties":{"k":{"encrypted":true,"oneOf":[{"type":"string"}]}}}
+            """);
+        Assert.Throws<InvalidOperationException>(() => protectedTool.CompactForDiscovery(45));
+        var strict = protectedTool with { Definition = Json("""
+            {"type":"function","name":"lookup","strict":true,"parameters":{"type":"object","required":["q"]}}
+            """) };
+        Assert.Same(strict, strict.CompactForDiscovery(1));
+        var custom = Tool(null, "patch", CodexToolExposure.Deferred, "custom");
+        Assert.Same(custom, custom.CompactForDiscovery(1));
+    }
+
+    [Fact]
+    public void ProjectedRegistryOnlyIndexesSurvivingMetadata()
+    {
+        var tool = External("""{"type":"object","description":"needle"}""");
+        var original = new CodexToolRegistry([tool]);
+        var projected = new CodexToolRegistry([tool.CompactForDiscovery(20)]);
+        Assert.Single(original.Search("needle"));
+        Assert.Empty(projected.Search("needle"));
+        Assert.Single(projected.SearchModelTools("lookup"));
+    }
 }

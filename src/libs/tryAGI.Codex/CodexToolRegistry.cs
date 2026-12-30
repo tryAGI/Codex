@@ -106,23 +106,28 @@ public sealed class CodexToolRegistry
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(query);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-        var terms = Tokenize(query).Distinct(StringComparer.Ordinal).ToArray();
+        // bm25 2.3.2 traverses every query index, including repeated tokens.
+        var terms = Tokenize(query).GroupBy(term => term, StringComparer.Ordinal)
+            .Select(group => (Word: group.Key, Count: group.Count())).ToArray();
         var candidates = searchIndex.Value;
         if (terms.Length == 0 || candidates.Length == 0) return [];
-        var averageLength = Math.Max(1, candidates.Average(x => x.Words.Length));
+        var averageLength = (float)candidates.Average(x => x.Words.Length);
+        if (averageLength == 0) return [];
         var weights = terms.Select(term =>
         {
-            var frequency = candidates.Count(x => x.Words.Contains(term, StringComparer.Ordinal));
-            return Math.Log(1 + (candidates.Length - frequency + 0.5) / (frequency + 0.5));
+            var frequency = candidates.Count(x => x.Words.Contains(term.Word, StringComparer.Ordinal));
+            return MathF.Log(1f + (candidates.Length - frequency + 0.5f) / (frequency + 0.5f));
         }).ToArray();
         return candidates.Select(candidate =>
         {
-            var score = 0.0;
+            var score = 0f;
             for (var i = 0; i < terms.Length; i++)
             {
-                var frequency = candidate.Words.Count(word => word == terms[i]);
-                score += weights[i] * frequency * 2.2 /
-                    (frequency + 1.2 * (0.25 + 0.75 * candidate.Words.Length / averageLength));
+                var frequency = candidate.Words.Count(word => word == terms[i].Word);
+                if (frequency == 0) continue;
+                var value = frequency * 2.2f /
+                    (frequency + 1.2f * (0.25f + 0.75f * (candidate.Words.Length / averageLength)));
+                score += weights[i] * value * terms[i].Count;
             }
             return (candidate.Item, Score: score);
         }).Where(x => x.Score > 0 && (!codeMode || x.Item.Exposure == CodexToolExposure.Deferred))
