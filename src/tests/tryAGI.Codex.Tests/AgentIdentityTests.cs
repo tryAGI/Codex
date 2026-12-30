@@ -300,4 +300,142 @@ public sealed class AgentIdentityTests
         await Assert.ThrowsAsync<CodexProtocolException>(() =>
             board.WatchAsync("turn", (_, _) => throw new InvalidOperationException(), Ct));
     }
+
+    private static CodexInMemoryAgentBoard LocalBoard(Func<CodexNamedAgentIdentity, string, CodexBoardRights>? policy = null)
+    {
+        var storage = new Storage
+        {
+            Snapshot = new(new("account", Id(1), "one", [Edge(1, 2), Edge(1, 3, true)]),
+                [Child(1, 2, "/root/left"), Child(1, 3, "/root/closed")])
+        };
+        return new(new CodexThreadStore(storage, "account"), Id(1),
+            policy ?? ((_, _) => new CodexBoardRights(true, true, true, true)));
+    }
+
+    [Fact]
+    public async Task LocalBoardRacingDispatchesCommitOnceAndNeverAliasOtherCallers()
+    {
+        using var board = LocalBoard();
+        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => Task.Run(() =>
+            board.PostAsync(Id(1), "d", "notes", "hello", createChannel: true, cancellationToken: Ct), Ct)));
+        Assert.Single(results.Distinct());
+        var other = await board.PostAsync(Id(2), "d", "notes", "hello", cancellationToken: Ct);
+        Assert.NotEqual(results[0].MessageId, other.MessageId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            board.PostAsync(Id(1), "d", "notes", "changed", createChannel: true, cancellationToken: Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            board.PostAsync(Id(1), "d", "notes", "hello", cancellationToken: Ct));
+    }
+
+    [Fact]
+    public async Task LocalBoardLimitsReplayToExactRecipientsAndSupportsScalarSlices()
+    {
+        using var board = LocalBoard();
+        var post = await board.PostAsync(Id(1), "one", "room", "a😀z", createChannel: true,
+            notify: ["/root/left"], cancellationToken: Ct);
+        var content = await board.ReadPostAsync(Id(2), post.MessageId, 1, 1, Ct);
+        Assert.Equal("😀", content.Text);
+        Assert.Equal(2, content.NextOffset);
+        Assert.Equal(3, content.Characters);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            board.PostAsync(Id(1), "one", "room", "a😀z", createChannel: true, notify: [], cancellationToken: Ct));
+        using var other = LocalBoard();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => other.ReadPostAsync(Id(1), post.MessageId, 0, 3, Ct));
+    }
+
+    [Fact]
+    public async Task LocalBoardSeparatesPostReplyReadAndSubscriptionGrants()
+    {
+        using var board = LocalBoard((actor, _) => actor.ThreadId == Id(1)
+            ? new(true, true, true, true) : new(Reply: true));
+        var root = await board.PostAsync(Id(1), "one", "room", "text", createChannel: true, cancellationToken: Ct);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            board.PostAsync(Id(2), "two", "room", "topic", cancellationToken: Ct));
+        var reply = await board.PostAsync(Id(2), "two", "room", "reply", root.MessageId, cancellationToken: Ct);
+        Assert.Equal(root.ThreadId, reply.ThreadId);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => board.ReadPostAsync(Id(2), root.MessageId, 0, 1, Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            board.SetSubscriptionAsync(Id(1), "room", null, true, Id(2), Ct));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            board.PostAsync(Id(1), "three", "room", "nested", reply.MessageId, cancellationToken: Ct));
+    }
+
+    [Theory]
+    [InlineData(" leading")]
+    [InlineData("trailing ")]
+    [InlineData("")]
+    [InlineData("line\nbreak")]
+    public async Task LocalBoardRejectsMalformedChannels(string name)
+    {
+        using var board = LocalBoard();
+        await Assert.ThrowsAsync<ArgumentException>(() => board.CreateChannelAsync(Id(1), name, cancellationToken: Ct));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task LocalBoardExcludesClosedOrUnknownAgent(int caller)
+    {
+        using var board = LocalBoard();
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            board.PostAsync(Id(caller), "one", "room", "text", createChannel: true, cancellationToken: Ct));
+    }
+
+    [Fact]
+    public async Task LocalBoardRejectsInvalidRecipientsAndLimitsBeforeChannelCreation()
+    {
+        using var board = LocalBoard();
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => board.PostAsync(Id(1), "one", "room", "text",
+            createChannel: true, notify: ["/root/closed"], cancellationToken: Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => board.PostAsync(Id(1), "one", "room", new string('é', 32769),
+            createChannel: true, cancellationToken: Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => board.CreateChannelAsync(Id(1), new string('é', 257), cancellationToken: Ct));
+        await board.CreateChannelAsync(Id(1), "room", cancellationToken: Ct);
+    }
+
+    [Fact]
+    public async Task LocalBoardWatchesPreserveOrderExcludeSelfAndDeduplicateReplay()
+    {
+        using var board = LocalBoard();
+        await board.CreateChannelAsync(Id(1), "room", cancellationToken: Ct);
+        await board.SetSubscriptionAsync(Id(2), "room", null, true, cancellationToken: Ct);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        await using var watch = board.WatchAsync(Id(2), "turn", deadline.Token).GetAsyncEnumerator(deadline.Token);
+        var next = watch.MoveNextAsync().AsTask();
+        await board.PostAsync(Id(2), "self", "room", "self", cancellationToken: Ct);
+        var text = new string('x', 151);
+        for (var i = 0; i < 2; i++)
+            await board.PostAsync(Id(1), "first", "room", text, notify: ["/root/left", "/root/left"], cancellationToken: Ct);
+        Assert.True(await next);
+        Assert.Equal(150, watch.Current.Content.Text.Length);
+        Assert.Equal(151, watch.Current.Content.Characters);
+        Assert.Equal("turn", watch.Current.TurnId);
+        await board.PostAsync(Id(1), "reply", "room", "thread only", watch.Current.Content.Post.ThreadId, cancellationToken: Ct);
+        await board.PostAsync(Id(1), "last", "room", "last", cancellationToken: Ct);
+        Assert.True(await watch.MoveNextAsync());
+        Assert.Equal("last", watch.Current.Content.Text);
+    }
+
+    [Fact]
+    public async Task LocalBoardExplicitThreadOptOutSurvivesPostingAndNewWatch()
+    {
+        using var board = LocalBoard();
+        var root = await board.PostAsync(Id(1), "root", "room", "text", createChannel: true, cancellationToken: Ct);
+        await board.SetSubscriptionAsync(Id(2), "room", root.ThreadId, false, cancellationToken: Ct);
+        await board.PostAsync(Id(2), "mine", "room", "reply", root.ThreadId, cancellationToken: Ct);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        foreach (var turn in new[] { "a", "b" })
+        {
+            await using var watch = board.WatchAsync(Id(2), turn, deadline.Token).GetAsyncEnumerator(deadline.Token);
+            var next = watch.MoveNextAsync().AsTask();
+            await board.PostAsync(Id(1), turn + "silent", "room", "silent", root.ThreadId, cancellationToken: Ct);
+            await board.PostAsync(Id(1), turn + "direct", "room", "direct", root.ThreadId,
+                notify: ["/root/left"], cancellationToken: Ct);
+            Assert.True(await next);
+            Assert.Equal(turn, watch.Current.TurnId);
+            Assert.Equal("direct", watch.Current.Content.Text);
+        }
+    }
 }
