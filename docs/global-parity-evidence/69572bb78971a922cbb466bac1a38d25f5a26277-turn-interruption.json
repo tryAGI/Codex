@@ -1,0 +1,28 @@
+{
+  "acceptanceEligible": true,
+  "artifactSha256": "9fbe3c2ae1cad5f58ec87720b65f6b878b54c7fa51f9f3f82dd4e2021db7e7d4",
+  "cases": {
+    "tryAGI.Codex.Tests.RustTurnInterruptionDifferentialTests.InterruptBlockedResponseFencesWrongAndRepeatedTurnIdsWithoutReplay": {
+      "method": "tryAGI.Codex.Tests.RustTurnInterruptionDifferentialTests.InterruptBlockedResponseFencesWrongAndRepeatedTurnIdsWithoutReplay",
+      "outcome": "Passed"
+    }
+  },
+  "csharpCommit": "69572bb78971a922cbb466bac1a38d25f5a26277",
+  "diagnostic": null,
+  "exitCode": 0,
+  "lane": "rust-runtime-differential",
+  "networkNamespaceIsolated": true,
+  "platform": "linux-x64",
+  "releaseAsset": "codex-package-x86_64-unknown-linux-musl.tar.gz",
+  "releaseAssetSha256": "2cb8bcc392ab7d5a18e767bbd7350fbd88d499ada25d6ba7baaf33dc10b70cb2",
+  "rustExecutableSha256": "046cfe6da4cb02263537141873d63f8a7b457062aabc4a47d99a08c37ccec51b",
+  "rustVersion": "codex-cli 0.180.0",
+  "schemaVersion": 1,
+  "scope": "turn-interruption",
+  "sourceCleanAtEnd": true,
+  "sourceCleanAtStart": true,
+  "sourceTree": "1b8a878c247b66d8086c686bcb11ef610cc8eca4220aa2854c8dad367883b51e",
+  "sourceTreeAtEnd": "1b8a878c247b66d8086c686bcb11ef610cc8eca4220aa2854c8dad367883b51e",
+  "upstreamCommit": "cc8ab2ea5654c15673ca3095fee461c88429a0c3",
+  "upstreamRelease": "rust-v0.180.0"
+}
