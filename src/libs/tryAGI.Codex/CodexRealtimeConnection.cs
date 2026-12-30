@@ -479,7 +479,7 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
             QueueResponseUnderGate(message, admission, responseRequestId);
             return;
         }
-        if (await SendUnderGateAsync(message, ct, admission).ConfigureAwait(false))
+        if (await SendUnderGateAsync(message, ct, admission, rejectStale: true).ConfigureAwait(false))
         {
             responseActive = true; activeResponseId = null; cancelRequested = false;
             activeResponseAdmission = admission; unacknowledgedResponse = message;
@@ -689,7 +689,11 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
     private async Task<bool> SendUnderGateAsync(JsonObject message, CancellationToken ct, ResponseAdmission? requestedAdmission = null,
         bool rejectStale = false, string? claimToolOutputId = null)
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        // Detach may run between any two frames of a single feedback batch.
+        // A retired generation is an admission refusal, not a failed transport write.
+        var closed = Volatile.Read(ref disposed) != 0;
+        if (closed && rejectStale) return false;
+        ObjectDisposedException.ThrowIf(closed, this);
         if (protocol == "v2" && message["item"] is JsonObject output && output["type"]?.GetValue<string>() == "function_call_output" &&
             output["call_id"]?.GetValue<string>() is { } staleCall && retiredFunctions.Contains(staleCall)) return false;
         var bytes = Encoding.UTF8.GetBytes(message.ToJsonString());
@@ -769,8 +773,14 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref disposed, 1) != 0) return ValueTask.CompletedTask;
-        RetireFeedbackAdmission();
+        lock (responseAdmissionGate)
+        {
+            if (disposed != 0) return ValueTask.CompletedTask;
+            feedbackRetired = true;
+            Volatile.Write(ref responseAdmission, new(false));
+            Volatile.Write(ref disposed, 1);
+        }
+        // Do not hold the admission lock while cancellation runs user callbacks.
         lifetime.Cancel();
         socket.Abort();
         socket.Dispose();

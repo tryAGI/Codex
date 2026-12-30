@@ -469,4 +469,54 @@ public sealed class RealtimeResponseLifecycleTests
         Assert.Equal("handoff", socket.Sent[1].GetProperty("handoff_id").GetString());
         Assert.Equal("result", socket.Sent[1].GetProperty("output_text").GetString());
     }
+
+    [Theory]
+    [InlineData("v3", "speakable", true)]
+    [InlineData("v3", "speakable", false)]
+    [InlineData("v3", "commentary", true)]
+    [InlineData("v3", "commentary", false)]
+    [InlineData("v2", "speakable", true)]
+    [InlineData("v2", "speakable", false)]
+    [InlineData("v2", "commentary", true)]
+    [InlineData("v2", "commentary", false)]
+    [InlineData("v1", "speakable", true)]
+    [InlineData("v1", "speakable", false)]
+    public async Task DetachAfterFirstWriteRetiresRemainingFeedback(string protocol, string channel, bool reasoning)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var socket = new Socket
+        {
+            // Model a successful first transport write whose completion arrives after detach.
+            AfterFirstSend = _ =>
+            {
+                started.TrySetResult();
+                return release.Task;
+            },
+        };
+        await using var connection = new CodexRealtimeConnection(socket, 8192, protocol);
+        var admission = connection.CaptureFeedbackAdmission();
+        var text = new string('x', 1400);
+        var sending = reasoning
+            ? connection.SendReasoningFeedbackAsync(admission, CodexRealtimeFeedbackKind.Progress, text, null, channel, null, ct)
+            : connection.AppendFencedContextAsync(admission, text, channel: channel, cancellationToken: ct);
+        try
+        {
+            var ready = await Task.WhenAny(started.Task, sending).WaitAsync(ct);
+            if (ready == sending) await sending;
+            Assert.Same(started.Task, ready);
+            await connection.DisposeAsync();
+            connection.SetResponseRequestsAllowed(true);
+            connection.InvalidatePendingFeedback();
+            Assert.False(connection.IsFeedbackAdmissionCurrent(admission));
+            Assert.False(connection.IsFeedbackAdmissionCurrent(connection.CaptureFeedbackAdmission()));
+        }
+        finally { release.TrySetResult(); }
+        Assert.False(await sending.WaitAsync(ct));
+        Assert.Single(socket.Sent);
+        Assert.Equal(0, socket.Creates);
+        Assert.False(await connection.AppendFencedContextAsync(admission, "late", cancellationToken: ct));
+        Assert.Single(socket.Sent);
+    }
 }
