@@ -6,7 +6,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/archive": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -21,9 +21,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadArchiveResponse\", sent: False)",
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadArchiveParams\", sent: True)",
@@ -33,7 +33,7 @@
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -53,9 +53,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
@@ -67,7 +67,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/unarchive": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -82,9 +82,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadIdParams\", definition: \"ThreadUnarchiveParams\", sent: True)",
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadUnarchiveResponse\", definition: \"ThreadUnarchiveResponse\", sent: False)",
@@ -94,7 +94,7 @@
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -114,9 +114,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
@@ -128,7 +128,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/name/set": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -143,9 +143,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerEmpty\", definition: \"ThreadSetNameResponse\", sent: False)",
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadSetNameParams\", definition: \"ThreadSetNameParams\", sent: True)",
@@ -155,7 +155,7 @@
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -173,9 +173,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: False)",
             "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: True)",
@@ -187,7 +187,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/archived": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -201,9 +201,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadArchivedNotification\", sent: False)",
             "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
@@ -212,7 +212,7 @@
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -232,9 +232,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
@@ -246,7 +246,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/unarchived": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -260,9 +260,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadUnarchivedNotification\", sent: False)",
             "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
@@ -271,7 +271,7 @@
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -291,9 +291,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchivePreflightsForeignChildBeforeDrainingOwnedTurn",
             "tryAGI.Codex.Tests.ThreadRpcTests.ArchiveSubtreeReportsOnlyCommittedRowsInTraversalOrder(failArchive: False)",
@@ -305,7 +305,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/closed": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -319,9 +319,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNotification\", definition: \"ThreadClosedNotification\", sent: False)",
             "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
@@ -332,7 +332,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/name/updated": {
       "rust-app-server-interop": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "scope": "typed-contract-only",
         "implementation": [
@@ -346,9 +346,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.AppServerModelSchemaTests.DeclaredMembersExistInTheNewestSchema(model: \"CodexAppServerThreadNameNotification\", definition: \"ThreadNameUpdatedNotification\", sent: False)",
             "tryAGI.Codex.Tests.AppServerThreadLifecycleContractTests.LifecycleNotificationsPreserveUnknownFieldsAndRejectOtherMethods"
@@ -357,7 +357,7 @@
       },
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -375,9 +375,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: False)",
             "tryAGI.Codex.Tests.ThreadRpcTests.NameBroadcastFollowsCommitForBothConnectedClients(loaded: True)",
@@ -389,7 +389,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/read": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -405,9 +405,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
           ]
@@ -431,7 +431,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -447,9 +447,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
           ]
@@ -473,7 +473,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -489,9 +489,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
           ]
@@ -515,7 +515,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/move": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -531,9 +531,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectDirectoryPreservesMillisecondCursorsAndOnlyNotifiesCommittedChanges"
           ]
@@ -557,7 +557,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/create": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -573,9 +573,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter"
           ]
@@ -599,7 +599,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -615,9 +615,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.DeletedProjectIsAbsentBeforeFirstTurnAndInUnassignedFilter"
           ]
@@ -641,7 +641,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:project/import": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -657,9 +657,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain"
           ]
@@ -683,7 +683,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:project/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -699,9 +699,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectImportIsAtomicAndReplayAfterRestartDoesNotNotifyAgain"
           ]
@@ -725,7 +725,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/project/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -741,9 +741,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges"
           ]
@@ -767,7 +767,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -783,9 +783,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
           ]
@@ -809,7 +809,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/create": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -825,9 +825,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
           ]
@@ -851,7 +851,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -867,9 +867,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
           ]
@@ -893,7 +893,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:threadSection/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -909,9 +909,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
           ]
@@ -935,7 +935,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/section/move": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -951,9 +951,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
           ]
@@ -977,7 +977,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/section/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -993,9 +993,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.SectionsPersistOrderAppearanceAndClearArchivedMembers"
           ]
@@ -1018,7 +1018,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/add": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -1034,9 +1034,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
           ]
@@ -1060,7 +1060,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -1076,9 +1076,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
           ]
@@ -1102,7 +1102,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachment/remove": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -1118,9 +1118,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
           ]
@@ -1144,7 +1144,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/attachment/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -1160,9 +1160,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ThreadAttachmentsAreDurableIdempotentAndForkIndependent"
           ]
@@ -1186,7 +1186,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/attachmentOwner/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 71,
         "scope": "native-dispatch",
         "implementation": [
@@ -1202,9 +1202,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.AttachmentDefaultPagesAndOwnerDiscoveryAreAccountScoped"
           ]
@@ -1227,7 +1227,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -1247,9 +1247,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember",
             "tryAGI.Codex.Tests.ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization",
@@ -1276,7 +1276,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/deleted": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -1296,9 +1296,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadDeletionTests.AuthorizedDeletionRemovesCompleteSubtreeChildFirstIncludingGraphOnlyMember",
             "tryAGI.Codex.Tests.ThreadDeletionTests.ExternalForkAndForeignWriterPreventSubtreeDeletionBeforeAuthorization",
@@ -1325,7 +1325,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/metadata/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -1343,9 +1343,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.GitMetadataPatchesPreserveOmittedFieldsAndClearExplicitNulls",
             "tryAGI.Codex.Tests.ThreadRpcTests.ProjectMetadataIsAccountScopedDurableAndNotifiesOnlyAfterChanges"
@@ -1370,7 +1370,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/readState/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -1388,9 +1388,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead",
             "tryAGI.Codex.Tests.ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification"
@@ -1415,7 +1415,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/readState/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -1433,9 +1433,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadReadStateTests.ExperimentalSurfaceUsesThreadBoundRevisionsAndDoesNotMaterializeOnRead",
             "tryAGI.Codex.Tests.ThreadReadStateTests.NewOwnedTerminalPublishesCommittedReadStateNotification"
@@ -1459,7 +1459,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/revert": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -1476,9 +1476,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable",
             "tryAGI.Codex.Tests.ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification"
@@ -1503,7 +1503,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/reverted": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 68,
         "scope": "native-dispatch",
         "implementation": [
@@ -1520,9 +1520,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadReadStateTests.RevertRetiresOnlyRemovedAnchorsAndKeepsHistoryHydratable",
             "tryAGI.Codex.Tests.ThreadRpcTests.DispatcherServesRevertAndEmitsCatalogNotification"
@@ -1547,7 +1547,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1563,9 +1563,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
           ]
@@ -1589,7 +1589,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search/stream": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1605,9 +1605,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
           ]
@@ -1631,7 +1631,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/search/partial": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1647,9 +1647,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
           ]
@@ -1672,7 +1672,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search/cancel": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1688,9 +1688,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
           ]
@@ -1714,7 +1714,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/search/stream/cancel": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1730,9 +1730,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.StreamingSearchIsNegotiatedAndCancellationIsScopedByConnectionAndMethod"
           ]
@@ -1756,7 +1756,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/searchOccurrences": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1773,9 +1773,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor",
             "tryAGI.Codex.Tests.ThreadRpcTests.SearchUsesOriginalOffsetsForUnicodeExpansionsAndRenderedAgentText"
@@ -1800,7 +1800,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/timeline/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1816,9 +1816,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.TimelineRecoversOpeningVoiceStateAndPagesOldestFirstWithinNewestPage"
           ]
@@ -1842,7 +1842,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/turns/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1858,9 +1858,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.OccurrencesUseVisibleUtf16OffsetsAndResumeThroughTurnCursor"
           ]
@@ -1884,7 +1884,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/items/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1900,9 +1900,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ItemHistorySupportsThreadWideAscendingPagesAndExclusiveTurnAnchors"
           ]
@@ -1926,7 +1926,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/items/read": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1942,9 +1942,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.ItemReadReturnsCanonicalStoredOrderWithoutReplayOrMissingItems"
           ]
@@ -1968,7 +1968,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/metadata/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 69,
         "scope": "native-dispatch",
         "implementation": [
@@ -1984,9 +1984,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.MetadataPaginationIsScopedAndDistinguishesUnavailableFromEmpty"
           ]
@@ -2010,7 +2010,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/add": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2028,9 +2028,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
@@ -2055,7 +2055,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/delete": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2073,9 +2073,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
@@ -2100,7 +2100,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/update": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2118,9 +2118,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
@@ -2145,7 +2145,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/reorder": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2163,9 +2163,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
@@ -2190,7 +2190,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/queue/changed": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2208,9 +2208,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages",
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueRejectsUnsupportedDispatchMetadataEphemeralArchivedAndExcessCapacity"
@@ -2235,7 +2235,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/list": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2251,9 +2251,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueCrudRetainsIdentityAndMetadataAcrossRestartAndPages"
           ]
@@ -2277,7 +2277,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/queue/start": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2299,9 +2299,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CompetingQueuedStartsAcrossHostsRunTheProviderOnce",
             "tryAGI.Codex.Tests.ThreadRpcTests.QueueAdmissionLostAcknowledgmentDoesNotReplayProviderOrConsumeAnotherSubmission",
@@ -2329,7 +2329,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/set": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2350,9 +2350,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: False)",
             "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: True)",
@@ -2380,7 +2380,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/goal/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2401,9 +2401,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: False)",
             "tryAGI.Codex.Tests.ThreadCompactionCheckpointTests.ForegroundCompactionFailureStopsOnlyCapturedActiveGoal(replaceGoal: True)",
@@ -2431,7 +2431,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/clear": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2450,9 +2450,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot",
             "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
@@ -2478,7 +2478,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:thread/goal/cleared": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2497,9 +2497,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot",
             "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
@@ -2525,7 +2525,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:thread/goal/get": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 70,
         "scope": "native-dispatch",
         "implementation": [
@@ -2544,9 +2544,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadGoalTests.GoalAuthorityCannotCommitAgainstChangedSnapshot",
             "tryAGI.Codex.Tests.ThreadGoalTests.GoalBudgetAndUsageAreFencedByGenerationAndStableReceipt",
@@ -2572,7 +2572,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:collaborationMode/list": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "rationale": "Native RPC returns ordered Plan and Default masks with explicit nullable fields and no developer text. Compared with the isolated Rust 0.180.0 experimental App Server list result. No inference or storage required.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -2587,9 +2587,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationListMatchesRustPresetOrderAndNullableWireFields"
           ]
@@ -2613,7 +2613,7 @@
     "crate:codex-rs/collaboration-mode-templates/Cargo.toml:codex-collaboration-mode-templates": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "rationale": "Independent guidance covers Plan and Default, alias transitions, model-specific initial and selected guidance, empty catalog overrides, disabled instructions and unset effort through resume. Local Rust 0.180.0 Responses fixture confirmed model and reasoning transitions. All four combinations of advertised checklist and user-input tools are checked, including catalog text preservation. Behavioral scope only. Wording is independently authored, and this is not a live model or Rust interop certification.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -2634,9 +2634,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: False, questions: False)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationBuiltinsDescribeOnlyAvailableToolsAndPreserveCatalogText(checklist: False, questions: True)",
@@ -2661,7 +2661,7 @@
     "feature-flag:codex-rs/features/src/lib.rs:collaboration_modes": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "rationale": "Removed feature in Rust 0.180.0. A boolean false is accepted and cannot gate Plan. Checked with the isolated Rust app server and the native file-backed request fixture.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -2677,9 +2677,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -2692,7 +2692,7 @@
     "config-field:codex-rs/core/config.schema.json:/properties/features/properties/collaboration_modes": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "rationale": "Removed feature in Rust 0.180.0. A boolean false is accepted and cannot gate Plan. Checked with the isolated Rust app server and the native file-backed request fixture.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -2708,9 +2708,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -2723,7 +2723,7 @@
     "config-field:codex-rs/core/config.schema.json:/properties/include_collaboration_mode_instructions": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "rationale": "Native file loader and request capture exercise both boolean values with and without a selected work.config.toml. The profile takes precedence. Turning off guidance preserves Plan state.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -2739,9 +2739,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -2754,7 +2754,7 @@
     "config-field:codex-rs/core/config.schema.json:/definitions/ConfigProfile/properties/features/properties/collaboration_modes": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "rationale": "Removed feature in Rust 0.180.0. A boolean false is accepted and cannot gate Plan. Checked with the isolated Rust app server and the native file-backed request fixture.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -2770,9 +2770,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -2785,7 +2785,7 @@
     "config-field:codex-rs/core/config.schema.json:/definitions/ConfigProfile/properties/include_collaboration_mode_instructions": {
       "native-sdk": {
         "status": "passed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "rationale": "Native file loader and request capture exercise both boolean values with and without a selected work.config.toml. The profile takes precedence. Turning off guidance preserves Plan state.",
         "ownerIssue": 96,
         "scope": "native-behavior",
@@ -2801,9 +2801,9 @@
         "evidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: True)",
             "tryAGI.Codex.Tests.ThreadRpcTests.CollaborationGuidanceUsesFileProfileWhileRemovedFeatureCannotGatePlan(root: False, profile: null)",
@@ -2816,7 +2816,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:account/read": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 87,
         "scope": "native-behavior",
         "implementation": [
@@ -2838,9 +2838,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"amazonBedrock\", kind: AmazonBedrock)",
             "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountReadDoesNotDispatchUsageForNonSubscriptionAccounts(type: \"apiKey\", kind: ApiKey)",
@@ -2867,7 +2867,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:account/rateLimits/read": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 87,
         "scope": "native-behavior",
         "implementation": [
@@ -2897,9 +2897,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.IncompleteCreditFlagsAreNotFabricated",
             "tryAGI.Codex.Tests.CodexAccountRateLimitsTests.ProjectionPreservesBucketsAndDoesNotInferEntitlement",
@@ -2935,7 +2935,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:clientRequests:account/usage/read": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 87,
         "scope": "native-behavior",
         "implementation": [
@@ -2961,9 +2961,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountWireExtensionsRemainOpaqueAndDiagnosticsRedacted",
             "tryAGI.Codex.Tests.CodexAccountRpcTests.AlternateThreadIdsAreCanonicalBeforeHostDispatch(input: \"019fc8ab1fb270008000000000000123\")",
@@ -2997,7 +2997,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:account/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 87,
         "scope": "native-behavior",
         "implementation": [
@@ -3015,9 +3015,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountWireExtensionsRemainOpaqueAndDiagnosticsRedacted",
             "tryAGI.Codex.Tests.CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner"
@@ -3041,7 +3041,7 @@
     "rpc:codex-rs/app-server-protocol/src/protocol/common.rs:serverNotifications:account/rateLimits/updated": {
       "native-sdk": {
         "status": "source-reviewed",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 87,
         "scope": "native-behavior",
         "implementation": [
@@ -3059,9 +3059,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAccountRpcTests.AccountWireExtensionsRemainOpaqueAndDiagnosticsRedacted",
             "tryAGI.Codex.Tests.CodexAccountRpcTests.NotificationPublishesOnlyObservedBucketAndRejectsStaleOwner"
@@ -3086,35 +3086,60 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 122,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.AdmitAsync",
           "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.RespondAsync",
           "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.CancelAsync",
-          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.WaitAsync"
+          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.WaitAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestRpcBridge.cs::CodexToolRequestRpcBridge.HandleAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestRpcBridge.cs::CodexToolRequestRpcBridge.ObserveAsync"
         ],
         "test": [
           "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.ExactAdmissionAndTerminalResponseSurviveNewLedgerAndCannotBeReapplied",
           "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.SameConnectionIdCannotAliasDifferentThreadTurnItemOrKind",
           "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.CancelAndExpiryExcludeLateDynamicResponses",
-          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.ConcurrentResponsesCommitAtMostOneAndDeadlineIsRecheckedAfterAuthorization"
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.ConcurrentResponsesCommitAtMostOneAndDeadlineIsRecheckedAfterAuthorization",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcDisconnectOnlyDetachesWaiterAndResumeDoesNotRepublish"
         ],
         "upstreamTests": [
           "codex-rs/core/tests/suite/dynamic_tool_cancellation.rs::interrupt_completes_cancelled_dynamic_call",
           "codex-rs/core/tests/suite/dynamic_tool_cancellation.rs::terminated_cell_persists_failure_and_excludes_late_reply_from_context"
         ],
-        "rationale": "The host storage contract isolates exact request identity, rejects late or duplicate results and restores terminal state through shared test storage. No Responses history projection or real process restart is asserted.",
+        "rationale": "The host storage contract isolates exact request identity, rejects late or duplicate results and restores terminal state through shared test storage. No Responses history projection or real process restart is asserted. The opt-in App Server handler binds authenticated scope and exact RPC identity before publication. A detached waiter can observe settlement without another dispatch.",
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.CancelAndExpiryExcludeLateDynamicResponses",
             "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.ConcurrentResponsesCommitAtMostOneAndDeadlineIsRecheckedAfterAuthorization",
             "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.ExactAdmissionAndTerminalResponseSurviveNewLedgerAndCannotBeReapplied",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults(expire: False)",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults(expire: True)",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDisconnectOnlyDetachesWaiterAndResumeDoesNotRepublish",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"item/permissions/requestApproval\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"item/tool/Call\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"unknown\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"account\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"connection\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"id-type\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"id-value\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"item\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"kind\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"params\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"thread\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"turn\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"item/tool/call\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"item/tool/requestUserInput\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"mcpServer/elicitation/request\")",
             "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.SameConnectionIdCannotAliasDifferentThreadTurnItemOrKind"
           ]
         }
@@ -3138,33 +3163,58 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 122,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.AdmitAsync",
           "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.RespondAsync",
-          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.WaitAsync"
+          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.WaitAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestRpcBridge.cs::CodexToolRequestRpcBridge.HandleAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestRpcBridge.cs::CodexToolRequestRpcBridge.ObserveAsync"
         ],
         "test": [
           "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.NonblockingUserInputDoesNotRequireWaitingAndRejectsUnknownQuestionIds",
           "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.LegacyUserInputDefaultsToBlockingAndDoesNotAutoResolve",
-          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.InvalidWireResponsesAndDuplicateMembersFailWithoutMutatingRequest"
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.InvalidWireResponsesAndDuplicateMembersFailWithoutMutatingRequest",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcDisconnectOnlyDetachesWaiterAndResumeDoesNotRepublish"
         ],
         "upstreamTests": [
           "codex-rs/app-server/tests/suite/v2/request_user_input.rs::request_user_input_round_trip",
           "codex-rs/app-server/tests/suite/v2/request_user_input.rs::request_user_input_default_mode_forwards_non_blocking"
         ],
-        "rationale": "Host RPC validation distinguishes blocking and nonblocking requests and restricts answer correlation. This is separate from async agent messages and supplies no approval authority.",
+        "rationale": "Host RPC validation distinguishes blocking and nonblocking requests and restricts answer correlation. This is separate from async agent messages and supplies no approval authority. The opt-in App Server handler binds authenticated scope and exact RPC identity before publication. A detached waiter can observe settlement without another dispatch.",
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.InvalidWireResponsesAndDuplicateMembersFailWithoutMutatingRequest",
             "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.LegacyUserInputDefaultsToBlockingAndDoesNotAutoResolve",
-            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.NonblockingUserInputDoesNotRequireWaitingAndRejectsUnknownQuestionIds"
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.NonblockingUserInputDoesNotRequireWaitingAndRejectsUnknownQuestionIds",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults(expire: False)",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults(expire: True)",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDisconnectOnlyDetachesWaiterAndResumeDoesNotRepublish",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"item/permissions/requestApproval\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"item/tool/Call\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"unknown\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"account\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"connection\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"id-type\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"id-value\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"item\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"kind\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"params\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"thread\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"turn\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"item/tool/call\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"item/tool/requestUserInput\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"mcpServer/elicitation/request\")"
           ]
         }
       },
@@ -3187,7 +3237,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 122,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAsyncUserMessage.cs::CodexAsyncUserMessageTools.Register",
@@ -3218,9 +3268,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.FreeformMessageTrimsAndPreservesNoQuestionPayload",
             "tryAGI.Codex.Tests.CodexAsyncUserMessageTests.IndependentAgentOptInsApplyAtRegistrationAndDispatch(agent: Helper, children: True, restricted: False, questions: False, messages: False)",
@@ -3259,7 +3309,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexAppServerMethods.RemoteControlEnable"
@@ -3272,9 +3322,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
           ]
@@ -3285,7 +3335,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexAppServerMethods.RemoteControlDisable"
@@ -3298,9 +3348,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
           ]
@@ -3311,7 +3361,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexRemoteControlExtensions.ReadRemoteControlStatusAsync"
@@ -3324,9 +3374,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
           ]
@@ -3337,7 +3387,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexAppServerMethods.RemoteControlPairingStart"
@@ -3350,9 +3400,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
           ]
@@ -3363,7 +3413,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexAppServerMethods.RemoteControlPairingStatus"
@@ -3377,9 +3427,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRejectsAmbiguousCodesAndMalformedPages",
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
@@ -3391,7 +3441,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexAppServerMethods.RemoteControlClientsList"
@@ -3408,9 +3458,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRejectsAmbiguousCodesAndMalformedPages",
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
@@ -3422,7 +3472,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexAppServerMethods.RemoteControlClientsRevoke"
@@ -3437,9 +3487,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
           ]
@@ -3450,7 +3500,7 @@
       "rust-app-server-interop": {
         "status": "source-reviewed",
         "scope": "typed-contract-only",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 89,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexAppServerRemoteControl.cs::CodexAppServerNotifications.RemoteControlStatusChanged"
@@ -3463,9 +3513,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexAppServerClientTests.RemoteControlRoundTripsExperimentalContractsWithoutEnablingOnRead"
           ]
@@ -3476,7 +3526,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 123,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexSkillRpc.cs::CodexSkillRpc.InvokeAsync",
@@ -3507,9 +3557,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexSkillCatalogTests.DirectoryPoolSeparatesCwdsAndFencesChangedGrantsAndEviction",
             "tryAGI.Codex.Tests.CodexSkillCatalogTests.PrepareTurnInputMatchesRustSkillFragmentAndFencesImplicitReads",
@@ -3541,7 +3591,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 119,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexMcpClient.Modern.cs::CodexMcpClient.NegotiateAsync",
@@ -3583,9 +3633,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 400, text: \"\")",
             "tryAGI.Codex.Tests.CodexMcpModernTests.AdmittedPlainDiscoveryRejectionDiscardsSessionAndNegotiatesOnce(status: 400, text: \"Bad Request\")",
@@ -3633,7 +3683,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 121,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexMcpServerRpc.cs::CodexMcpConnectionPool.ListServerStatusAsync",
@@ -3654,9 +3704,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.StatusPageSelectsBeforeDiscoveryAndSeparatesHostScopes",
             "tryAGI.Codex.Tests.CodexMcpConnectionPoolTests.StatusRejectsInvalidSelectorsAndRedactsCatalogErrors"
@@ -3682,7 +3732,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 115,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexProviderModelDiscovery.cs::CodexProviderModelDiscovery.ReadAsync"
@@ -3698,9 +3748,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.DiscoveryRejectsChangedSelectionBeforePublishingAndNeverFallsBackOnHttpFailure",
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ExplicitDiscoveryRollbackAndRestartGateNetworkAndScopedDisk(auth: CustomCredential, url: \"https://catalog.example.test/custom/\")",
@@ -3713,7 +3763,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 115,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelCatalogRpc.cs::CodexModelCatalogRpc.InvokeAsync"
@@ -3733,9 +3783,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ExplicitProviderSelectionFiltersApiModelsAndDoesNotChangeDefault",
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderCatalogPreservesDisplayOrderWhilePrioritySelectsDefaultBeforePagination",
@@ -3767,7 +3817,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 84,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelProviderRpc.cs::CodexModelProviderRpc.InvokeAsync"
@@ -3784,9 +3834,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderCapabilitiesFollowTheEffectiveHostSelection(id: \"amazon-bedrock\", image: False, search: True)",
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderCapabilitiesFollowTheEffectiveHostSelection(id: \"amazon-bedrock-runtime\", image: False, search: False)",
@@ -3812,7 +3862,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 84,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelProviderRpc.cs::CodexModelProviderRpc.InvokeAsync"
@@ -3828,9 +3878,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderListPreservesUnlistedDefaultAndHidesSensitiveUrls"
           ]
@@ -3854,7 +3904,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 84,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelProviderRpc.cs::CodexModelProviderRpc.InvokeAsync"
@@ -3870,9 +3920,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderWritesPreserveOmissionsAndCannotChangeDefaultOrReplay"
           ]
@@ -3896,7 +3946,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 84,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelProviderRpc.cs::CodexModelProviderRpc.InvokeAsync"
@@ -3913,9 +3963,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ExplicitModelSelectionDistinguishesRequestedDefaultAndConfirmedValues",
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ProviderCapabilitiesFollowTheEffectiveHostSelection(id: \"amazon-bedrock\", image: False, search: True)",
@@ -3943,7 +3993,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 84,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelNotifications.cs::CodexModelTurnEvents.Observe"
@@ -3961,9 +4011,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ModelEventsPreserveProviderEvidenceAndTurnIdentity",
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.NativeTurnReportsFirstMismatchAndVerificationButAllBufferTransitions"
@@ -3988,7 +4038,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 84,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelNotifications.cs::CodexModelTurnEvents.Observe"
@@ -4005,9 +4055,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ModelEventsPreserveProviderEvidenceAndTurnIdentity",
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.NativeTurnReportsFirstMismatchAndVerificationButAllBufferTransitions"
@@ -4032,7 +4082,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 84,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexModelNotifications.cs::CodexModelTurnEvents.Observe"
@@ -4049,9 +4099,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.ModelEventsPreserveProviderEvidenceAndTurnIdentity",
             "tryAGI.Codex.Tests.CodexModelCatalogRpcTests.NativeTurnReportsFirstMismatchAndVerificationButAllBufferTransitions"
@@ -4076,7 +4126,7 @@
       "native-sdk": {
         "status": "source-reviewed",
         "scope": "native-behavior",
-        "reviewedCommit": "25e77674a311ff88065de16e1a487feec50e0702",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
         "ownerIssue": 112,
         "implementation": [
           "src/libs/tryAGI.Codex/CodexApprovalRpcBridge.cs::CodexApprovalRpcBridge.AdmitAsync"
@@ -4093,9 +4143,9 @@
         "testEvidence": {
           "lane": "offline",
           "outcome": "passed",
-          "csharpCommit": "25e77674a311ff88065de16e1a487feec50e0702",
-          "receipt": "docs/global-parity-evidence/25e77674a311ff88065de16e1a487feec50e0702-native-contracts.json",
-          "receiptSha256": "397472533e81e55b16014531d7cb7dbe098d5f6f0e37fc12a938f3ce3f41788d",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
           "cases": [
             "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.LegacyApprovalRequiresExactHostActionAndOneUse(method: \"applyPatchApproval\", body: \"{\\\"conversationId\\\":\\\"thread\\\",\\\"callId\\\":\\\"item\\\",\\\"fileCh\"···, kind: FileChange)",
             "tryAGI.Codex.Tests.CodexApprovalRpcBridgeTests.LegacyApprovalRequiresExactHostActionAndOneUse(method: \"execCommandApproval\", body: \"{\\\"conversationId\\\":\\\"thread\\\",\\\"callId\\\":\\\"item\\\",\\\"approv\"···, kind: Command)",
@@ -7172,6 +7222,62 @@
           "src/tests/tryAGI.Codex.Tests/AppServerRequestContractTests.cs::AppServerRequestContractTests.EveryServerRequestBindsItsPinnedParametersAndResult"
         ],
         "rationale": "mcpServer/elicitation/request — The descriptor maps the pinned wire name to source-generated JSON metadata. The host owns the callback decision. No native dispatch or Rust runtime claim."
+      },
+      "native-sdk": {
+        "status": "source-reviewed",
+        "scope": "native-behavior",
+        "reviewedCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+        "ownerIssue": 76,
+        "implementation": [
+          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.AdmitAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.RespondAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.CancelAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestLedger.cs::CodexToolRequestLedger.WaitAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestRpcBridge.cs::CodexToolRequestRpcBridge.HandleAsync",
+          "src/libs/tryAGI.Codex/CodexToolRequestRpcBridge.cs::CodexToolRequestRpcBridge.ObserveAsync"
+        ],
+        "test": [
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.FormElicitationRetainsExtensionsAndDeclineCannotSmuggleContent",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.HostDenialAndNativeVerificationProofAreIndependentOfElicitationAction",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults",
+          "src/tests/tryAGI.Codex.Tests/CodexToolRequestLedgerTests.cs::CodexToolRequestLedgerTests.RpcDisconnectOnlyDetachesWaiterAndResumeDoesNotRepublish"
+        ],
+        "upstreamTests": [
+          "codex-rs/app-server/tests/suite/v2/mcp_server_elicitation.rs::mcp_server_form_elicitation_round_trip"
+        ],
+        "rationale": "The native ledger validates server and environment, form response content and host verification. No live MCP connection or remote round trip is asserted. The opt-in App Server handler binds authenticated scope and exact RPC identity before publication. A detached waiter can observe settlement without another dispatch.",
+        "testEvidence": {
+          "lane": "offline",
+          "outcome": "passed",
+          "csharpCommit": "3a4c1f16792de381c8b9969e4477339c593404f8",
+          "receipt": "docs/global-parity-evidence/3a4c1f16792de381c8b9969e4477339c593404f8-native-contracts.json",
+          "receiptSha256": "dda64a9000003849b8b04a5b182176e2c9fbdafec01d130051f482b79216f544",
+          "cases": [
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.FormElicitationRetainsExtensionsAndDeclineCannotSmuggleContent",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.HostDenialAndNativeVerificationProofAreIndependentOfElicitationAction",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults(expire: False)",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcCancellationAndExpiryNeverSynthesizeToolResults(expire: True)",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDisconnectOnlyDetachesWaiterAndResumeDoesNotRepublish",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"item/permissions/requestApproval\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"item/tool/Call\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcDoesNotRouteApprovalsOrUnrecognizedMethods(method: \"unknown\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"account\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"connection\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"id-type\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"id-value\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"item\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"kind\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"params\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"thread\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcRejectsForeignOrIncompleteRequestsBeforePublication(mismatch: \"turn\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"item/tool/call\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"item/tool/requestUserInput\")",
+            "tryAGI.Codex.Tests.CodexToolRequestLedgerTests.RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(method: \"mcpServer/elicitation/request\")"
+          ]
+        }
       }
     }
   }
