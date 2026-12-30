@@ -16707,9 +16707,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LocationAcceptsExactRustUuid"
         ]
@@ -16755,9 +16755,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpMalformedResponseIsRejectedWithoutReplay(answer: \"v=0\\r\\n\", location: null)"
         ]
@@ -16784,9 +16784,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: False, uri: \"https://chatgpt.com/backend-api/codex/realtime/cal\"···, location: \"/v1/realtime/calls/calls/rtc_backend_test\", callId: \"rtc_backend_test\")",
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/calls/12345678-abcd-4321-aabc-1\"···, callId: \"12345678-abcd-4321-aabc-123456789abc\")",
@@ -16815,9 +16815,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LocationWithoutCallIdIsRejected"
         ]
@@ -16844,9 +16844,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.WrongCredentialDomainAndV2CallsAreRejectedBeforeDispatch"
         ]
@@ -16873,9 +16873,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.ApiSessionCallUsesRustMultipart(protocol: \"v1\", voice: null, expectedVoice: \"cove\", uri: \"https://api.openai.com/v1/realtime/calls?intent=qu\"···, alpha: \"quicksilver=v1\")"
         ]
@@ -16902,9 +16902,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.SubscriptionCallPostsRustSessionAsJson(protocol: \"v3\", callId: \"rtc_backend_frameless\")"
         ]
@@ -16931,9 +16931,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.SubscriptionCallPostsRustSessionAsJson(protocol: \"v1\", callId: \"rtc_test\")"
         ]
@@ -16960,9 +16960,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.ApiSessionCallUsesRustMultipart(protocol: \"v3\", voice: null, expectedVoice: null, uri: \"https://api.openai.com/v1/live\", alpha: \"quicksilver=v2\")"
         ]
@@ -16989,9 +16989,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: False, uri: \"https://chatgpt.com/backend-api/codex/realtime/cal\"···, location: \"/v1/realtime/calls/calls/rtc_backend_test\", callId: \"rtc_backend_test\")",
           "tryAGI.Codex.Tests.RealtimeApiCallTests.RawSdpCallHasNoSessionOrImplicitLegacyQuery(api: True, uri: \"https://api.openai.com/v1/realtime/calls\", location: \"/v1/realtime/calls/calls/12345678-abcd-4321-aabc-1\"···, callId: \"12345678-abcd-4321-aabc-123456789abc\")",
@@ -17020,9 +17020,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeApiCallTests.ApiSessionCallUsesRustMultipart(protocol: \"v1\", voice: null, expectedVoice: \"cove\", uri: \"https://api.openai.com/v1/realtime/calls?intent=qu\"···, alpha: \"quicksilver=v1\")"
         ]
@@ -17088,9 +17088,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths(id: \".\")",
           "tryAGI.Codex.Tests.RustParityRoutingTests.UntrustedFramelessCallIdsCannotBecomePaths(id: \"..\")",
@@ -17119,9 +17119,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.FramelessRewritesExistingRealtimePathAndPreservesQuery"
         ]
@@ -17189,9 +17189,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseConversationItemAddedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_conversation_item_added_event with the pinned JSON input and expected ConversationItem projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17218,9 +17218,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseConversationItemDoneEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_conversation_item_done_event with the pinned JSON input and expected ConversationItem projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17247,9 +17247,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseHandoffRequestedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_handoff_requested_event with the pinned JSON input and expected Handoff projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17276,9 +17276,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseInputTranscriptDeltaEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_input_transcript_delta_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17305,9 +17305,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseOutputTranscriptDeltaEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_output_transcript_delta_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17334,9 +17334,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ConversationItemCreatedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_conversation_item_created_event with the pinned JSON input and expected ConversationItem projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17363,9 +17363,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2HandoffToolCallEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_handoff_tool_call_event with the pinned JSON input and expected Handoff projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17392,9 +17392,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2InputAudioTranscriptionDeltaEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_input_audio_transcription_delta_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17421,9 +17421,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ItemDoneOutputTextEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_item_done_output_text_event with the pinned JSON input and expected ConversationItem projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17450,9 +17450,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2NoopToolCallEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_noop_tool_call_event with the pinned JSON input and expected Noop projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17498,9 +17498,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2OutputAudioTranscriptDoneEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_output_audio_transcript_done_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17527,9 +17527,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2OutputTextDoneEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_output_text_done_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17575,9 +17575,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ResponseCancelledEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_response_cancelled_event with the pinned JSON input and expected Response projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17604,9 +17604,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ResponseCreatedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_response_created_event with the pinned JSON input and expected Response projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17633,9 +17633,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2ResponseDoneEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_response_done_event with the pinned JSON input and expected Response projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17662,9 +17662,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseRealtimeV2SpeechStartedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_realtime_v2_speech_started_event with the pinned JSON input and expected SpeechStarted projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17691,9 +17691,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseSessionUpdatedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_session_updated_event with the pinned JSON input and expected Session projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17720,9 +17720,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1InputAudioTranscriptionCompletedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_v1_input_audio_transcription_completed_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17749,9 +17749,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1InputAudioTranscriptionDeltaEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_v1_input_audio_transcription_delta_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17778,9 +17778,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1InputTranscriptTurnMarkedEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_v1_input_transcript_turn_marked_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17807,9 +17807,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1ItemDoneOutputTextEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_v1_item_done_output_text_event with the pinned JSON input and expected ConversationItem projection. Checks that only actual handoff requests delegate. No provider execution claimed."
     },
@@ -17836,9 +17836,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1OutputAudioTranscriptDeltaEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_v1_output_audio_transcript_delta_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -17865,9 +17865,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RealtimeEventParityTests.RustParseV1OutputAudioTranscriptDoneEvent"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Offline port of parse_v1_output_audio_transcript_done_event with the pinned JSON input and expected text. Verifies parser version, speaker and delta versus final. No provider execution claimed."
     },
@@ -18081,9 +18081,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.V2ExistingCallUsesCallIdAndNoModelOrIntent"
         ]
@@ -18130,9 +18130,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LegacyNestedV1BaseAppendsRealtimePath"
         ]
@@ -18159,9 +18159,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.LegacyV1BaseAppendsRealtimePath"
         ]
@@ -18188,9 +18188,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityRoutingTests.SecureWebSocketBaseDefaultsToRealtimePath"
         ]
@@ -18217,9 +18217,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v1\", expected: \"wss://example.com/v1/realtime?foo=bar&intent=quick\"···)",
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v2\", expected: \"wss://example.com/v1/realtime?foo=bar&model=snapsh\"···)",
@@ -18267,9 +18267,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v1\", expected: \"wss://example.com/v1/realtime?foo=bar&intent=quick\"···)",
           "tryAGI.Codex.Tests.RealtimeSocketParityTests.ExplicitProviderQueryFollowsRustPrecedence(protocol: \"v2\", expected: \"wss://example.com/v1/realtime?foo=bar&model=snapsh\"···)",
@@ -22136,9 +22136,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.HandoffOnlyContextHasNoSpeechOrSourceEvenAfterRestart(protocol: \"v2\")",
           "tryAGI.Codex.Tests.RustParityPresentationTests.HandoffOnlyContextHasNoSpeechOrSourceEvenAfterRestart(protocol: \"v3\")"
@@ -22223,9 +22223,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.LegacyInterruptedToolReceiptRetainsOriginalSessionAndStablePosition"
         ]
@@ -22271,9 +22271,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.ClosePreservesFirstActivityOrderForBothSpeakers(first: \"assistant\", second: \"user\")",
           "tryAGI.Codex.Tests.RustParityPresentationTests.ClosePreservesFirstActivityOrderForBothSpeakers(first: \"user\", second: \"assistant\")"
@@ -22339,9 +22339,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityPresentationTests.LegacyMcpPresentationSplitsSpeechAndExcludesNonAppOrFailedCalls"
         ]
@@ -25903,9 +25903,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: False)",
           "tryAGI.Codex.Tests.RealtimeSessionControllerTests.AbandonedHandshakeReleasesQueueAndLateSocketCannotTakeOver(deadline: True)"
@@ -26050,9 +26050,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.CanonicalV3SavesUnfinishedSpeechWithLegacyFlushDisabled"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "A capacity-one V3 stream with canonical history and flushTranscriptTailOnSessionEnd=false retains the unfinished transcript at hangup. Checks the sessionEnd input in the timeline and the user message after reopening storage."
     },
@@ -26095,9 +26095,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.ThreadAgentTests.FullSidebandOutputStillAllowsInboundEventsEndAndReplacementDetach"
         ]
@@ -26146,9 +26146,9 @@
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.SidebandEndPreservesQueuedTranscriptExactlyOnce"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Eight sessions on one thread alternate incomplete text and long completed turns over bounded streams. After each stop the reopened history contains exactly one user input with the entire text. Completed turns are chunks and unfinished tails have a sessionEnd receipt."
     },
@@ -26242,10 +26242,20 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
-      "implementation": null,
-      "test": null,
-      "evidence": null
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexThreadRpc.Realtime.cs::CodexThreadRpc.Voice",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.InputBeforeStartFailsWithoutOpeningTransport(method: \"appendAudio\")",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.InputBeforeStartFailsWithoutOpeningTransport(method: \"appendAudio\")"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "A valid audio payload before start receives the pinned conversation is not running error as native RPC invalid parameters. No socket is opened and the journal revision remains unchanged."
     },
     {
       "id": "rust-test:core/tests/suite/realtime_conversation.rs:conversation_close_routes_only_remaining_transcript_tail_once",
@@ -26309,9 +26319,9 @@
           "tryAGI.Codex.Tests.RustParityLifecycleTests.ExistingCallStopClosesOnlyTheObserverTransport(version: \"v1\")",
           "tryAGI.Codex.Tests.RustParityLifecycleTests.ExistingCallStopClosesOnlyTheObserverTransport(version: \"v3\")"
         ],
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1"
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
       },
       "rationale": "Both V1 and V3 attach an existing frontend-owned call through native thread RPC. The scripted WebSocket records exactly one normal close with empty description, no session commands and a requested close notification. Offline transport fixture only."
     },
@@ -26373,9 +26383,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: False, providerError: False)",
           "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: False, providerError: True)",
@@ -26627,10 +26637,20 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
-      "implementation": null,
-      "test": null,
-      "evidence": null
+      "status": "passed",
+      "implementation": "src/libs/tryAGI.Codex/CodexThreadRpc.Realtime.cs::CodexThreadRpc.Voice",
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.InputBeforeStartFailsWithoutOpeningTransport(method: \"appendText\")",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.InputBeforeStartFailsWithoutOpeningTransport(method: \"appendText\")"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "A valid text payload before start receives the pinned conversation is not running error as native RPC invalid parameters. No socket is opened and the journal revision remains unchanged."
     },
     {
       "id": "rust-test:core/tests/suite/realtime_conversation.rs:conversation_transport_close_tail_flush_is_opt_in",
@@ -27184,9 +27204,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RealtimeResponseLifecycleTests.StandaloneSilentCallReturnsOnlyExactEmptyFunctionOutput"
         ]
@@ -27213,9 +27233,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.RustParityLifecycleTests.ExistingCallsKeepDistinctOpeningsAndSavedTails"
         ]
@@ -27375,9 +27395,9 @@
       "evidence": {
         "lane": "offline",
         "outcome": "passed",
-        "csharpCommit": "6866521cb47922aee294650facb480f74b35ddf3",
-        "receipt": "docs/realtime-parity-evidence/ci-6866521-52754504653.json",
-        "receiptSha256": "8ee77bd1ee6f009702c4926b3a4499a164f8acd0f5a9513cd385d17a18a22ff1",
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5",
         "cases": [
           "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"misalignment_policy_violation\", retired: True)",
           "tryAGI.Codex.Tests.ThreadAgentTests.LateHandoffRemainsObservableAfterPolicyRefusal(code: \"other_forbidden\", retired: False)"
@@ -32756,6 +32776,38 @@
       "rationale": "Retained scenario for a fresh 0.180.0 comparison."
     },
     {
+      "id": "scenario:direct-v3-replacement-after-durable-end",
+      "lane": "behavior",
+      "kind": "scenario",
+      "symbol": "direct-v3-replacement-after-durable-end",
+      "source": "https://github.com/openai/codex/blob/cc8ab2ea5654c15673ca3095fee461c88429a0c3/codex-rs/core/tests/suite/realtime_conversation.rs#L2479",
+      "ownerIssue": 50,
+      "implementationCandidates": [
+        "src/libs/tryAGI.Codex/CodexThreadAgent.cs"
+      ],
+      "testCandidates": [
+        "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
+      ],
+      "applicability": "applicable",
+      "status": "passed",
+      "implementation": [
+        "src/libs/tryAGI.Codex/CodexThreadRpc.Realtime.cs::CodexThreadRpc.StartRealtimeAsync",
+        "src/libs/tryAGI.Codex/CodexThreadRpc.Realtime.cs::CodexThreadRpc.FinishRealtimeAsync"
+      ],
+      "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.SecondDirectStartDrainsOldSessionBeforeRoutingAudioToReplacement",
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.SecondDirectStartDrainsOldSessionBeforeRoutingAudioToReplacement"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "V3 validates identity and PCM before replacing the direct session. The old socket drains one tail and closes before new audio is routed. HTTP handshake headers and the legacy wire format are outside this fixture."
+    },
+    {
       "id": "scenario:fenced-feedback-stops-at-dispatch",
       "lane": "behavior",
       "kind": "scenario",
@@ -32813,14 +32865,24 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexThreadStore.RealtimeHistory.cs::CodexThreadStore",
       "test": [
         "src/tests/tryAGI.Codex.Tests/RealtimeHistoryTests.cs::RealtimeHistoryTests.NextTurnAtomicallySealsTailAndForkRetainsSavedInputWithoutCallOwnership",
         "src/tests/tryAGI.Codex.Tests/RealtimeTranscriptAccumulatorTests.cs::RealtimeTranscriptAccumulatorTests.HandoffBetweenDeltasCapturesOnlyOnceAndRetainsNextUtterance"
       ],
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeHistoryTests.NextTurnAtomicallySealsTailAndForkRetainsSavedInputWithoutCallOwnership",
+          "tryAGI.Codex.Tests.RealtimeTranscriptAccumulatorTests.HandoffBetweenDeltasCapturesOnlyOnceAndRetainsNextUtterance"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The V3 accumulator retains only later speech on handoff replay. The journal seals the remaining tail once before the next turn and preserves it on fork without transferring call ownership."
     },
     {
       "id": "scenario:handoff-start-or-steer",
@@ -32836,11 +32898,20 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexThreadStore.RealtimeHandoff.cs::CodexThreadStore.AdmitRealtimeHandoffAsync",
       "test": "src/tests/tryAGI.Codex.Tests/RealtimeHandoffAdmissionTests.cs::RealtimeHandoffAdmissionTests.StartThenSteerAreAtomicAndRepeatedReceiptCannotAdmitAgain",
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeHandoffAdmissionTests.StartThenSteerAreAtomicAndRepeatedReceiptCannotAdmitAgain"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The journal admits one start, rejects identical replay without a revision bump and commits the next delegation as a steer on that same turn."
     },
     {
       "id": "scenario:handoff-turn-correlation",
@@ -32932,7 +33003,7 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.CreateDirect",
       "test": [
         "src/tests/tryAGI.Codex.Tests/DirectRealtimeLifecycleTests.cs::DirectRealtimeLifecycleTests.CancellationBeforeClaimDoesNotCreateSocketAndAmbiguousCreationIsNeverReplayed",
@@ -32940,8 +33011,20 @@
         "src/tests/tryAGI.Codex.Tests/DirectRealtimeLifecycleTests.cs::DirectRealtimeLifecycleTests.CancelledCreationAfterDispatchRemainsFenced",
         "src/tests/tryAGI.Codex.Tests/DirectRealtimeLifecycleTests.cs::DirectRealtimeLifecycleTests.DirectEnrollmentRejectsExistingCallFactoryBeforeTransportDispatch"
       ],
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.DirectRealtimeLifecycleTests.CancellationBeforeClaimDoesNotCreateSocketAndAmbiguousCreationIsNeverReplayed",
+          "tryAGI.Codex.Tests.DirectRealtimeLifecycleTests.CancelledCreationAfterDispatchRemainsFenced",
+          "tryAGI.Codex.Tests.DirectRealtimeLifecycleTests.DirectEnrollmentRejectsExistingCallFactoryBeforeTransportDispatch",
+          "tryAGI.Codex.Tests.DirectRealtimeLifecycleTests.UnconfirmedAttachmentCommitCannotStartDirectSocket"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The direct socket fixture distinguishes cancellation before claim, lost attachment commit, cancellation after dispatch and an attempted existing-call join. Uncertain creation is fenced until recovery."
     },
     {
       "id": "scenario:native-direct-socket-closes-once-with-tail",
@@ -32957,14 +33040,23 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": [
         "src/libs/tryAGI.Codex/CodexRealtimeDirect.cs::CodexClient.InitializeDirectRealtimeWebSocketAsync",
         "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.EndAsync"
       ],
       "test": "src/tests/tryAGI.Codex.Tests/DirectRealtimeLifecycleTests.cs::DirectRealtimeLifecycleTests.DirectSocketClosesOnceAfterDrainingFinalSpeech",
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.DirectRealtimeLifecycleTests.DirectSocketClosesOnceAfterDrainingFinalSpeech"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The direct V3 socket supplies its final transcript during close. Repeated end preserves one frame, one carryover and the original end identity with one close and disposal."
     },
     {
       "id": "scenario:native-mail-sampling-remains-exact-across-compaction",
@@ -33196,11 +33288,20 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.AudioDelegationToolFeedbackFollowupAndStandaloneSpeechStayOnOneThread",
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.AudioDelegationToolFeedbackFollowupAndStandaloneSpeechStayOnOneThread"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The synthetic coordinator keeps audio live while a tool is blocked. Its result reaches the next reasoning request, and correlated speech and another delegation use the same journal."
     },
     {
       "id": "scenario:native-v3-standalone-context-to-synthetic-audio",
@@ -33216,11 +33317,20 @@
         "src/tests/tryAGI.Codex.Tests/NativeProtocolTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.AudioDelegationToolFeedbackFollowupAndStandaloneSpeechStayOnOneThread",
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.AudioDelegationToolFeedbackFollowupAndStandaloneSpeechStayOnOneThread"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The coordinator sends unsolicited speech without a delegation ID and receives synthetic audio without adding a reasoning request or thread turn."
     },
     {
       "id": "scenario:no-observer-history",
@@ -33236,11 +33346,23 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.PumpAsync",
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce",
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: False, providerError: False)",
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: False, providerError: True)",
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: True, providerError: False)",
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.TwoSequentialSessionsWithoutObserverRetainOrderedSpeechExactlyOnce(unclean: True, providerError: True)"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "Two sequential calls persist ordered assistant and user speech without an observer. Recovery and reload preserve distinct session openings and terminal outcomes without duplicate timeline IDs."
     },
     {
       "id": "scenario:observer-only-detach",
@@ -33256,14 +33378,26 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeConnection.cs::CodexRealtimeConnection.CloseTransportAsync",
       "test": [
         "src/tests/tryAGI.Codex.Tests/RealtimeAttachmentTests.cs::RealtimeAttachmentTests.CallerStreamUsesSameParserAndDetachLeavesMediaChannelsOpen",
         "src/tests/tryAGI.Codex.Tests/RealtimeSessionControllerTests.cs::RealtimeSessionControllerTests.ReconnectSameCallAfterTransportLossAndPreserveVoiceOnlyHistory"
       ],
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeAttachmentTests.CallerStreamUsesSameParserAndDetachLeavesMediaChannelsOpen(protocol: \"v1\")",
+          "tryAGI.Codex.Tests.RealtimeAttachmentTests.CallerStreamUsesSameParserAndDetachLeavesMediaChannelsOpen(protocol: \"v2\")",
+          "tryAGI.Codex.Tests.RealtimeAttachmentTests.CallerStreamUsesSameParserAndDetachLeavesMediaChannelsOpen(protocol: \"v3\")",
+          "tryAGI.Codex.Tests.RealtimeSessionControllerTests.ReconnectSameCallAfterTransportLossAndPreserveVoiceOnlyHistory"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The caller retains both media channels after observer detach. Controller reconnect and detach preserve the original call and send no provider end command."
     },
     {
       "id": "scenario:ordinary-reasoning-can-speak-without-handoff",
@@ -33299,14 +33433,23 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": [
         "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.RecoverAsync",
         "src/libs/tryAGI.Codex/CodexRealtimeCoordinator.cs::CodexRealtimeCoordinator.RunAsync"
       ],
       "test": "src/tests/tryAGI.Codex.Tests/RustParityLifecycleTests.cs::RustParityLifecycleTests.RecoveredSidebandAdmitsNewHandoffOnlyAfterDurableTranscript",
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RustParityLifecycleTests.RecoveredSidebandAdmitsNewHandoffOnlyAfterDurableTranscript"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The fake sideband reconnects with a fresh attachment. Both transcript segments reach reasoning, the earlier one exactly once. One admission and one budget reservation lead to feedback on the new transport only."
     },
     {
       "id": "scenario:responses-prewarm",
@@ -33413,14 +33556,24 @@
         "src/tests/tryAGI.Codex.Tests/ThreadAgentTests.cs"
       ],
       "applicability": "applicable",
-      "status": "unverified",
+      "status": "passed",
       "implementation": "src/libs/tryAGI.Codex/CodexRealtimeSessionController.cs::CodexRealtimeSessionController.RecoverAsync",
       "test": [
         "src/tests/tryAGI.Codex.Tests/RealtimeSessionControllerTests.cs::RealtimeSessionControllerTests.ReconnectSameCallAfterTransportLossAndPreserveVoiceOnlyHistory",
         "src/tests/tryAGI.Codex.Tests/RealtimeSessionControllerTests.cs::RealtimeSessionControllerTests.CloseDuringJoinCancelsRetryAndDoesNotOpenAnotherTransport"
       ],
-      "evidence": null,
-      "rationale": "Retained scenario for a fresh 0.180.0 comparison."
+      "evidence": {
+        "lane": "offline",
+        "outcome": "passed",
+        "cases": [
+          "tryAGI.Codex.Tests.RealtimeSessionControllerTests.CloseDuringJoinCancelsRetryAndDoesNotOpenAnotherTransport",
+          "tryAGI.Codex.Tests.RealtimeSessionControllerTests.ReconnectSameCallAfterTransportLossAndPreserveVoiceOnlyHistory"
+        ],
+        "csharpCommit": "5d2b92beff6eddd517d8af33d3c1cc9d4b1c240b",
+        "receipt": "docs/realtime-parity-evidence/ci-5d2b92b-52804075736.json",
+        "receiptSha256": "09a900f2150ba8dce64d52fa47b5b37793d51886f718875f3b46090f26936ef5"
+      },
+      "rationale": "The fixture reconnects to the same call with a new attachment after explicit recovery and preserves both speech segments. Closing during join cancels retry without opening another transport."
     },
     {
       "id": "scenario:standalone-voice-context-wire",
