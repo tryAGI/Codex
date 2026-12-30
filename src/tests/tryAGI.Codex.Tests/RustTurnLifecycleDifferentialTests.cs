@@ -63,6 +63,8 @@ internal sealed class RustSyntheticTurnProvider : IAsyncDisposable
         serving = ServeAsync();
     }
 
+    internal (string Name, string Arguments)? MemoryTool { get; set; }
+
     private string Events(int index)
     {
         var id = $"synthetic-response-{index}";
@@ -80,6 +82,13 @@ internal sealed class RustSyntheticTurnProvider : IAsyncDisposable
             {
                 ["type"] = "function_call", ["id"] = "synthetic-tool-item",
                 ["call_id"] = ToolCallId, ["name"] = ToolName, ["arguments"] = ToolArguments,
+                ["status"] = "completed",
+            };
+        if (MemoryTool is { } memory && index == 1)
+            item = new JsonObject
+            {
+                ["type"] = "function_call", ["id"] = "memory-tool-item", ["namespace"] = "memories",
+                ["call_id"] = ToolCallId, ["name"] = memory.Name, ["arguments"] = memory.Arguments,
                 ["status"] = "completed",
             };
         var events = new[]
@@ -496,5 +505,121 @@ public sealed class RustMemoryDifferentialTests
         storage.Put(new("synthetic-account", expected), file, null);
         await CheckReadAsync(null);
         if (!enabled) Assert.Equal(0, storage.OpenCount);
+    }
+}
+
+// Compare the native tool boundary directly with the tool output returned to the
+// synthetic provider by upstream. Neither client reads production memory.
+public sealed class RustMemoryToolDifferentialTests
+{
+    private const string Lines = "alpha only\nneedle only\nalpha needle\n";
+    private const string Filename = "2026-05-26T13-42-08-remember-review-style.md";
+    private const string Note = "Remember to keep PR review comments concise.";
+
+    [Fact]
+    public Task ListSkipsExternalLinks() => CompareAsync("list", """{"path":"sample"}""");
+
+    [Fact]
+    public Task ReadLineSlice() => CompareAsync("read",
+        """{"path":"sample/MEMORY.md","line_offset":2,"max_lines":1}""", "first line\nsecond needle line\nthird line\n");
+
+    [Fact]
+    public Task ReadUnicodeFinalLine() => CompareAsync("read",
+        """{"path":"sample/MEMORY.md","line_offset":2}""", "first\nпример 🪐");
+
+    [Fact]
+    public Task SearchMultipleQueries() => CompareAsync("search",
+        """{"path":"sample","queries":["alpha","needle"],"case_sensitive":false}""");
+
+    [Fact]
+    public Task SearchSameLine() => CompareAsync("search",
+        """{"path":"sample","queries":["alpha","needle"],"match_mode":{"type":"all_on_same_line"}}""");
+
+    [Fact]
+    public Task SearchMinimalWindows() => CompareAsync("search",
+        """{"path":"sample","queries":["alpha","needle"],"match_mode":{"type":"all_within_lines","line_count":3}}""",
+        "alpha\nalpha\nneedle\nmiddle\nalpha\n");
+
+    [Fact]
+    public Task SearchContextAndCase() => CompareAsync("search",
+        """{"path":"sample","queries":["NEEDLE"],"context_lines":1,"case_sensitive":false}""");
+
+    [Fact]
+    public Task SearchNormalizedSeparators() => CompareAsync("search",
+        """{"path":"sample","queries":["open ai"],"normalized":true,"case_sensitive":false}""", "Open-AI\nNot related\n");
+
+    [Fact]
+    public Task WriteAuthorizedNote() => CompareAsync("add_ad_hoc_note",
+        new JsonObject { ["filename"] = Filename, ["note"] = Note }.ToJsonString());
+
+    [Fact]
+    public Task RejectPathAsNoteName() => CompareAsync("add_ad_hoc_note",
+        new JsonObject { ["filename"] = "../" + Filename, ["note"] = Note }.ToJsonString(), reject: true);
+
+    private static async Task CompareAsync(string name, string arguments, string content = Lines, bool reject = false)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var f = await RustThreadModelDifferentialFixture.CreateAsync(enableSyntheticTurns: true, memory: true);
+        var provider = f.SyntheticTurns ?? throw new InvalidOperationException();
+        provider.MemoryTool = (name, arguments);
+        var root = Path.Combine(f.MemoryHome, "memories_v2");
+        var sample = Directory.CreateDirectory(Path.Combine(root, "sample")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(sample, "MEMORY.md"), content, ct);
+        var outside = Directory.CreateDirectory(Path.Combine(f.MemoryHome, "outside")).FullName;
+        var secret = Path.Combine(outside, "external.md");
+        await File.WriteAllTextAsync(secret, "external alpha needle Open-AI", ct);
+        Directory.CreateSymbolicLink(Path.Combine(sample, "linked-directory"), outside);
+        File.CreateSymbolicLink(Path.Combine(sample, "linked-file.md"), secret);
+        var ids = await f.StartAsync(new JsonObject
+        {
+            ["memories.version"] = "v2", ["memories.generate_memories"] = false,
+            ["memories.use_memories"] = true, ["memories.dedicated_tools"] = true,
+        });
+        var run = await f.CallRust("turn/start", RustTurnLifecycleDifferentialTests.Input(ids.Rust,
+            name == "add_ad_hoc_note" ? Note : RustSyntheticTurnProvider.FirstPrompt));
+        var done = await f.WaitRustNotificationAsync("turn/completed", ids.Rust);
+        Assert.Equal(RustTurnLifecycleDifferentialTests.TurnId(run), RustTurnLifecycleDifferentialTests.TurnId(done));
+        Assert.Equal("completed", done.GetProperty("turn").GetProperty("status").GetString());
+        Assert.Empty(provider.Rejections);
+        var requests = provider.RustRequests.ToArray();
+        Assert.Equal(2, requests.Length);
+        var output = Assert.Single(requests[1].GetProperty("input").EnumerateArray(), item =>
+            item.TryGetProperty("type", out var type) && type.GetString() == "function_call_output");
+        Assert.Equal(RustSyntheticTurnProvider.ToolCallId, output.GetProperty("call_id").GetString());
+        var payload = output.GetProperty("output");
+        var text = payload.ValueKind == JsonValueKind.String ? payload.GetString() ?? "" :
+            string.Concat(payload.EnumerateArray().Select(item => item.GetProperty("text").GetString()));
+        var storage = new CodexMemoryBackendTests.Storage();
+        var scope = new CodexMemoryScope("synthetic-account", CodexMemoryVersion.V2);
+        storage.Put(scope, "sample/MEMORY.md", content);
+        var backend = new CodexMemoryBackend(storage, scope, Guid.Parse(ids.Native),
+            () => new(true, true, true, scope.Version), (_, _) => ValueTask.CompletedTask);
+        var call = new CodexToolCall(RustSyntheticTurnProvider.ToolCallId, name, arguments, CodexToolCallKind.Function)
+            { Namespace = "memories" };
+        var binding = new CodexMemoryTurnBinding(backend, (candidate, _) =>
+        {
+            Assert.Equal(call, candidate);
+            return ValueTask.CompletedTask;
+        });
+        if (reject)
+        {
+            Assert.Contains("filename", text);
+            Assert.Contains("YYYY-MM-DDTHH-MM-SS", text);
+            await Assert.ThrowsAsync<ArgumentException>(() => binding.ExecuteAsync(call, ct));
+            Assert.Equal(0, storage.NoteWrites);
+            Assert.Empty(Directory.EnumerateFiles(root, Filename, SearchOption.AllDirectories));
+            return;
+        }
+        var native = await binding.ExecuteAsync(call, ct);
+        Assert.StartsWith("{", text.TrimStart());
+        Assert.True(JsonElement.DeepEquals(RustThreadModelDifferentialFixture.Json(native.Text),
+            RustThreadModelDifferentialFixture.Json(text)), $"Native {native.Text}, Rust {text}");
+        if (name == "add_ad_hoc_note")
+        {
+            Assert.Equal(1, storage.NoteWrites);
+            var path = "extensions/ad_hoc/notes/" + Filename;
+            Assert.Equal(Note, (await backend.ReadAsync(path, cancellationToken: ct)).Content);
+            Assert.Equal(Note, await File.ReadAllTextAsync(Path.Combine(root, path), ct));
+        }
     }
 }
