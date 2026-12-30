@@ -47,7 +47,7 @@ public sealed partial class CodexThreadRpc
         ArgumentNullException.ThrowIfNull(startupContextProvider);
         EnableRealtime(async (request, ct) =>
         {
-            if (StartupContextEnabled(request.Parameters))
+            if (StartupContextEnabled(request.Parameters) && StartupOverride(request.Thread) is null)
             {
                 var metadata = await startupContextProvider(request.Thread, ct).ConfigureAwait(false);
                 if (metadata is not null) request = RealtimeStart(request.Thread, request.Parameters, metadata);
@@ -55,6 +55,12 @@ public sealed partial class CodexThreadRpc
             return await factory(request, ct).ConfigureAwait(false);
         });
     }
+
+    private static string? RealtimeSetting(CodexThreadDocument thread, string key) =>
+        thread.Settings.ValueKind == JsonValueKind.Object ? Text(thread.Settings, key) : null;
+
+    private static string? StartupOverride(CodexThreadDocument thread) =>
+        RealtimeSetting(thread, "experimental_realtime_ws_startup_context");
 
     private static bool StartupContextEnabled(JsonElement p) => !p.TryGetProperty("includeStartupContext", out var include) ||
         include.ValueKind == JsonValueKind.Null || Flag(p, "includeStartupContext");
@@ -141,12 +147,17 @@ public sealed partial class CodexThreadRpc
             CodexRealtimeSessionOptions.ValidateModeInstructions(Text(p, field));
         _ = Flag(p, "flushTranscriptTailOnSessionEnd");
         var include = StartupContextEnabled(p);
-        var prompt = Text(p, "prompt") ?? "";
+        var attaching = transport == "existingCall";
+        var requestedPrompt = Text(p, "prompt");
+        var configuredPrompt = attaching ? null : RealtimeSetting(thread, "experimental_realtime_ws_backend_prompt");
+        var prompt = attaching ? "" :
+            !string.IsNullOrWhiteSpace(configuredPrompt) ? configuredPrompt :
+            p.TryGetProperty("prompt", out _) ? requestedPrompt ?? "" : CodexRealtimeStartupContext.DefaultPrompt;
         if (include)
         {
-            var context = CodexRealtimeStartupContext.Build(CodexRealtimeStartupContext.ConversationMessages(
+            var context = StartupOverride(thread) ?? CodexRealtimeStartupContext.Build(CodexRealtimeStartupContext.ConversationMessages(
                 thread.Turns.SelectMany(turn => turn.Input.Concat(turn.Output))), metadata?.RecentWork, metadata?.Workspace);
-            if (context is not null) prompt = prompt.Length == 0 ? context : prompt + "\n\n" + context;
+            if (!string.IsNullOrEmpty(context)) prompt = prompt.Length == 0 ? context : prompt + "\n\n" + context;
         }
         bool? filler = p.TryGetProperty("delegationAckFiller", out var f) && f.ValueKind != JsonValueKind.Null
             ? Flag(p, "delegationAckFiller") : null;
@@ -173,7 +184,14 @@ public sealed partial class CodexThreadRpc
         };
         var sessionOptions = new CodexRealtimeSessionOptions(prompt)
         {
-            Protocol = version, Model = Text(p, "model"), ConfiguredVoice = configuredVoice,
+            Protocol = version, ConfiguredVoice = configuredVoice,
+            Model = attaching ? null : Text(p, "model") ?? RealtimeSetting(thread, "experimental_realtime_ws_model"),
+            Mode = (attaching ? null : Configured("type")) switch
+            {
+                null or "conversational" => CodexRealtimeSessionMode.Conversational,
+                "transcription" when version == "v2" => CodexRealtimeSessionMode.Transcription,
+                _ => throw Invalid("Unsupported realtime session type for the selected adapter."),
+            },
             SessionId = Text(p, "realtimeSessionId"), VoiceSessionId = Text(p, "voiceSessionId"),
             OutputModality = output == "text" ? CodexRealtimeOutputModality.Text : CodexRealtimeOutputModality.Audio,
             InitialItems = items, DelegationAckFillerSetting = filler,

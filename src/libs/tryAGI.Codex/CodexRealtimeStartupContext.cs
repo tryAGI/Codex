@@ -18,7 +18,21 @@ public static class CodexRealtimeStartupContext
     /// <summary>Budget for startup background context.</summary>
     public const int StartupTokens = 5300;
     /// <summary>Estimate tokens from the UTF-8 byte count.</summary>
-    public static int ApproximateTokens(string text) => (Encoding.UTF8.GetByteCount(text) + 3) / 4;
+    public static int ApproximateTokens(string text) => TokensForBytes(Encoding.UTF8.GetByteCount(text));
+
+    private static int TokensForBytes(int bytes) => bytes / 4 + (bytes % 4 == 0 ? 0 : 1);
+
+    internal static string DefaultPrompt => BackendPrompt.Value;
+
+    private static readonly Lazy<string> BackendPrompt = new(() =>
+    {
+        using var stream = typeof(CodexRealtimeStartupContext).Assembly
+            .GetManifestResourceStream("tryAGI.Codex.RealtimeBackendPrompt.md")
+            ?? throw new InvalidOperationException("Missing realtime backend prompt.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        // A server's local account is not the person speaking.
+        return reader.ReadToEnd().TrimEnd().Replace("{{ user_first_name }}", "there", StringComparison.Ordinal);
+    });
 
     /// <summary>Validate seed message roles and the bounded token budget.</summary>
     public static void ValidateInitialItems(IReadOnlyList<CodexRealtimeInitialItem> items)
@@ -39,20 +53,39 @@ public static class CodexRealtimeStartupContext
     public static string Truncate(string text, int tokens)
     {
         if (tokens < 0) throw new ArgumentOutOfRangeException(nameof(tokens));
-        if (ApproximateTokens(text) <= tokens) return text;
-        const string marker = "\n[... truncated ...]\n";
-        var available = tokens * 4 - Encoding.UTF8.GetByteCount(marker);
-        if (available <= 0) return "";
-        var runes = text.EnumerateRunes().ToArray();
-        var left = new StringBuilder(); var right = new List<Rune>();
-        var bytes = 0; var index = 0;
-        while (index < runes.Length && bytes + runes[index].Utf8SequenceLength <= available / 2)
-        { bytes += runes[index].Utf8SequenceLength; left.Append(runes[index++].ToString()); }
-        bytes = 0;
-        for (var i = runes.Length - 1; i >= index && bytes + runes[i].Utf8SequenceLength <= available - Encoding.UTF8.GetByteCount(left.ToString()); i--)
-        { bytes += runes[i].Utf8SequenceLength; right.Add(runes[i]); }
-        right.Reverse();
-        return left + marker + string.Concat(right.Select(x => x.ToString()));
+        var bytes = Encoding.UTF8.GetByteCount(text);
+        if (TokensForBytes(bytes) <= tokens) return text;
+
+        // Rust divides the retained content evenly, then tightens its budget to include the marker.
+        var retained = tokens;
+        while (true)
+        {
+            var limit = retained * 2;
+            var left = 0;
+            var right = text.Length;
+            var leftBytes = 0;
+            var rightBytes = 0;
+            foreach (var rune in text.EnumerateRunes())
+            {
+                if (leftBytes + rune.Utf8SequenceLength > limit) break;
+                leftBytes += rune.Utf8SequenceLength;
+                left += rune.Utf16SequenceLength;
+            }
+            while (rightBytes < limit)
+            {
+                Rune.DecodeLastFromUtf16(text.AsSpan(0, right), out var rune, out var length);
+                if (rightBytes + rune.Utf8SequenceLength > limit) break;
+                rightBytes += rune.Utf8SequenceLength;
+                right -= length;
+            }
+            var removed = TokensForBytes(bytes - retained * 4);
+            var marker = FormattableString.Invariant($"…{removed} tokens truncated…");
+            var rendered = (long)leftBytes + rightBytes + Encoding.UTF8.GetByteCount(marker);
+            var excess = (int)((rendered + 3) / 4) - tokens;
+            if (excess <= 0) return string.Concat(text.AsSpan(0, left), marker.AsSpan(), text.AsSpan(right));
+            if (retained == 0) return "";
+            retained = Math.Max(0, retained - excess);
+        }
     }
 
     /// <summary>Extract conversation text messages from stored items.</summary>
@@ -101,7 +134,7 @@ public static class CodexRealtimeStartupContext
             var assistant = turns[i].Where(x => x.Role == "assistant").Select(x => x.Text.Trim()).ToArray();
             if (assistant.Length != 0) body += "\n\nAssistant:\n" + string.Join("\n\n", assistant);
             var text = Truncate((i == turns.Count - 1 ? "### Latest turn\n" : $"### Previous turn {turns.Count - i - 1}\n") + body, Math.Min(300, remaining));
-            if (text.Length == 0) break;
+            if (text.Length == 0) continue;
             if (current.Length == 0) current.Append(introduction);
             current.Append("\n\n").Append(text); remaining -= ApproximateTokens(text);
         }
@@ -110,7 +143,8 @@ public static class CodexRealtimeStartupContext
         {
             if (string.IsNullOrWhiteSpace(body)) return;
             var heading = "## " + title + "\n";
-            sections.Add(heading + Truncate(body.Trim(), budget - ApproximateTokens(heading)));
+            var section = Truncate(body.Trim(), budget - ApproximateTokens(heading));
+            if (section.Length != 0) sections.Add(heading + section);
         }
         Add("Current Thread", current.ToString(), 1200);
         Add("Recent Work", recentWork, 2200);
