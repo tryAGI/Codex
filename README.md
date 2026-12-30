@@ -236,11 +236,17 @@ await foreach (var notification in appServer.ReadNotificationsAsync())
 }
 ```
 
-They are a hand-maintained subset (`thread/start`, `turn/start`, `turn/interrupt`, `turn/started`,
-`turn/completed`, `item/agentMessage/delta`, `error`), not a generated client: the schema has more than
-800 types and changes every release. Each model keeps members it does not declare in
-`AdditionalProperties`, and a test checks every declared member against the newest schema snapshot, so a
-renamed field fails the drift pull request instead of reading as null. Everything else is raw JSON.
+The pinned catalog has typed descriptors for 197 client requests, 88 server notifications
+and 10 server requests. Use `CodexAppServerRequests` in a host handler to read a callback
+and write its result. The host still decides whether to approve a request.
+
+The SDK combines hand-written models with contracts generated from the pinned schema.
+Run `python3 scripts/generate-app-server-contracts.py` after updating the schema and use
+`--check` to verify the generated file. Top-level models preserve unknown members in
+`AdditionalProperties`. Some nested values and unions remain `JsonElement`. Use the raw
+API when an exact payload matters, including the distinction between an omitted optional
+field and an explicit null. These descriptors describe client interoperability. Native
+execution coverage is tracked separately in the [global matrix](docs/GLOBAL-PARITY.md).
 
 Envelopes are raw JSON, so new fields and notifications pass through. Overloaded requests
 (`-32001`) are retried with backoff; plain `ws://` is accepted only for loopback hosts.

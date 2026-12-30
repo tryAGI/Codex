@@ -295,9 +295,9 @@ public sealed class CodexAppServerClient : IAsyncDisposable
         {
             return;
         }
-        catch (Exception ex) // A failing host handler must still answer, or the server waits forever.
+        catch (Exception) // A failing host handler must still answer, or the server waits forever.
         {
-            response = SerializeResponse(request.Id, null, new CodexAppServerException(CodexAppServerException.ServerErrorCode, ex.Message));
+            response = SerializeResponse(request.Id, null, new CodexAppServerException(CodexAppServerException.ServerErrorCode, "Server request handler failed."));
         }
 
         try { await transport.SendAsync(response, lifetime.Token).ConfigureAwait(false); }
@@ -339,9 +339,11 @@ public sealed class CodexAppServerClient : IAsyncDisposable
 
     private static CodexAppServerException ToException(JsonElement error)
     {
-        if (error.ValueKind != JsonValueKind.Object) return new CodexAppServerException(error.GetRawText());
-        var code = error.TryGetProperty("code", out var c) && c.TryGetInt32(out var value) ? value : CodexAppServerException.ServerErrorCode;
-        var message = error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? string.Empty : error.GetRawText();
+        const string invalid = "Invalid App Server error response.";
+        if (error.ValueKind != JsonValueKind.Object) return new CodexAppServerException(invalid);
+        var code = error.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.Number
+            && c.TryGetInt32(out var value) ? value : CodexAppServerException.ServerErrorCode;
+        var message = error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? invalid : invalid;
         JsonElement? data = error.TryGetProperty("data", out var d) ? d.Clone() : null;
         return new CodexAppServerException(code, message, data);
     }

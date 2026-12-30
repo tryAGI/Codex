@@ -216,6 +216,77 @@ public sealed class CodexAppServerClientTests
         Assert.Equal("cwd", ex.ErrorData?.GetProperty("field").GetString());
     }
 
+    [Theory]
+    [InlineData("\"-32001\"")]
+    [InlineData("true")]
+    [InlineData("null")]
+    [InlineData("1.5")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("2147483648")]
+    [InlineData("-2147483649")]
+    public async Task MalformedErrorCodeFailsOnlyTheCorrelatedRequest(string code)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = new FakeServer();
+        server.Respond = request => request.GetProperty("method").GetString() == "thread/start" ? null : "{}";
+        server.RespondError = _ => $$$"""{"code":{{{code}}},"message":"bad code","data":{"retry":false}}""";
+        await using var client = await CodexAppServerClient.ConnectAsync(new CodexAppServerOptions(), server, ct);
+
+        var error = await Assert.ThrowsAsync<CodexAppServerException>(() => client.RequestAsync("thread/start", null, ct));
+        Assert.Equal(CodexAppServerException.ServerErrorCode, error.Code);
+        Assert.Equal("bad code", error.Message);
+        Assert.False(error.ErrorData?.GetProperty("retry").GetBoolean());
+        var next = await client.RequestAsync("thread/list", null, ct);
+        Assert.Equal(JsonValueKind.Object, next.ValueKind);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("""{"code":-32602,"data":"private-details"}""")]
+    [InlineData("""{"message":42,"data":"private-details"}""")]
+    public async Task MalformedErrorsDoNotExposeDataAsMessage(string payload)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = new FakeServer();
+        server.Respond = request => request.GetProperty("method").GetString() == "initialize" ? "{}" : null;
+        server.RespondError = _ => payload;
+        await using var client = await CodexAppServerClient.ConnectAsync(new CodexAppServerOptions(), server, ct);
+        var error = await Assert.ThrowsAsync<CodexAppServerException>(() => client.RequestAsync("thread/start", null, ct));
+        Assert.Equal("Invalid App Server error response.", error.Message);
+    }
+
+    [Fact]
+    public async Task UnexpectedHandlerFailuresArePrivateAndExplicitRpcErrorsArePreserved()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = new FakeServer();
+        var options = new CodexAppServerOptions
+        {
+            ServerRequestHandler = (request, _) =>
+            {
+                if (request.Method == "explicit")
+                    throw new CodexAppServerException(-32602, "invalid params", Json("""{"field":"id"}"""));
+                throw new InvalidOperationException("private-details");
+            },
+        };
+        await using var client = await CodexAppServerClient.ConnectAsync(options, server, ct);
+        server.Push("""{"id":"a","method":"unexpected"}""");
+        var failure = await server.NextSentAsync(ct);
+        Assert.Equal("a", failure.GetProperty("id").GetString());
+        Assert.DoesNotContain("private-details", failure.GetRawText());
+        Assert.Equal(CodexAppServerException.ServerErrorCode, failure.GetProperty("error").GetProperty("code").GetInt32());
+
+        server.Push("""{"id":12,"method":"explicit"}""");
+        var response = await server.NextSentAsync(ct);
+        Assert.Equal(12, response.GetProperty("id").GetInt32());
+        var error = response.GetProperty("error");
+        Assert.Equal(-32602, error.GetProperty("code").GetInt32());
+        Assert.Equal("invalid params", error.GetProperty("message").GetString());
+        Assert.Equal("id", error.GetProperty("data").GetProperty("field").GetString());
+    }
+
     [Fact]
     public async Task OverloadedRequestsAreRetried()
     {
