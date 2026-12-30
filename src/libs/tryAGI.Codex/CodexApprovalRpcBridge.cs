@@ -184,6 +184,32 @@ public sealed class CodexApprovalRpcBridge
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Create one host-owned permission session for this authenticated connection.
+    /// The host must validate the reviewer, working directory, scope, strict review and all policy
+    /// constraints on issuance and every use. Dispose when the connection or thread ends.</summary>
+    public CodexScopedPermissions OpenPermissionSession(string threadId, string? environmentId,
+        string workingDirectory, Func<CodexPermissionCheck, CancellationToken, ValueTask<bool>> authorize)
+    {
+        if (!ValidIdentity(threadId) || environmentId is not null && !ValidIdentity(environmentId) ||
+            !Path.IsPathFullyQualified(workingDirectory) || Path.GetFullPath(workingDirectory) != workingDirectory)
+            throw Invalid("Invalid permission context.");
+        ArgumentNullException.ThrowIfNull(authorize);
+        return new(this, store, threadId, environmentId, workingDirectory, authorize);
+    }
+
+    internal async Task<CodexApprovalRecord> MatchPermissionsAsync(JsonElement requestId,
+        CodexApprovalAction action, long revision, JsonElement parameters, JsonElement response, CancellationToken ct)
+    {
+        ValidatePayload(parameters);
+        ValidatePayload(response);
+        var record = await MatchAsync(requestId, Permissions, action, ct).ConfigureAwait(false);
+        if (record.State != CodexApprovalState.Pending || record.Revision != revision ||
+            record.RpcBinding is not { } binding || binding.ParametersSha256 != CodexApprovalAction.Fingerprint(Encoding.UTF8.GetBytes(parameters.GetRawText())))
+            throw Invalid("Stale or changed permission request.");
+        _ = Classify(Permissions, response, binding);
+        return record;
+    }
+
     private async Task<CodexApprovalRecord> MatchAsync(JsonElement requestId, string method,
         CodexApprovalAction action, CancellationToken ct)
     {

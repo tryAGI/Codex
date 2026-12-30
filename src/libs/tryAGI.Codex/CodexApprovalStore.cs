@@ -206,6 +206,26 @@ public sealed class CodexApprovalStore
         return clock.GetUtcNow() < consumed.ExpiresAt ? consumed : null;
     }
 
+    // A scoped permission decision must never become a reusable one-action approval, even
+    // momentarily. Authorize the exact pending revision and consume it in the same CAS.
+    internal async Task<CodexApprovalRecord> ConsumePermissionDecisionAsync(CodexApprovalRecord pending,
+        string actorId, CancellationToken ct)
+    {
+        ValidateIdentity(actorId, nameof(actorId));
+        if (pending.AccountId != accountId || pending.Action.Kind != CodexApprovalKind.Permissions ||
+            pending.State != CodexApprovalState.Pending || pending.RpcBinding is null || !IsUnexpired(pending))
+            throw Conflict();
+        await authorize(new(pending, actorId, CodexApprovalState.Approved), ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if (!IsUnexpired(pending)) throw Conflict();
+        var consumed = Transition(pending, CodexApprovalState.Consumed, actorId);
+        if (!await storage.CompareExchangeAsync(accountId, pending.Id, pending.Revision, consumed, ct).ConfigureAwait(false))
+            throw Conflict();
+        ct.ThrowIfCancellationRequested();
+        if (!IsUnexpired(consumed)) throw Conflict();
+        return consumed;
+    }
+
     private async Task<CodexApprovalRecord> MutateAsync(Guid id, CodexApprovalAction expectedAction,
         long expectedRevision, string actorId, CodexApprovalState state, CancellationToken ct)
     {

@@ -299,6 +299,168 @@ public sealed class CodexApprovalRpcBridgeTests
         Assert.Empty(f.Storage.Records);
     }
 
+    private const string Network = """{"network":{"enabled":true}}""";
+    private static string DirectoryPath => Path.GetFullPath(Path.GetTempPath());
+    private static JsonElement ProfileRequest(string permissions) =>
+        Request(",\"cwd\":" + JsonSerializer.Serialize(DirectoryPath) + ",\"permissions\":" + permissions);
+    private static JsonElement GrantResponse(string permissions, string scope = "turn") =>
+        Json("{\"permissions\":" + permissions + ",\"scope\":\"" + scope + "\",\"strictAutoReview\":true}");
+
+    private static CodexScopedPermissions Session(Fixture f, Func<CodexPermissionCheck, bool>? policy = null)
+    {
+        var session = f.Bridge.OpenPermissionSession("thread", null, DirectoryPath,
+            (check, _) => ValueTask.FromResult(policy?.Invoke(check) ?? true));
+        session.BeginTurn("turn");
+        return session;
+    }
+
+    private static async Task<Guid> Issue(Fixture f, CodexScopedPermissions session, string permissions = Network,
+        string scope = "turn", string actor = "reviewer")
+    {
+        var action = Action(CodexApprovalKind.Permissions);
+        var parameters = ProfileRequest(permissions);
+        var request = await f.Admit(Json("1"), Permissions, parameters, action);
+        return await session.GrantAsync(Json("1"), action, request.Record.Revision, actor,
+            parameters, GrantResponse(permissions, scope), Ct);
+    }
+
+    [Theory]
+    [InlineData("turn")]
+    [InlineData("session")]
+    public async Task PermissionScopeCannotEscapeItsConnectionOrReviveAfterTurnEnd(string scope)
+    {
+        var f = new Fixture();
+        using var session = Session(f);
+        var id = await Issue(f, session, scope: scope);
+        var grant = await session.ResolveAsync(id, "turn", Ct);
+        Assert.Equal(CodexApprovalState.Consumed, grant.Request.State);
+        Assert.True(grant.StrictAutoReview);
+        Assert.Equal(scope == "session", grant.SessionScope);
+        Assert.Null(await f.Store.TryConsumeAsync(id, grant.Request.Action, Ct));
+        using var other = Session(f);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => other.ResolveAsync(id, "turn", Ct).AsTask());
+        session.BeginTurn("next");
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ResolveAsync(id, "turn", Ct).AsTask());
+        if (scope == "session")
+            Assert.Equal("next", (await session.ResolveAsync(id, "next", Ct)).CurrentTurnId);
+        else
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ResolveAsync(id, "next", Ct).AsTask());
+        session.BeginTurn("turn");
+        if (scope == "turn")
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ResolveAsync(id, "turn", Ct).AsTask());
+        session.Dispose();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ResolveAsync(id, "turn", Ct).AsTask());
+    }
+
+    [Fact]
+    public async Task PermissionChecksRetainDenySpecialPathsDepthAndReviewRequirement()
+    {
+        const string profile = """
+            {"fileSystem":{"globScanMaxDepth":3,"entries":[
+              {"access":"read","path":{"type":"special","value":{"kind":"project_roots","subpath":"src"}}},
+              {"access":"deny","path":{"type":"glob_pattern","pattern":"**/.env"}}]}}
+            """;
+        var f = new Fixture();
+        var checks = 0;
+        using var session = Session(f, check =>
+        {
+            checks++;
+            Assert.True(check.StrictAutoReview);
+            Assert.Equal(DirectoryPath, check.WorkingDirectory);
+            Assert.True(JsonElement.DeepEquals(Json(profile), check.Permissions));
+            Assert.DoesNotContain(".env", check.ToString());
+            return true;
+        });
+        var id = await Issue(f, session, profile);
+        await session.ResolveAsync(id, "turn", Ct);
+        Assert.Equal(3, checks);
+    }
+
+    [Theory]
+    [InlineData("""{"network":{"enabled":true,"domain":"host"}}""")]
+    [InlineData("""{"network":{"enabled":false}}""")]
+    [InlineData("""{"fileSystem":{"read":["relative"]}}""")]
+    [InlineData("""{"fileSystem":{"entries":[{"access":"execute","path":{"type":"special","value":{"kind":"root"}}}]}}""")]
+    [InlineData("""{"fileSystem":{"entries":[{"access":"write","path":{"type":"special","value":{"kind":"project_roots","subpath":"../other"}}}]}}""")]
+    [InlineData("""{"fileSystem":{"entries":[{"access":"read","path":{"type":"special","value":{"kind":"unknown"}}}]}}""")]
+    [InlineData("""{"fileSystem":{"entries":[{"access":"write","path":{"type":"glob_pattern","pattern":"*"}}]}}""")]
+    [InlineData("""{"fileSystem":{"globScanMaxDepth":0,"entries":[]}}""")]
+    [InlineData("""{"futureAccess":true}""")]
+    public async Task UnknownPermissionConstraintsCannotReachHostPolicy(string profile)
+    {
+        var f = new Fixture();
+        using var session = Session(f, _ => throw new InvalidOperationException("Unexpected host evaluation."));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Issue(f, session, profile));
+        Assert.Equal(CodexApprovalState.Pending, Assert.Single(f.Storage.Records).Value.State);
+    }
+
+    [Fact]
+    public async Task RebindingAndExpansionCannotConsumePendingPermissions()
+    {
+        var f = new Fixture();
+        using var session = Session(f);
+        var parameters = ProfileRequest(Network);
+        var action = Action(CodexApprovalKind.Permissions);
+        var request = await f.Admit(Json("1"), Permissions, parameters, action);
+        var revision = request.Record.Revision;
+        await Assert.ThrowsAsync<CodexThreadRpcException>(() => session.GrantAsync(Json("1"), action, revision,
+            "reviewer", ProfileRequest("{}"), GrantResponse(Network), Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.GrantAsync(Json("1"), action, revision,
+            "reviewer", parameters, GrantResponse("""{"fileSystem":{"entries":[{"access":"read","path":{"type":"special","value":{"kind":"root"}}}]}}"""), Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.GrantAsync(Json("1"), action, revision,
+            "intruder", parameters, GrantResponse(Network), Ct));
+        Assert.Equal(CodexApprovalState.Pending, Assert.Single(f.Storage.Records).Value.State);
+    }
+
+    [Fact]
+    public async Task RevocationDuringHostCheckFencesThePendingResolution()
+    {
+        var f = new Fixture();
+        var revoke = false;
+        System.Action? callback = null;
+        using var session = Session(f, _ =>
+        {
+            if (revoke) callback?.Invoke();
+            return true;
+        });
+        var id = await Issue(f, session);
+        callback = () => session.Revoke(id);
+        revoke = true;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ResolveAsync(id, "turn", Ct).AsTask());
+        Assert.False(session.Revoke(id));
+    }
+
+    [Fact]
+    public async Task PolicyChangeAfterDecisionAndExpiryFailClosed()
+    {
+        var f = new Fixture();
+        using var denied = Session(f, check => check.Request.State == CodexApprovalState.Pending);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Issue(f, denied));
+        Assert.Equal(CodexApprovalState.Consumed, Assert.Single(f.Storage.Records).Value.State);
+        var another = new Fixture();
+        using var session = Session(another);
+        var id = await Issue(another, session);
+        another.Clock.Now = another.Expires;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ResolveAsync(id, "turn", Ct).AsTask());
+    }
+
+    [Fact]
+    public async Task LostPermissionCommitCannotCreateAnActiveOrReplayableGrant()
+    {
+        var f = new Fixture();
+        using var session = Session(f);
+        var action = Action(CodexApprovalKind.Permissions);
+        var parameters = ProfileRequest(Network);
+        var pending = await f.Admit(Json("1"), Permissions, parameters, action);
+        f.Storage.ThrowAfterCommit = true;
+        Task<Guid> Decide() => session.GrantAsync(Json("1"), action, pending.Record.Revision,
+            "reviewer", parameters, GrantResponse(Network), Ct);
+        await Assert.ThrowsAsync<IOException>(Decide);
+        await Assert.ThrowsAsync<CodexThreadRpcException>(Decide);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.ResolveAsync(pending.Record.Id, "turn", Ct).AsTask());
+        Assert.Equal(CodexApprovalState.Consumed, Assert.Single(f.Storage.Records).Value.State);
+    }
+
     private sealed class Fixture
     {
         internal Clock Clock { get; } = new();
