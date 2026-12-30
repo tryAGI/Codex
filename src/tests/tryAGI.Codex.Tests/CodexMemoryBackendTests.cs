@@ -643,4 +643,69 @@ public sealed class CodexMemoryBackendTests
         Assert.Equal(0, lifecycle.Reads);
         Assert.Equal(0, lifecycle.Writes);
     }
+
+    [Theory]
+    [InlineData(CodexMemoryVersion.V1, CodexMemoryVersion.V2)]
+    [InlineData(CodexMemoryVersion.V2, CodexMemoryVersion.V1)]
+    public async Task LiveMemoryConfigurationRetainsInitialThreadNamespace(CodexMemoryVersion initial,
+        CodexMemoryVersion replacement)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new Storage();
+        var scopes = new List<CodexMemoryScope>();
+        using var session = new CodexMemoryThreadSession(Document(), new(false, true, true, initial), 1,
+            storage, (access, _) => { scopes.Add(access.Scope); return ValueTask.CompletedTask; });
+        var original = new CodexResponseOptions("test", "trusted");
+        Assert.Same(original, await session.Binding.PrepareAsync(Document(), original, ct));
+        Assert.Equal(0, storage.OpenCount);
+        Assert.True(session.TryUpdateConfiguration(2, new(true, true, true, replacement)));
+        Assert.Equal(initial, session.Version);
+        var prepared = await session.Binding.PrepareAsync(Document(), original, ct);
+        Assert.Single(prepared.Tools);
+        await session.Binding.ExecuteAsync(MemoryCall("list", "{}"), ct);
+        Assert.NotEmpty(scopes);
+        Assert.All(scopes, scope => Assert.Equal(initial, scope.Version));
+        Assert.True(session.TryUpdateConfiguration(3, new(true, false, true, replacement)));
+        Assert.False(session.TryUpdateConfiguration(2, new(true, true, true, replacement)));
+        Assert.False(session.TryUpdateConfiguration(3, new(true, true, true, replacement)));
+        var count = storage.OpenCount;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            session.Binding.ExecuteAsync(MemoryCall("list", "{}"), ct));
+        Assert.Same(original, await session.Binding.PrepareAsync(Document(), original, ct));
+        Assert.Equal(count, storage.OpenCount);
+    }
+
+    [Fact]
+    public async Task SessionCloseDisablesPreviouslyIssuedRpcAndToolBindings()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new Storage();
+        storage.Put("memory_summary.md", "saved");
+        using var session = new CodexMemoryThreadSession(Document(), new(true, true, false, Scope.Version), 0,
+            storage, (_, _) => ValueTask.CompletedTask);
+        var rpc = session.CreateRpc((_, _) => ValueTask.CompletedTask);
+        Assert.Equal("saved", (await rpc.ReadThreadAsync(Thread, ct)).Summary);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => rpc.ReadThreadAsync(Guid.NewGuid(), ct));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.TryUpdateConfiguration(1, new(true, true, true)));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => rpc.ReadThreadAsync(Thread, ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            session.Binding.ExecuteAsync(MemoryCall("list", "{}"), ct));
+        Assert.Equal(1, storage.OpenCount);
+    }
+
+    [Fact]
+    public async Task EphemeralThreadCannotEnableReadsByChangingLiveConfiguration()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var storage = new Storage();
+        using var session = new CodexMemoryThreadSession(Document("""{"ephemeral":true}"""),
+            new(true, true, true, Scope.Version), 0, storage, (_, _) => throw new UnauthorizedAccessException());
+        Assert.True(session.TryUpdateConfiguration(1, new(true, true, true)));
+        var rpc = session.CreateRpc((_, _) => ValueTask.CompletedTask);
+        Assert.Null((await rpc.ReadThreadAsync(Thread, ct)).Summary);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            session.Binding.ExecuteAsync(MemoryCall("list", "{}"), ct));
+        Assert.Equal(0, storage.OpenCount);
+    }
 }

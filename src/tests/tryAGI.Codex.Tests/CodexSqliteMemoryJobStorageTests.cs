@@ -1018,4 +1018,143 @@ public sealed class CodexSqliteMemoryJobStorageTests
         public ValueTask<CodexMemoryJobReceipt?> ReadReceiptAsync(CodexMemoryJobKey key, Guid id, CancellationToken ct) =>
             inner.ReadReceiptAsync(key, id, ct);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyOneFreshRunnerWinsForEachJobAcrossIndependentConnections(bool global)
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var clock = new Clock();
+        var thread = Guid.NewGuid();
+        await using var first = await fixture.Open(clock, true);
+        await using var second = await fixture.Open(clock);
+        if (global) await Extract(first, clock, thread, 2, "input");
+        else Assert.True(await first.PublishSourceAsync(new(thread, 2, true), Ct));
+        var key = Key(global ? null : thread);
+        var a = Jobs(first, clock);
+        var b = Jobs(second, clock);
+        var planA = Assert.IsType<CodexMemoryJobChange>(
+            a.PrepareClaim(await a.ReadAsync(key, Ct), Guid.NewGuid(), Guid.NewGuid(), Lease).Change);
+        var planB = Assert.IsType<CodexMemoryJobChange>(
+            b.PrepareClaim(await b.ReadAsync(key, Ct), Guid.NewGuid(), Guid.NewGuid(), Lease).Change);
+        var results = await Task.WhenAll(a.ApplyAsync(planA, Ct).AsTask(), b.ApplyAsync(planB, Ct).AsTask());
+        var winner = Assert.Single(results, r => r.Settlement == CodexMemoryJobSettlement.Applied);
+        Assert.Single(results, r => r.Settlement == CodexMemoryJobSettlement.Conflict);
+        var observed = await b.ReadAsync(key, Ct);
+        Assert.Equal(winner.OperationId, observed.State?.OwnershipToken);
+        Assert.Equal(CodexMemoryJobClaimOutcome.Running,
+            b.PrepareClaim(observed, Guid.NewGuid(), Guid.NewGuid(), Lease).Outcome);
+    }
+
+    [Fact]
+    public async Task ExhaustedRetriesPersistAcrossReopenAndResetOnlyForNewerSource()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var clock = new Clock();
+        var thread = Guid.NewGuid();
+        var worker = Guid.NewGuid();
+        await using (var storage = await fixture.Open(clock, true))
+        {
+            Assert.True(await storage.PublishSourceAsync(new(thread, 9, true), Ct));
+            var jobs = Jobs(storage, clock);
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var claim = await Claim(jobs, Key(thread), worker);
+                var failure = jobs.PrepareFailure(await jobs.ReadAsync(Key(thread), Ct), worker,
+                    claim.OperationId, Guid.NewGuid(), "temporary", TimeSpan.FromMinutes(1));
+                Assert.Equal(CodexMemoryJobSettlement.Applied, (await jobs.ApplyAsync(failure, Ct)).Settlement);
+                Assert.Equal(CodexMemoryJobClaimOutcome.RetryBackoff, jobs.PrepareClaim(
+                    await jobs.ReadAsync(Key(thread), Ct), worker, Guid.NewGuid(), Lease).Outcome);
+                clock.Advance(TimeSpan.FromMinutes(2));
+            }
+        }
+        await using var reopened = await fixture.Open(clock);
+        var recovered = Jobs(reopened, clock);
+        Assert.Equal(CodexMemoryJobClaimOutcome.RetryExhausted, recovered.PrepareClaim(
+            await recovered.ReadAsync(Key(thread), Ct), worker, Guid.NewGuid(), Lease).Outcome);
+        Assert.True(await reopened.PublishSourceAsync(new(thread, 10, true), Ct));
+        var fresh = await Claim(recovered, Key(thread), worker);
+        Assert.Equal(3, fresh.Next.RetryRemaining);
+        Assert.Equal(10L, fresh.Next.ClaimedWatermark);
+    }
+
+    [Fact]
+    public async Task RemovingSelectedSourceInvalidatesOnlyExactInputsAndRequeuesOnce()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var clock = new Clock();
+        var selected = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        await using var storage = await fixture.Open(clock, true);
+        await Extract(storage, clock, selected, 1, "selected");
+        await Extract(storage, clock, other, 2, "other");
+        var jobs = Jobs(storage, clock);
+        var worker = Guid.NewGuid();
+        var claim = await Claim(jobs, Key(), worker);
+        var success = jobs.PreparePhase2Success(await jobs.ReadAsync(Key(), Ct), worker,
+            claim.OperationId, Guid.NewGuid(), new("artifact", [new(selected, 1)]));
+        Assert.Equal(CodexMemoryJobSettlement.Applied, (await jobs.ApplyAsync(success, Ct)).Settlement);
+        Assert.True(await storage.PublishSourceAsync(new(other, 3, false), Ct));
+        Assert.Equal("artifact", (await storage.ReadConsolidationAsync(Ct)).ArtifactRevision);
+        var before = Assert.IsType<CodexMemoryJobState>((await jobs.ReadAsync(Key(), Ct)).State);
+        Assert.True(await storage.PublishSourceAsync(new(selected, 4, false), Ct));
+        Assert.Empty(await storage.ListEligibleOutputsAsync(cancellationToken: Ct));
+        Assert.Null((await storage.ReadConsolidationAsync(Ct)).ArtifactRevision);
+        var after = Assert.IsType<CodexMemoryJobState>((await jobs.ReadAsync(Key(), Ct)).State);
+        Assert.True(after.InputWatermark > before.InputWatermark);
+        Assert.Equal(CodexMemoryJobStatus.Pending, after.Status);
+        Assert.True(await storage.PublishSourceAsync(new(selected, 4, false), Ct));
+        Assert.False(await storage.PublishSourceAsync(new(selected, 3, true), Ct));
+        Assert.Equal(after, (await jobs.ReadAsync(Key(), Ct)).State);
+        Assert.Equal(CodexMemoryJobClaimOutcome.Cooldown,
+            jobs.PrepareClaim(await jobs.ReadAsync(Key(), Ct), worker, Guid.NewGuid(), Lease).Outcome);
+        clock.Advance(TimeSpan.FromHours(6));
+        Assert.Equal(after.InputWatermark, (await Claim(jobs, Key(), worker)).Next.ClaimedWatermark);
+    }
+
+    [Fact]
+    public async Task ThreadSessionUsesPublishedSummaryForTurnAndRpcWithLiveOptOut()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        var clock = new Clock();
+        var consumer = Guid.NewGuid();
+        await using var storage = await fixture.Open(clock, true);
+        await Extract(storage, clock, Guid.NewGuid(), 1, "input");
+        Assert.True(await storage.PublishMemoryIoPolicyAsync(new(consumer, 1, true, true, true), Ct));
+        var jobs = Jobs(storage, clock);
+        var admission = Admission(await Claim(jobs, Key(), Guid.NewGuid()));
+        Assert.True(await storage.TryAdmitSamplingAsync(admission, Ct));
+        var output = await storage.StageMemoryArtifactAsync(admission,
+            await storage.ListEligibleOutputsAsync(cancellationToken: Ct),
+            [new("memory_summary.md", LocalSummary), new("MEMORY.md", "alpha\nbeta\n")], Ct);
+        var complete = jobs.PreparePhase2Success(await jobs.ReadAsync(Key(), Ct), admission.WorkerId,
+            admission.OwnershipToken, Guid.NewGuid(), output);
+        Assert.Equal(CodexMemoryJobSettlement.Applied, (await jobs.ApplyAsync(complete, Ct)).Settlement);
+        using var settings = System.Text.Json.JsonDocument.Parse("{}");
+        var thread = new CodexThreadDocument(1, consumer, Scope.AccountId, 1, settings.RootElement.Clone(),
+            clock.GetUtcNow(), clock.GetUtcNow(), []);
+        using var session = new CodexMemoryThreadSession(thread, new(true, true, true, Scope.Version), 1,
+            storage, (_, _) => ValueTask.CompletedTask);
+        var rpc = session.CreateRpc((_, _) => ValueTask.CompletedTask);
+        var options = new CodexResponseOptions("test", "trusted");
+        Assert.Equal(LocalSummary, (await rpc.ReadThreadAsync(consumer, Ct)).Summary);
+        var prepared = await session.Binding.PrepareAsync(thread, options, Ct);
+        Assert.Contains("MEMORY_SUMMARY_JSON", prepared.Instructions);
+        Assert.Single(prepared.Tools);
+        var call = new CodexToolCall("lookup", "search",
+            """{"path":"MEMORY.md","queries":["alpha","beta"],"match_mode":{"type":"all_within_lines","line_count":2}}""",
+            CodexToolCallKind.Function) { Namespace = "memories" };
+        var result = await session.Binding.ExecuteAsync(call, Ct);
+        using var data = System.Text.Json.JsonDocument.Parse(result.Text);
+        Assert.Equal(1, data.RootElement.GetProperty("matches").GetArrayLength());
+        Assert.True(session.TryUpdateConfiguration(2, new(true, false, true, CodexMemoryVersion.V1)));
+        Assert.Same(options, await session.Binding.PrepareAsync(thread, options, Ct));
+        Assert.Null((await rpc.ReadThreadAsync(consumer, Ct)).Summary);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => session.Binding.ExecuteAsync(call, Ct));
+    }
 }

@@ -279,3 +279,89 @@ public sealed class CodexMemoryTurnBinding
         return array;
     }
 }
+
+/// <summary>
+/// Memory extension state for a single loaded thread. Start it with the authoritative version
+/// for that thread, including on resume. The host retains storage ownership and supplies live
+/// authorization. Closing the session disables outstanding tool and RPC bindings.
+/// </summary>
+public sealed class CodexMemoryThreadSession : IDisposable
+{
+    private sealed record Configuration(long Revision, CodexMemoryPolicy Policy, bool Closed);
+    private Configuration current;
+    private readonly CodexMemoryBackend backend;
+    private readonly Guid threadId;
+    private readonly string accountId;
+    private readonly bool ephemeral;
+
+    /// <summary>Captures thread identity and version before any read or model turn.</summary>
+    public CodexMemoryThreadSession(CodexThreadDocument thread, CodexMemoryPolicy policy, long configurationRevision,
+        ICodexMemoryStorage storage, Func<CodexMemoryAccess, CancellationToken, ValueTask> authorize,
+        Func<CodexToolCall, CancellationToken, ValueTask>? authorizeNote = null)
+    {
+        ArgumentNullException.ThrowIfNull(thread);
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentOutOfRangeException.ThrowIfNegative(configurationRevision);
+        threadId = thread.Id;
+        accountId = thread.AccountId;
+        ephemeral = thread.Settings.TryGetProperty("ephemeral", out var flag) &&
+            flag.ValueKind is not (JsonValueKind.False or JsonValueKind.Null);
+        current = new(configurationRevision,
+            ephemeral ? policy.WithConfiguration(false, false, false) : policy, false);
+        backend = new(storage, new(accountId, policy.Version), threadId,
+            () => Volatile.Read(ref current).Policy, authorize);
+        Binding = new(backend, authorizeNote);
+    }
+
+    /// <summary>Thread-bound native agent integration and memory tool executor.</summary>
+    public CodexMemoryTurnBinding Binding { get; }
+
+    /// <summary>Version selected at start. A live settings update cannot move this session.</summary>
+    public CodexMemoryVersion Version => backend.Version;
+
+    /// <summary>Applies newer settings only. Returns false for stale or duplicate revisions.</summary>
+    public bool TryUpdateConfiguration(long revision, CodexMemoryPolicy settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentOutOfRangeException.ThrowIfNegative(revision);
+        while (true)
+        {
+            var prior = Volatile.Read(ref current);
+            ObjectDisposedException.ThrowIf(prior.Closed, this);
+            if (revision <= prior.Revision) return false;
+            var effective = ephemeral ? prior.Policy : prior.Policy.WithConfiguration(
+                settings.MemoryToolEnabled, settings.UseMemories, settings.DedicatedTools);
+            var next = new Configuration(revision, effective, false);
+            if (ReferenceEquals(Interlocked.CompareExchange(ref current, next, prior), prior)) return true;
+        }
+    }
+
+    /// <summary>Creates the native RPC handler. Account-wide lifecycle effects require an explicit host adapter.</summary>
+    public CodexMemoryRpc CreateRpc(Func<CodexMemoryRpcAccess, CancellationToken, ValueTask> authorize,
+        ICodexMemoryLifecycleStorage? lifecycle = null)
+    {
+        ArgumentNullException.ThrowIfNull(authorize);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref current).Closed, this);
+        return new(accountId, (id, _) => ValueTask.FromResult<CodexMemoryBackend?>(id == threadId ? backend : null),
+            async (access, token) =>
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref current).Closed, this);
+                if (access.ThreadId is { } target && target != threadId)
+                    throw new UnauthorizedAccessException("Memory RPC targets another thread.");
+                await authorize(access, token).ConfigureAwait(false);
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref current).Closed, this);
+            }, lifecycle);
+    }
+
+    /// <summary>Disables future access without disposing the shared host storage.</summary>
+    public void Dispose()
+    {
+        while (true)
+        {
+            var prior = Volatile.Read(ref current);
+            if (prior.Closed) return;
+            var next = prior with { Closed = true, Policy = prior.Policy.WithConfiguration(false, false, false) };
+            if (ReferenceEquals(Interlocked.CompareExchange(ref current, next, prior), prior)) return;
+        }
+    }
+}

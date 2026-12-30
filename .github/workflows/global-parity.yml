@@ -100,3 +100,52 @@ jobs:
               raise SystemExit(f"Missing cases {missing} or unsuccessful approval tests")
           print(f"Verified {len(cases)} durable approval cases on {os.environ['GITHUB_SHA']}")
           PY
+
+  durable-memory:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Exercise both memory pipelines with system SQLite
+        run: |
+          dotnet test src/tests/tryAGI.Codex.Tests/tryAGI.Codex.Tests.csproj -c Release \
+            --filter 'FullyQualifiedName~CodexSqliteMemory|FullyQualifiedName~CodexMemoryBackendTests|FullyQualifiedName~CodexMemoryJobsTests|FullyQualifiedName~CodexMemoryPolicyTests' \
+            --logger 'console;verbosity=normal' --logger 'trx;LogFileName=memory.trx' \
+            --results-directory "$RUNNER_TEMP/memory"
+      - name: Require passing storage and native thread results without skips
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(Path(os.environ["RUNNER_TEMP"]) / "memory" / "memory.trx")
+          cases = root.findall(".//{*}UnitTestResult")
+          names = [case.attrib["testName"] for case in cases]
+          required = {
+              "OnlyOneFreshRunnerWinsForEachJobAcrossIndependentConnections(global: True)",
+              "OnlyOneFreshRunnerWinsForEachJobAcrossIndependentConnections(global: False)",
+              "ExhaustedRetriesPersistAcrossReopenAndResetOnlyForNewerSource",
+              "RemovingSelectedSourceInvalidatesOnlyExactInputsAndRequeuesOnce",
+              "ThreadSessionUsesPublishedSummaryForTurnAndRpcWithLiveOptOut",
+              "StartupFiltersBeforeScanLimitAndProbesOnlySelectedCandidates",
+              "ConsolidationRejectsStaleSelectionAndRevocationHidesPublishedArtifact",
+              "NativeThreadUsesMemoryToolsThroughExistingDurableAdmission",
+              "AccountResetFencesBothNamespacesAndPreservesModesAndReceipts",
+              "WorkerExtractsAndConsolidatesExactlyOnce",
+              "RevocationAndNewGenerationFenceACompletionPreparedBeforePolicyChange",
+              "LostSamplingAdmissionNeverDispatchesAfterRecovery",
+              "RetentionRanksActualUsageAndPreservesSelectedOutputsAndJobWatermarks",
+              "SessionCloseDisablesPreviouslyIssuedRpcAndToolBindings",
+              "EphemeralThreadCannotEnableReadsByChangingLiveConfiguration",
+          }
+          missing = sorted(name for name in required if not any(case.lower().endswith("." + name.lower()) for case in names))
+          if missing or any(case.get("outcome") != "Passed" for case in cases):
+              raise SystemExit(f"Missing cases {missing} or unsuccessful memory tests")
+          print(f"Verified {len(cases)} memory cases on {os.environ['GITHUB_SHA']}")
+          PY
