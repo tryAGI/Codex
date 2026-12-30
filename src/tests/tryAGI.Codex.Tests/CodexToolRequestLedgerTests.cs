@@ -240,4 +240,135 @@ public sealed class CodexToolRequestLedgerTests
             Json("""{"success":true,"contentItems":[{"type":"shell","text":"unexpected"}]}"""), ct));
         Assert.Equal(CodexToolRequestState.Pending, (await ledger.ReadAsync(Dynamic, ct))!.State);
     }
+
+    private static CodexAppServerRequest Rpc => new(Json("1"), "item/tool/call", DynamicParameters);
+
+    [Theory]
+    [InlineData("item/tool/call")]
+    [InlineData("item/tool/requestUserInput")]
+    [InlineData("mcpServer/elicitation/request")]
+    public async Task RpcReturnsOnlyCommittedRepliesAndNeverPublishesDuplicates(string method)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new Clock();
+        var ledger = new CodexToolRequestLedger(new Storage(), Allow, clock: clock);
+        var (scope, parameters, response) = method switch
+        {
+            "item/tool/call" => (Dynamic, DynamicParameters, DynamicResponse),
+            "item/tool/requestUserInput" => (Input, InputParameters, Json("""{"answers":{"question":{"answers":["One"]}}}""")),
+            _ => (Mcp, Json("""{"threadId":"thread","turnId":null,"serverName":"server","environmentId":"env","mode":"form","message":"Enter data","requestedSchema":{"type":"object"}}"""),
+                Json("""{"action":"decline","content":null}"""))
+        };
+        var request = new CodexAppServerRequest(Json("1"), method, parameters);
+        var published = 0;
+        var bridge = new CodexToolRequestRpcBridge(ledger, "account", "connection",
+            (_, _) => ValueTask.FromResult(new CodexToolRequestBinding(scope, clock.Now.AddMinutes(1))),
+            async (record, token) =>
+            {
+                published++;
+                Assert.Equal(scope, record.Correlation);
+                Assert.Equal(scope != Input, record.IsBlocking);
+                Assert.True(JsonElement.DeepEquals(parameters, record.Parameters));
+                Assert.Equal(CodexToolRequestDisposition.Applied, await ledger.RespondAsync(scope, "host", response, token));
+            });
+        var options = new CodexAppServerOptions { ServerRequestHandler = bridge.HandleAsync };
+        var handler = options.ServerRequestHandler ?? throw new InvalidOperationException();
+        Assert.True(CodexToolRequestRpcBridge.Handles(method));
+        Assert.True(JsonElement.DeepEquals(response, await handler(request, ct)));
+        await Assert.ThrowsAsync<CodexProtocolException>(() => handler(request, ct).AsTask());
+        Assert.Equal(1, published);
+    }
+
+    [Theory]
+    [InlineData("account")]
+    [InlineData("connection")]
+    [InlineData("id-type")]
+    [InlineData("id-value")]
+    [InlineData("kind")]
+    [InlineData("item")]
+    [InlineData("thread")]
+    [InlineData("turn")]
+    [InlineData("params")]
+    public async Task RpcRejectsForeignOrIncompleteRequestsBeforePublication(string mismatch)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new Clock();
+        var ledger = new CodexToolRequestLedger(new Storage(), Allow, clock: clock);
+        var binding = mismatch switch
+        {
+            "account" => Dynamic with { Key = Key with { AccountId = "other" } },
+            "connection" => Dynamic with { Key = Key with { ConnectionId = "other" } },
+            "kind" => Input,
+            "item" => Dynamic with { ItemId = "other" },
+            "thread" => Dynamic with { ThreadId = "other" },
+            "turn" => Dynamic with { TurnId = "other" },
+            _ => Dynamic
+        };
+        var request = mismatch switch
+        {
+            "id-type" => Rpc with { Id = Json("\"1\"") },
+            "id-value" => Rpc with { Id = Json("2") },
+            "params" => Rpc with { Params = null },
+            _ => Rpc
+        };
+        var bridge = new CodexToolRequestRpcBridge(ledger, "account", "connection",
+            (_, _) => ValueTask.FromResult(new CodexToolRequestBinding(binding, clock.Now.AddMinutes(1))),
+            (_, _) => throw new InvalidOperationException());
+        await Assert.ThrowsAsync<CodexProtocolException>(() => bridge.HandleAsync(request, ct).AsTask());
+        Assert.Null(await ledger.ReadAsync(binding, ct));
+    }
+
+    [Theory]
+    [InlineData("item/permissions/requestApproval")]
+    [InlineData("item/tool/Call")]
+    [InlineData("unknown")]
+    public async Task RpcDoesNotRouteApprovalsOrUnrecognizedMethods(string method)
+    {
+        var bridge = new CodexToolRequestRpcBridge(new CodexToolRequestLedger(new Storage(), Allow), "account", "connection",
+            (_, _) => throw new InvalidOperationException(), (_, _) => throw new InvalidOperationException());
+        Assert.False(CodexToolRequestRpcBridge.Handles(method));
+        await Assert.ThrowsAsync<CodexAppServerException>(() =>
+            bridge.HandleAsync(Rpc with { Method = method }, TestContext.Current.CancellationToken).AsTask());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RpcCancellationAndExpiryNeverSynthesizeToolResults(bool expire)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new Clock();
+        var ledger = new CodexToolRequestLedger(new Storage(), Allow, clock: clock);
+        var bridge = new CodexToolRequestRpcBridge(ledger, "account", "connection",
+            (_, _) => ValueTask.FromResult(new CodexToolRequestBinding(Dynamic, clock.Now.AddMinutes(1))),
+            async (_, token) =>
+            {
+                if (expire) clock.Now = clock.Now.AddMinutes(2);
+                else await ledger.CancelAsync(Dynamic, "host", token);
+            });
+        await Assert.ThrowsAsync<CodexAppServerException>(() => bridge.HandleAsync(Rpc, ct).AsTask());
+        var terminal = await bridge.ObserveAsync(Dynamic, ct);
+        Assert.Equal(expire ? CodexToolRequestState.Expired : CodexToolRequestState.Cancelled, terminal.State);
+        Assert.Null(terminal.Response);
+    }
+
+    [Fact]
+    public async Task RpcDisconnectOnlyDetachesWaiterAndResumeDoesNotRepublish()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var clock = new Clock();
+        var storage = new Storage();
+        var ledger = new CodexToolRequestLedger(storage, Allow, clock: clock);
+        var bridge = new CodexToolRequestRpcBridge(ledger, "account", "connection",
+            (_, _) => ValueTask.FromResult(new CodexToolRequestBinding(Dynamic, clock.Now.AddMinutes(1))),
+            (_, _) => { lifetime.Cancel(); return ValueTask.CompletedTask; });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bridge.HandleAsync(Rpc, lifetime.Token).AsTask());
+        Assert.Equal(CodexToolRequestState.Pending, (await ledger.ReadAsync(Dynamic, ct))?.State);
+        var restarted = new CodexToolRequestLedger(storage, Allow, clock: clock);
+        var resumed = new CodexToolRequestRpcBridge(restarted, "account", "connection",
+            (_, _) => throw new InvalidOperationException(), (_, _) => throw new InvalidOperationException());
+        Assert.Equal(CodexToolRequestDisposition.Applied, await restarted.RespondAsync(Dynamic, "host", DynamicResponse, ct));
+        Assert.Equal(CodexToolRequestState.Completed, (await resumed.ObserveAsync(Dynamic, ct)).State);
+    }
 }
