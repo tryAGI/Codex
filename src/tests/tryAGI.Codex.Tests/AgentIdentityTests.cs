@@ -438,4 +438,161 @@ public sealed class AgentIdentityTests
             Assert.Equal("direct", watch.Current.Content.Text);
         }
     }
+
+    [Theory]
+    [InlineData(false, false, false, false, false, false, false, CodexAgentBoardBackend.Disabled)]
+    [InlineData(false, true, true, false, false, false, false, CodexAgentBoardBackend.Disabled)]
+    [InlineData(false, false, true, true, false, false, true, CodexAgentBoardBackend.Connected)]
+    [InlineData(true, false, true, true, false, false, false, CodexAgentBoardBackend.Mcp)]
+    [InlineData(true, true, true, false, true, true, false, CodexAgentBoardBackend.Mcp)]
+    [InlineData(true, true, false, true, true, true, false, CodexAgentBoardBackend.Remote)]
+    [InlineData(true, true, false, true, true, false, false, CodexAgentBoardBackend.InMemory)]
+    [InlineData(true, true, false, true, false, false, false, CodexAgentBoardBackend.Disabled)]
+    [InlineData(true, true, false, false, false, false, false, CodexAgentBoardBackend.Local)]
+    public void BoardFactoryMatchesHostPrecedence(bool v2, bool enabled, bool mcp, bool ephemeral,
+        bool memory, bool remote, bool connected, CodexAgentBoardBackend expected)
+        => Assert.Equal(expected, new CodexAgentBoardOptions(v2, enabled, mcp, ephemeral, memory, remote, connected).Select());
+
+    private sealed class BoardWire : ICodexMcpTransport
+    {
+        private readonly System.Threading.Channels.Channel<JsonElement> replies =
+            System.Threading.Channels.Channel.CreateUnbounded<JsonElement>();
+        internal readonly List<JsonElement> Calls = [];
+        internal int Starts;
+        internal int Lists;
+        internal bool DenyTransport;
+        internal bool DenyActor;
+        internal bool BadInventory;
+
+        public ValueTask SendAsync(JsonElement message, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!message.TryGetProperty("id", out var id)) return ValueTask.CompletedTask;
+            string result;
+            switch (message.GetProperty("method").GetString())
+            {
+                case "initialize":
+                    Starts++;
+                    result = """{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"fake","version":"1"}}""";
+                    break;
+                case "tools/list":
+                    Lists++;
+                    result = BadInventory ? """{"tools":[{}]}""" :
+                        """{"tools":[{"name":"post","inputSchema":{"type":"object"},"future":true},{"name":"append","inputSchema":{}}]}""";
+                    break;
+                case "tools/call":
+                    Calls.Add(message.GetProperty("params").Clone());
+                    result = """{"content":[],"future":42}""";
+                    break;
+                default: throw new InvalidOperationException();
+            }
+            return replies.Writer.WriteAsync(Args("{\"jsonrpc\":\"2.0\",\"id\":" + id.GetRawText() +
+                ",\"result\":" + result + "}"), cancellationToken);
+        }
+
+        internal void Invalidate() => replies.Writer.TryWrite(Args("""{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}"""));
+
+        public async ValueTask<JsonElement?> ReceiveAsync(CancellationToken cancellationToken)
+            => await replies.Reader.ReadAsync(cancellationToken);
+
+        public ValueTask DisposeAsync()
+        {
+            replies.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private static CodexAgentBoardMcp Discussion(BoardWire wire)
+    {
+        var storage = new Storage
+        {
+            Snapshot = new(new("account", Id(1), "revision", [Edge(1, 2)]), [Child(1, 2, "/root/child")])
+        };
+        return new(new CodexThreadStore(storage, "account"), Id(1), wire,
+            (request, _) => ValueTask.FromResult(!wire.DenyTransport || request.Method != "tools/call"),
+            (request, _) => ValueTask.FromResult(!wire.DenyActor || request.Operation != "post"));
+    }
+
+    [Fact]
+    public async Task BoardMcpOneSessionSeparateCallerMetadataAndIndependentStop()
+    {
+        var wire = new BoardWire();
+        await using var session = Discussion(wire);
+        await using var root = await session.BindAsync(Id(1), Ct);
+        await using var child = await session.BindAsync(Id(2), Ct);
+        Assert.Equal(1, wire.Starts);
+        Assert.True(root.RefreshPending);
+        var catalog = await root.CatalogForStepAsync(Ct);
+        Assert.True(Assert.Single(catalog.Tools).GetProperty("future").GetBoolean());
+        Assert.Same(catalog, await root.CatalogForStepAsync(Ct));
+        Assert.False(root.RefreshPending);
+        Assert.True(child.RefreshPending);
+        await child.CatalogForStepAsync(Ct);
+        Assert.Equal(2, wire.Lists);
+        await child.CallAsync("post", Args(), Ct);
+        await child.DisposeAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => child.CallAsync("post", Args(), Ct));
+        var result = await root.CallAsync("post", Args(), Ct);
+        Assert.Equal(42, result.GetProperty("future").GetInt32());
+        Assert.Equal([Id(2), Id(1)], wire.Calls.Select(p => p.GetProperty("_meta").GetProperty("threadId").GetGuid()));
+        Assert.All(wire.Calls, p => Assert.Equal(Id(1), p.GetProperty("_meta").GetProperty("sessionId").GetGuid()));
+        await using var rebound = await session.BindAsync(Id(2), Ct);
+        Assert.True(rebound.RefreshPending);
+    }
+
+    [Theory]
+    [InlineData("append", "{}")]
+    [InlineData("read_post", "{}")]
+    [InlineData("post", "{\"threadId\":\"other\"}")]
+    [InlineData("post", "{\"sessionId\":\"other\"}")]
+    [InlineData("post", "{\"_meta\":{}}")]
+    [InlineData("post", "[]")]
+    public async Task BoardMcpRejectsUnadvertisedAndForgedCalls(string name, string arguments)
+    {
+        var wire = new BoardWire();
+        await using var session = Discussion(wire);
+        await using var member = await session.BindAsync(Id(1), Ct);
+        await member.CatalogForStepAsync(Ct);
+        await Assert.ThrowsAsync<CodexProtocolException>(() => member.CallAsync(name, Args(arguments), Ct));
+        Assert.Empty(wire.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BoardMcpBothHostPoliciesRemainMandatory(bool transport)
+    {
+        var wire = new BoardWire();
+        await using var session = Discussion(wire);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => session.BindAsync(Id(3), Ct));
+        Assert.Equal(0, wire.Starts);
+        await using var member = await session.BindAsync(Id(1), Ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.BindAsync(Id(1), Ct));
+        await member.CatalogForStepAsync(Ct);
+        wire.DenyTransport = transport;
+        wire.DenyActor = !transport;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => member.CallAsync("post", Args(), Ct));
+        Assert.Empty(wire.Calls);
+    }
+
+    [Fact]
+    public async Task BoardMcpInvalidationRequiresSuccessfulStepRefresh()
+    {
+        var wire = new BoardWire { BadInventory = true };
+        await using var session = Discussion(wire);
+        await using var member = await session.BindAsync(Id(1), Ct);
+        await Assert.ThrowsAsync<CodexProtocolException>(() => member.CatalogForStepAsync(Ct));
+        Assert.True(member.RefreshPending);
+        wire.BadInventory = false;
+        await member.CatalogForStepAsync(Ct);
+        wire.Invalidate();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        while (!member.RefreshPending) await Task.Delay(5, timeout.Token);
+        await Assert.ThrowsAsync<CodexProtocolException>(() => member.CallAsync("post", Args(), Ct));
+        await member.CatalogForStepAsync(Ct);
+        await member.CallAsync("post", Args(), Ct);
+        Assert.Equal(3, wire.Lists);
+        Assert.Single(wire.Calls);
+    }
 }
