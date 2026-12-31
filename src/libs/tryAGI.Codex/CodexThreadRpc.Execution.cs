@@ -8,11 +8,13 @@ public sealed partial class CodexThreadRpc
     private sealed class Running(Guid id, CodexResponseOptions options)
     {
         internal Guid Id { get; } = id;
+        internal string[] DisabledPlugins { get; init; } = [];
         internal CodexResponseOptions Options { get; } = options;
         internal CodexAgentControl Control { get; } = new();
         internal TaskCompletionSource Released { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource<CodexThreadDocument> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal Task Completion { get; set; } = Task.CompletedTask;
+        internal SemaphoreSlim ItemPublication { get; } = new(1, 1);
         internal HashSet<string> StartedItems { get; } = new(StringComparer.Ordinal);
         internal HashSet<string> CompletedItems { get; } = new(StringComparer.Ordinal);
         internal Func<CodexThreadRun, Func<CodexThreadDocument, Task>, CancellationToken, Task<CodexThreadDocument>>? ExecuteOwned { get; init; }
@@ -45,7 +47,8 @@ public sealed partial class CodexThreadRpc
 
     private async Task<JsonElement> StartAsync(JsonElement p, CancellationToken ct, Guid? queuedId = null,
         long? queueRevision = null, JsonElement? queuedMetadata = null,
-        CodexStoredThreadGoal? goalContinuation = null, long? goalRevision = null)
+        CodexStoredThreadGoal? goalContinuation = null, long? goalRevision = null,
+        CodexReviewContext? review = null, long? reviewRevision = null)
     {
         ValidateFields(p, ["threadId", "input", "rootTurnId", "parentTurnId", "model", "effort", "summary", "outputSchema", "serviceTier", "serviceTierForTurn", "personality",
             "cwd", "approvalPolicy", "approvalsReviewer", "sandboxPolicy", "clientUserMessageId", "disabledPluginIds", "toolOutput", "turnTrigger", "additionalContext", "collaborationMode"]);
@@ -58,6 +61,11 @@ public sealed partial class CodexThreadRpc
             : queuedId is not null ? CodexThreadStore.QueuedTurnTrigger : InputIdentity(p, "turnTrigger");
         if (queuedId is null && goalContinuation is null && trigger is CodexThreadStore.QueuedTurnTrigger or CodexThreadStore.GoalTurnTrigger)
             throw Invalid("Reserved native turn trigger.");
+        if (trigger?.StartsWith(CodexInlineReviewAdapter.Prefix, StringComparison.Ordinal) == true)
+            throw Invalid("Reserved review trigger.");
+        if (review is not null) trigger = CodexInlineReviewAdapter.Trigger(review);
+        var origin = trigger is null && review is null && goalContinuation is null
+            ? SubmissionOrigin(p) : CodexNativeRealtimeOrigin.Unknown;
         if (Text(p, "personality") is { } personality && personality is not ("none" or "friendly" or "pragmatic"))
             throw Invalid("Invalid deprecated personality value.");
         validateInput?.Invoke(input);
@@ -71,14 +79,18 @@ public sealed partial class CodexThreadRpc
             if (!loaded.ContainsKey(id)) throw Invalid("Resume the native thread before starting a turn.");
             if (active.TryGetValue(id, out var running))
             {
-                if (queuedId is not null || goalContinuation is not null) throw Invalid("Thread already has an active or pending turn.");
+                if (review is not null || queuedId is not null || goalContinuation is not null) throw Invalid("Thread already has an active or pending turn.");
                 // No incompatible overrides may be silently ignored by start-or-steer.
                 if (p.EnumerateObject().Any(x => x.Name is not ("threadId" or "input" or "clientUserMessageId" or "turnTrigger" or "toolOutput" or "additionalContext")))
                     throw Invalid("Active start-or-steer does not accept settings overrides; use turn/settings/update.");
-                running.Control.Steer(input, clientId, retain, contextSet);
+                input = await AttachExtensionsAsync(id, p, input, running.DisabledPlugins, ct).ConfigureAwait(false);
+                running.Control.Steer(input, clientId, retain, contextSet, origin);
                 return Element(new JsonObject { ["turn"] = Turn((await store.ReadAsync(id, ct).ConfigureAwait(false)).Turns.Single(t => t.Id == running.Id), "notLoaded") });
             }
             var thread = CodexThreadStore.RequireUnarchived(await store.ReadAsync(id, ct).ConfigureAwait(false));
+            if (review is not null && (thread.Id != review.ThreadId || thread.AccountId != review.AccountId || thread.Revision != reviewRevision ||
+                thread.Turns.Any(t => t.Id == review.OperationId || t.Status == "inProgress")))
+                throw new CodexThreadConflictException();
             if (queuedId is not null)
             {
                 CodexThreadStore.RequireQueueInputThread(thread);
@@ -93,7 +105,10 @@ public sealed partial class CodexThreadRpc
                 throw new CodexThreadRpcException(-32010, "Native thread host concurrent-turn capacity is exhausted.");
             if (p.TryGetProperty("outputSchema", out var requestedSchema) && requestedSchema.ValueKind is not (JsonValueKind.Null or JsonValueKind.Object))
                 throw Invalid("Output schema must be an object.");
-            var turnId = queuedId ?? Guid.CreateVersion7();
+            var disabledPlugins = DisabledPluginIds(effectiveSettings);
+            if (goalContinuation is null && review is null)
+                input = await AttachExtensionsAsync(id, p, input, disabledPlugins, ct).ConfigureAwait(false);
+            var turnId = review?.OperationId ?? queuedId ?? Guid.CreateVersion7();
             var instructions = CollaborationInstructions(thread, Text(p, "model") ?? Text(thread.Settings, "model")
                 ?? throw Invalid("Missing model."), effectiveSettings);
             var options = Apply(new CodexResponseOptions(Text(thread.Settings, "model") ?? throw Invalid("Missing model."), instructions)
@@ -130,9 +145,9 @@ public sealed partial class CodexThreadRpc
             if (!JsonElement.DeepEquals(Element(defaultsForFutureTurns), thread.Settings))
                 thread = await store.UpdateSettingsAsync(thread.Id, thread.Revision, Element(defaultsForFutureTurns), ct).ConfigureAwait(false);
             current = new(turnId, options)
-            { ConfigurationRequirements = thread.Settings.TryGetProperty("nativeConfigurationRequirements", out var captured) ? captured.Clone() : null };
+            { DisabledPlugins = disabledPlugins, ConfigurationRequirements = thread.Settings.TryGetProperty("nativeConfigurationRequirements", out var captured) ? captured.Clone() : null };
             input = current.Control.PrepareContext(thread, input, ref contextSet);
-            current.Control.InitializeInput(input, clientId, trigger, goalContinuation?.Id, retain, contextSet);
+            current.Control.InitializeInput(input, clientId, trigger, goalContinuation?.Id, retain, contextSet, origin);
             if (!active.TryAdd(id, current)) throw new CodexThreadConflictException();
             current.Completion = RunAsync(thread, current, input);
         }
@@ -154,6 +169,7 @@ public sealed partial class CodexThreadRpc
                 running.Control.GoalSteeringEnabled = Volatile.Read(ref goalSteeringEnabled);
                 running.Control.GoalWrapUpAuthority = Volatile.Read(ref goalWrapUpAuthority);
             }
+            running.Control.PublishNativeCommand = ct => PublishItemsAsync(thread.Id, running, ct);
             running.Control.BindRealtimeObserver(() => realtimeObservers.TryGetValue(thread.Id, out var coordinator)
                 ? coordinator.CaptureReasoningObserver(running.Id) : null);
             var run = new CodexThreadRun(thread, running.Id, "native-rpc:" + Guid.CreateVersion7(), running.Options, input, running.Control,
@@ -264,7 +280,7 @@ public sealed partial class CodexThreadRpc
         return true;
     }
 
-    private JsonElement Steer(JsonElement p)
+    private async Task<JsonElement> SteerAsync(JsonElement p, CancellationToken ct)
     {
         ValidateFields(p, ["threadId", "expectedTurnId", "input", "clientUserMessageId", "additionalContext"]);
         var clientId = InputIdentity(p, "clientUserMessageId");
@@ -274,7 +290,8 @@ public sealed partial class CodexThreadRpc
             throw Invalid("Expected active native turn is unavailable.");
         var input = WithAdditionalContext(p, Input(p), out var contextSet);
         validateInput?.Invoke(input);
-        running.Control.Steer(input, clientId, false, contextSet);
+        input = await AttachExtensionsAsync(id, p, input, running.DisabledPlugins, ct).ConfigureAwait(false);
+        running.Control.Steer(input, clientId, false, contextSet, SubmissionOrigin(p));
         return Element(new JsonObject { ["turnId"] = turn.ToString() });
     }
 
@@ -349,7 +366,7 @@ public sealed partial class CodexThreadRpc
             if (disabled.ValueKind != JsonValueKind.Array || disabled.GetArrayLength() > 128 || disabled.EnumerateArray().Any(x =>
                 x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString()) || x.GetString() is { } id && (id.Length > 512 || id.Any(char.IsControl))))
                 throw Invalid("disabledPluginIds must be a bounded string array.");
-            // This host advertises no plugin tools; retain the replacement for future captures.
+            // Retain the replacement for subsequent turn captures.
             overrides["disabledPluginIds"] = JsonNode.Parse(disabled.GetRawText());
         }
         // Validate every override before the settings CAS or durable turn admission.
@@ -361,7 +378,23 @@ public sealed partial class CodexThreadRpc
         return Element(resolved);
     }
 
-    private static JsonElement[] Input(JsonElement p)
+    private static CodexNativeRealtimeOrigin SubmissionOrigin(JsonElement p)
+    {
+        if (p.TryGetProperty("toolOutput", out var output) && output.ValueKind != JsonValueKind.Null ||
+            p.TryGetProperty("turnTrigger", out var trigger) && trigger.ValueKind != JsonValueKind.Null ||
+            !p.TryGetProperty("input", out var input) || input.ValueKind != JsonValueKind.Array)
+            return CodexNativeRealtimeOrigin.Unknown;
+        var typed = false;
+        foreach (var item in input.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || Text(item, "type") != "text")
+                return CodexNativeRealtimeOrigin.Unknown;
+            typed |= !string.IsNullOrWhiteSpace(Text(item, "text"));
+        }
+        return typed ? CodexNativeRealtimeOrigin.Typed : CodexNativeRealtimeOrigin.Unknown;
+    }
+
+    private JsonElement[] Input(JsonElement p)
     {
         if (!p.TryGetProperty("input", out var items) || items.ValueKind != JsonValueKind.Array || items.GetArrayLength() > 128
             || System.Text.Encoding.UTF8.GetByteCount(items.GetRawText()) > 1_048_576) throw Invalid("Bounded input array is required.");
@@ -395,12 +428,39 @@ public sealed partial class CodexThreadRpc
                 if (Text(item, "detail") is { } detail) image["detail"] = detail is "auto" or "low" or "high" or "original" ? detail : throw Invalid("Invalid image detail.");
                 content.Add((JsonNode)image);
             }
+            else if (type == "skill" && SkillContext is not null)
+            {
+                ValidateFields(item, ["type", "name", "path"]);
+                var path = Text(item, "path");
+                var name = Text(item, "name");
+                if (string.IsNullOrWhiteSpace(path) || path.Length > 4096 || path.Any(char.IsControl) ||
+                    string.IsNullOrWhiteSpace(name) || name.Length > 512 || name.Any(char.IsControl))
+                    throw Invalid("Invalid skill reference.");
+                content.Add((JsonNode)new JsonObject { ["type"] = "input_text", ["text"] = "$" + name });
+            }
+            else if (type == "mention" && PluginContext is not null)
+            {
+                ValidateFields(item, ["type", "name", "path"]);
+                var path = Text(item, "path");
+                var name = Text(item, "name");
+                if (CodexPluginContributions.PluginId(path) is null || path is null || path.Length > 4096 ||
+                    path.Any(char.IsControl) || string.IsNullOrWhiteSpace(name) || name.Length > 512 || name.Any(char.IsControl))
+                    throw Invalid("Expected a structured plugin mention.");
+                content.Add((JsonNode)new JsonObject { ["type"] = "input_text", ["text"] = path });
+            }
             else throw Invalid("This input variant requires an explicit host resolver: " + type);
         }
         return [Element(new JsonObject { ["role"] = "user", ["content"] = content })];
     }
 
     private async Task PublishItemsAsync(Guid threadId, Running running, CancellationToken ct)
+    {
+        await running.ItemPublication.WaitAsync(ct).ConfigureAwait(false);
+        try { await PublishCommittedItemsAsync(threadId, running, ct).ConfigureAwait(false); }
+        finally { running.ItemPublication.Release(); }
+    }
+
+    private async Task PublishCommittedItemsAsync(Guid threadId, Running running, CancellationToken ct)
     {
         var thread = await store.ReadAsync(threadId, ct).ConfigureAwait(false);
         var turn = thread.Turns.Single(t => t.Id == running.Id);

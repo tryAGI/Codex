@@ -37,7 +37,11 @@ public sealed partial class CodexThreadRpc
                 sources.Add((JsonNode)new JsonObject { ["kind"] = layer.Kind.ToString(), ["name"] = layer.Name, ["enabled"] = layer.Trusted });
             // Only keys with native consumers can affect thread execution. Raw configuration
             // and feature provenance are available to the host through the resolver.
-            ApplyConfig(settings, Element(new JsonObject { ["config"] = JsonNode.Parse(effective.Config.GetRawText()) }));
+            ApplyHostConfig(settings, effective.Config, false);
+            if (snapshot.Requirements is { ValueKind: JsonValueKind.Object } policy &&
+                policy.TryGetProperty("required_model_provider", out var requiredProvider) &&
+                requiredProvider.ValueKind == JsonValueKind.String)
+                settings["modelProvider"] = requiredProvider.GetString();
             settings["nativeConfigurationRevision"] = snapshot.Revision;
             settings.Remove("nativeConfigurationRequirements");
             if (snapshot.Requirements is { } managed) settings["nativeConfigurationRequirements"] = JsonNode.Parse(managed.GetRawText());
@@ -52,7 +56,7 @@ public sealed partial class CodexThreadRpc
                     JsonObject existing => (JsonObject)existing.DeepClone(),
                     _ => throw Invalid("Invalid managed configuration requirements.")
                 };
-                ApplyConfig(locked, Element(new JsonObject { ["config"] = JsonNode.Parse(final.GetRawText()) }));
+                ApplyHostConfig(locked, final, true);
                 foreach (var item in final.EnumerateObject())
                 {
                     if (item.Name == "features") continue; // ApplyConfig validated the removed flag above.
@@ -107,7 +111,23 @@ public sealed partial class CodexThreadRpc
         return Element(resolved);
     }
 
-    private static void ValidateConfigurationRequirements(JsonElement settings, JsonElement? requirements, bool partial = false)
+    private void ApplyHostConfig(JsonObject target, JsonElement config, bool legacyLocked)
+    {
+        var body = Object(config);
+        if (ManagedFeatures is { } registry && config.TryGetProperty("features", out var flags))
+        {
+            if (!registry.RecognizesConfiguration(flags, legacyLocked))
+                throw Invalid("Host feature settings do not match the installed policy.");
+            body.Remove("features");
+        }
+        ApplyConfig(target, Element(new JsonObject { ["config"] = body }));
+    }
+
+    /// <summary>Host registry enforcing managed feature locks for this thread service.
+    /// Missing consumers cannot satisfy a required runtime flag.</summary>
+    public CodexRuntimeFeatureRegistry? ManagedFeatures { get; init; }
+
+    private void ValidateConfigurationRequirements(JsonElement settings, JsonElement? requirements, bool partial = false)
     {
         if (requirements is null) return;
         var value = requirements.Value;
@@ -116,7 +136,29 @@ public sealed partial class CodexThreadRpc
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var requirement in value.EnumerateObject())
         {
-            if (!seen.Add(requirement.Name) || requirement.Value.ValueKind != JsonValueKind.Array || requirement.Value.GetArrayLength() is < 1 or > 64)
+            if (!seen.Add(requirement.Name)) throw Invalid("Duplicate managed requirement.");
+            if (requirement.Name is "required_model_provider" or "allowed_model_providers")
+            {
+                if (!CodexConfigurationResolver.ValidProviderConstraint(requirement))
+                    throw Invalid("Invalid managed provider restriction.");
+                if (requirement.Name == "allowed_model_providers" && requirement.Value.GetArrayLength() == 0)
+                    throw Invalid("Inference disabled by managed provider policy.");
+                if (!settings.TryGetProperty("modelProvider", out var selectedProvider) && partial) continue;
+                if (selectedProvider.ValueKind != JsonValueKind.String ||
+                    (requirement.Name == "required_model_provider"
+                        ? selectedProvider.GetString() != requirement.Value.GetString()
+                        : !requirement.Value.EnumerateArray().Any(item => item.GetString() == selectedProvider.GetString())))
+                    throw Invalid("Provider denied by managed configuration.");
+                continue;
+            }
+            if (requirement.Name == "feature_requirements")
+            {
+                if (requirement.Value.ValueKind != JsonValueKind.Object ||
+                    requirement.Value.EnumerateObject().Any() && ManagedFeatures?.Enforces(requirement.Value) != true)
+                    throw Invalid("Managed feature requirements are not enforced by the active registry.");
+                continue;
+            }
+            if (requirement.Value.ValueKind != JsonValueKind.Array || requirement.Value.GetArrayLength() is < 1 or > 64)
                 throw Invalid("Invalid managed configuration allowed values.");
             var target = ConfigTarget(requirement.Name);
             foreach (var permitted in requirement.Value.EnumerateArray())
@@ -162,7 +204,7 @@ public sealed partial class CodexThreadRpc
             : instructions;
     }
 
-    private static void ValidateConfigurationOptions(CodexResponseOptions options, JsonElement? requirements)
+    private void ValidateConfigurationOptions(CodexResponseOptions options, JsonElement? requirements)
     {
         if (requirements is null) return;
         // Only these options are mutable at runtime; immutable host policies remain

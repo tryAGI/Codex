@@ -55,7 +55,8 @@ public sealed class CodexAgentWaitToolV1
     {
         targets = [];
         timeout = 30000;
-        using var doc = JsonDocument.Parse(input);
+        using var doc = CodexAgentToolArguments.Read(input);
+        if (doc is null) return "Invalid agent tool arguments.";
         var args = doc.RootElement;
         if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty("targets", out var ids) ||
             ids.ValueKind != JsonValueKind.Array || ids.GetArrayLength() == 0) return "agent ids must be non-empty";

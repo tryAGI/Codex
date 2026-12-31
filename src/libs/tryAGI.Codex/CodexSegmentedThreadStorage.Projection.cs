@@ -18,7 +18,7 @@ public sealed partial class CodexSegmentedThreadStorage
     }
 
     /// <summary>Restore a trusted derived reducer checkpoint and apply only the verified
-    /// observation suffix from one captured version-3 root. Save the returned checkpoint
+    /// observation suffix from one captured version-3 or version-4 root. Save the returned checkpoint
     /// as a single atomic value in account-scoped host storage. A changed scope/prefix,
     /// unavailable index, corrupt checkpoint or unsupported reducer version requires a
     /// full verified replay. This read-only API never emits notifications or authorizes
@@ -33,16 +33,17 @@ public sealed partial class CodexSegmentedThreadStorage
     }
 
     internal async Task<CodexRealtimeProjectionRead> ReadRealtimeProjectionCoreAsync(Guid threadId, string sessionId,
-        CodexRealtimeProjectionEnvelope? prior, int pageSize, CancellationToken cancellationToken)
+        CodexRealtimeProjectionEnvelope? prior, int pageSize, CancellationToken cancellationToken,
+        JsonElement? capturedRoot = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidateObservationDeltaRequest(threadId, sessionId, prior?.Prefix, pageSize);
         if (prior is not null && (prior.AccountId != accountId || prior.Scope.SessionId != sessionId))
             throw new InvalidOperationException("Realtime projection checkpoint scope does not match.");
-        var root = await roots.ReadAsync(threadId, cancellationToken).ConfigureAwait(false)
+        var root = capturedRoot ?? await roots.ReadAsync(threadId, cancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException("Native thread not found.");
         var (revision, manifest) = ReadRoot(threadId, root);
-        if (manifest is not { Version: 3, ReductionScopes: { } scopes })
+        if (manifest is not { Version: 3 or 4 or 5, ReductionScopes: { } scopes })
             throw new InvalidOperationException("Realtime reducer scope index is unavailable; verified full replay is required.");
         var scope = scopes.SingleOrDefault(s => s.SessionId == sessionId)
             ?? throw new KeyNotFoundException("Native realtime session not found.");

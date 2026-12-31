@@ -109,7 +109,8 @@ public sealed class CodexAgentSendInputToolV1
         message = null;
         items = default;
         interrupt = false;
-        using var doc = JsonDocument.Parse(input);
+        using var doc = CodexAgentToolArguments.Read(input);
+        if (doc is null) return "Invalid agent tool arguments.";
         var args = doc.RootElement;
         if (args.ValueKind != JsonValueKind.Object) return "Expected send_input arguments.";
         var names = new HashSet<string>(StringComparer.Ordinal);

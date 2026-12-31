@@ -12,6 +12,12 @@ public enum CodexAccountLifecycleOperation
     DeviceLogin,
     /// <summary>Sign out of the currently authorized account.</summary>
     Logout,
+    /// <summary>Sign in and select the new session through an explicitly enabled browser flow.</summary>
+    BrowserLogin,
+    /// <summary>Add an independent saved session without switching.</summary>
+    AddSession,
+    /// <summary>Add an independent saved session and make it active.</summary>
+    AddAndSwitchSession,
 }
 
 /// <summary>Host-owned selection fence captured when the operation was authorized.
@@ -44,9 +50,26 @@ public interface ICodexAccountLifecycleAuthority
 
 /// <summary>Connection-bound native device-code login lifecycle. The embedding App Server must call
 /// <see cref="RunPendingAsync"/> once after sending the start response, retain that task and cancel its
-/// lifetime on disconnect/shutdown. It does not start browser login, accept arbitrary bearer tokens or select paid API keys.</summary>
-public sealed class CodexDeviceLoginRpc
+/// lifetime on disconnect/shutdown. Browser authorization requires an explicit host adapter. No implicit API key selection.</summary>
+public sealed partial class CodexDeviceLoginRpc
 {
+    /// <summary>Optional verified account notification sink for the durable authority.</summary>
+    public CodexAccountRpc? AccountNotifications { get; init; }
+
+    private async Task PublishSelectionAsync(CodexAccountLifecycleTarget target)
+    {
+        if (AccountNotifications is not { } sink ||
+            authority is not CodexDurableAccountLifecycleAuthority durable ||
+            durable.CommittedEpoch(target) is not { } epoch) return;
+        try
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10), time);
+            await sink.NotifyLifecycleCommittedAsync(epoch, deadline.Token).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (failure is not OutOfMemoryException)
+        { Interlocked.Increment(ref notificationFailures); }
+    }
+
     private readonly CodexDeviceAuthorization authorization;
     private readonly ICodexAccountLifecycleAuthority authority;
     private readonly Func<string, JsonElement, Task> notify;
@@ -55,11 +78,14 @@ public sealed class CodexDeviceLoginRpc
     private Attempt? active;
     private long notificationFailures;
 
-    private sealed class Attempt(Guid id, CodexAccountLifecycleTarget target, CodexDeviceCode code)
+    private sealed class Attempt(Guid id, CodexAccountLifecycleTarget target, CodexDeviceCode? code)
     {
         internal Guid Id { get; } = id;
         internal CodexAccountLifecycleTarget Target { get; } = target;
-        internal CodexDeviceCode Code { get; } = code;
+        internal CodexDeviceCode? Code { get; } = code;
+        internal ICodexBrowserLoginAttempt? Browser { get; init; }
+        internal CodexAccountLifecycleOperation Operation { get; init; } = CodexAccountLifecycleOperation.DeviceLogin;
+        internal DateTimeOffset ExpiresAt { get; init; } = code?.ExpiresAt ?? default;
         internal CancellationTokenSource Stop { get; } = new();
         internal bool Running { get; set; }
     }
@@ -81,7 +107,7 @@ public sealed class CodexDeviceLoginRpc
     public long NotificationFailures => Interlocked.Read(ref notificationFailures);
 
     /// <summary>Whether this facade handles the given lifecycle method.</summary>
-    public static bool Handles(string method) => method is "account/login/start" or "account/login/cancel" or "account/logout";
+    public static bool Handles(string method) => method is "account/login/start" or "account/login/cancel" or "account/logout" or "accountSession/add";
 
     /// <summary>Admits an explicitly authorized device login, cancels a correlated attempt or logs out the active session.</summary>
     public async Task<JsonElement> InvokeAsync(string method, JsonElement? parameters = null, CancellationToken cancellationToken = default)
@@ -90,6 +116,9 @@ public sealed class CodexDeviceLoginRpc
         var p = parameters is { ValueKind: not JsonValueKind.Null } supplied ? supplied : Element(new JsonObject());
         if (p.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(p.GetRawText()) > 4096)
             throw Invalid("Invalid account lifecycle parameters.");
+        if (method == "accountSession/add" || method == "account/login/start" &&
+            CodexRealtimeProtocol.Text(p, "type") == "chatgpt")
+            return await StartBrowserAsync(method, p, cancellationToken).ConfigureAwait(false);
         var field = method switch { "account/login/start" => "type", "account/login/cancel" => "loginId", _ => null };
         var count = 0;
         foreach (var item in p.EnumerateObject())
@@ -141,7 +170,7 @@ public sealed class CodexDeviceLoginRpc
         finally
         {
             gate.Release();
-            if (superseded is not null) await CompletedAsync(superseded.Id, false, "Login was not completed.").ConfigureAwait(false);
+            if (superseded is not null) await RetiredAsync(superseded).ConfigureAwait(false);
         }
     }
 
@@ -150,11 +179,13 @@ public sealed class CodexDeviceLoginRpc
     public async Task<bool> RunPendingAsync(Guid loginId, CancellationToken cancellationToken = default)
     {
         Attempt attempt;
+        CancellationToken stop;
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (active is not { } current || current.Id != loginId) return false;
             if (current.Running) throw Invalid("Login attempt already has a driver.");
+            stop = current.Stop.Token;
             current.Running = true;
             attempt = current;
         }
@@ -165,17 +196,26 @@ public sealed class CodexDeviceLoginRpc
         var publish = false;
         try
         {
-            var remaining = attempt.Code.ExpiresAt - time.GetUtcNow();
+            var remaining = attempt.ExpiresAt - time.GetUtcNow();
             if (remaining <= TimeSpan.Zero) return false;
             using var expiry = new CancellationTokenSource(remaining, time);
-            using var polling = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, attempt.Stop.Token, expiry.Token);
+            using var polling = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop, expiry.Token);
             var ct = polling.Token;
             CodexOAuthTokens? tokens = null;
-            while (tokens is null)
+            if (attempt.Browser is { } browser)
             {
-                await Task.Delay(attempt.Code.PollInterval, time, ct).ConfigureAwait(false);
-                ct.ThrowIfCancellationRequested();
-                tokens = await authorization.PollAsync(attempt.Code, ct).ConfigureAwait(false);
+                tokens = await browser.CompleteAsync(ct).ConfigureAwait(false);
+                if (tokens is null) return false;
+            }
+            else
+            {
+                var code = attempt.Code ?? throw new InvalidOperationException("Missing login challenge.");
+                while (tokens is null)
+                {
+                    await Task.Delay(code.PollInterval, time, ct).ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
+                    tokens = await authorization.PollAsync(code, ct).ConfigureAwait(false);
+                }
             }
 
             await gate.WaitAsync(ct).ConfigureAwait(false);
@@ -191,7 +231,11 @@ public sealed class CodexDeviceLoginRpc
                 using var commitDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(60), time);
                 try
                 {
-                    success = await authority.TryCommitLoginAsync(attempt.Target, attempt.Id, tokens, commitDeadline.Token).ConfigureAwait(false);
+                    success = attempt.Browser is null
+                        ? await authority.TryCommitLoginAsync(attempt.Target, attempt.Id, tokens, commitDeadline.Token).ConfigureAwait(false)
+                        : authority is ICodexBrowserLoginAuthority browserAuthority &&
+                          await browserAuthority.TryCommitBrowserAsync(attempt.Operation, attempt.Target, attempt.Id,
+                              tokens, commitDeadline.Token).ConfigureAwait(false);
                     error = success ? "" : "Account selection changed before login committed.";
                 }
                 catch (Exception failure) when (failure is not OutOfMemoryException)
@@ -204,17 +248,20 @@ public sealed class CodexDeviceLoginRpc
         }
         catch (OperationCanceledException) { return false; }
         catch (Exception failure) when (failure is not OutOfMemoryException)
-        { error = "Device authorization failed."; return false; }
+        { error = "Account authorization failed."; return false; }
         finally
         {
             await gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
             try
             {
                 if (ReferenceEquals(active, attempt)) { active = null; publish = true; }
-                attempt.Stop.Dispose();
+                if (publish) attempt.Stop.Dispose();
             }
             finally { gate.Release(); }
+            if (attempt.Browser is not null) await ReleaseBrowserAsync(attempt.Browser).ConfigureAwait(false);
             if (publish) await CompletedAsync(attempt.Id, success, success ? null : error).ConfigureAwait(false);
+            if (publish && success && attempt.Operation != CodexAccountLifecycleOperation.AddSession)
+                await PublishSelectionAsync(attempt.Target).ConfigureAwait(false);
         }
     }
 
@@ -225,7 +272,7 @@ public sealed class CodexDeviceLoginRpc
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try { canceled = TakeActive(); }
         finally { gate.Release(); }
-        if (canceled is not null) await CompletedAsync(canceled.Id, false, "Login was not completed.").ConfigureAwait(false);
+        if (canceled is not null) await RetiredAsync(canceled).ConfigureAwait(false);
     }
 
     private async Task<bool> CancelAsync(Guid id, CancellationToken ct)
@@ -235,17 +282,18 @@ public sealed class CodexDeviceLoginRpc
         try { canceled = active?.Id == id ? TakeActive() : null; }
         finally { gate.Release(); }
         if (canceled is null) return false;
-        await CompletedAsync(canceled.Id, false, "Login was not completed.").ConfigureAwait(false);
+        await RetiredAsync(canceled).ConfigureAwait(false);
         return true;
     }
 
     private async Task LogoutAsync(CancellationToken ct)
     {
         Attempt? canceled = null;
+        CodexAccountLifecycleTarget target;
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var target = await authority.AuthorizeAsync(CodexAccountLifecycleOperation.Logout, ct).ConfigureAwait(false);
+            target = await authority.AuthorizeAsync(CodexAccountLifecycleOperation.Logout, ct).ConfigureAwait(false);
             Validate(target);
             ct.ThrowIfCancellationRequested();
             canceled = TakeActive();
@@ -259,8 +307,9 @@ public sealed class CodexDeviceLoginRpc
         finally
         {
             gate.Release();
-            if (canceled is not null) await CompletedAsync(canceled.Id, false, "Login was not completed.").ConfigureAwait(false);
+            if (canceled is not null) await RetiredAsync(canceled).ConfigureAwait(false);
         }
+        await PublishSelectionAsync(target).ConfigureAwait(false);
     }
 
     // Called only under the gate. The driver owns disposal once started.
@@ -269,8 +318,8 @@ public sealed class CodexDeviceLoginRpc
         var attempt = active;
         if (attempt is null) return null;
         active = null;
-        try { attempt.Stop.Cancel(); }
-        finally { if (!attempt.Running) attempt.Stop.Dispose(); }
+        // Signal cancellation only after releasing the admission gate.
+        // The driver checks active identity again under the gate before committing.
         return attempt;
     }
 

@@ -19,6 +19,10 @@ public enum CodexRealtimeReasoningChannelMode
 /// model options are separate from the voice transport. No filesystem scan is performed.</summary>
 public sealed record CodexRealtimeCoordinatorOptions
 {
+    /// <summary>Host grant lifetime. Revocation stops admission, pumping and backing work.
+    /// Explicit detach and end retain their own cleanup cancellation tokens.</summary>
+    public CancellationToken Revoked { get; init; }
+
     /// <summary>Do not automatically run or emit feedback for client-managed delegations.</summary>
     public bool ClientManagedHandoffs { get; init; }
     /// <summary>Allow PCM on the control connection only when the host owns direct audio transport.</summary>
@@ -27,6 +31,15 @@ public sealed record CodexRealtimeCoordinatorOptions
     /// <summary>Optional direct PCM playback. Send local speech onset to the same buffer and
     /// call BeginResponse only after identifying a new response. Observers remain telemetry.</summary>
     public CodexRealtimePlayback? Playback { get; init; }
+
+    /// <summary>Optional single-use host-authorized track for native V3 Astra delegation.
+    /// Dispose the track on consent withdrawal. The coordinator owns it after binding.</summary>
+    public CodexRealtimeVideoHandoff? Video { get; init; }
+
+    /// <summary>Host-only verification of an existing authenticated media call and its
+    /// current attachment. This never authorizes a tool or identifies a logical session.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Func<Guid, string, bool>? AttestExistingMediaCall { get; init; }
     /// <summary>Maximum inference requests in one native reasoning turn.</summary>
     public int MaximumReasoningRequests { get; init; } = 8;
     /// <summary>V3 reasoning feedback channel selection.</summary>
@@ -59,7 +72,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
     private readonly Func<CodexThreadDocument, CodexResponseOptions> reasoningOptions;
     private readonly Func<CodexToolCall, CancellationToken, Task<CodexToolOutput>> execute;
     private readonly CodexRealtimeCoordinatorOptions options;
-    private readonly CancellationTokenSource lifetime = new();
+    private readonly CancellationTokenSource lifetime;
     private readonly Lock gate = new();
     private readonly CodexRealtimeFeedbackStream stream;
     private RunState? current;
@@ -73,7 +86,8 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
     private IReadOnlyList<CodexRealtimeQueueReport> lastQueueReport = [];
     private bool disposed;
 
-    private sealed record Handoff(CodexRealtimeEvent Event, Guid Attachment, CodexRealtimeConnection Connection);
+    private sealed record Handoff(CodexRealtimeEvent Event, Guid Attachment, CodexRealtimeConnection Connection,
+        CodexRealtimeVideoHandoff.Snapshot? Video = null);
     private sealed record Binding(CodexRealtimeFeedbackHandoff Handoff, Guid TurnId,
         CodexRealtimeConnection Connection, CodexRealtimeConnection.FeedbackAdmission Admission, RunState Run, string? WireHandoffId)
     {
@@ -88,6 +102,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
 
     private sealed class RunState(CodexRealtimeConnection connection)
     {
+        internal CodexNativeRealtimeOrigin Origin { get; init; } = CodexNativeRealtimeOrigin.Unknown;
         internal CodexRealtimeConnection Connection { get; } = connection;
         internal readonly CodexRealtimeBoundedQueue<Handoff> Handoffs = new(64, 4 * 1024 * 1024, "handoff");
         internal readonly CodexRealtimeBoundedQueue<CodexRealtimeEvent> Events = new(256, 8 * 1024 * 1024, "observer");
@@ -119,9 +134,15 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         this.options = options ?? new();
         if (this.options.MaximumReasoningRequests is < 1 or > 32 || !Enum.IsDefined(this.options.ChannelMode))
             throw new ArgumentOutOfRangeException(nameof(options));
+        if (this.options.Video is not null && (this.options.ClientManagedHandoffs || !this.options.Revoked.CanBeCanceled))
+            throw new ArgumentException("Native video requires a revocable host-owned handoff.", nameof(options));
         stream = new((CodexRealtimeFeedbackMode)this.options.ChannelMode,
             clientManagedHandoffs: this.options.ClientManagedHandoffs, responsesAsItems: this.options.ResponsesAsItems,
             backendReasoningStatus: this.options.BackendReasoningStatus, channelPrefixes: this.options.ChannelPrefixes);
+        this.options.Video?.BindNative(sessionId);
+        lifetime = this.options.Revoked.CanBeCanceled
+            ? CancellationTokenSource.CreateLinkedTokenSource(this.options.Revoked)
+            : new CancellationTokenSource();
     }
 
     /// <summary>The exact backing reasoning thread.</summary>
@@ -145,6 +166,9 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
     /// <summary>Attach to the registered call after validating its thread/account ownership.</summary>
     public async Task<CodexRealtimeLifecycleStatus> AttachAsync(CancellationToken ct = default)
     {
+        using var admission = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token);
+        ct = admission.Token;
+        ct.ThrowIfCancellationRequested();
         var thread = await ReadBoundAsync(ct).ConfigureAwait(false);
         if (options.ModeInstructions is { } instructions)
         {
@@ -162,7 +186,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         if (!options.DirectAudio) throw new InvalidOperationException("The host did not enroll direct audio transport.");
         if (pcm16.IsEmpty || pcm16.Length > 64 * 1024 || pcm16.Length % 2 != 0)
             throw new ArgumentException("A bounded PCM16 frame is required.", nameof(pcm16));
-        lock (gate) return current?.Audio.TryWrite(pcm16.ToArray(), pcm16.Length) == true;
+        lock (gate) return !disposed && !lifetime.IsCancellationRequested && current?.Audio.TryWrite(pcm16.ToArray(), pcm16.Length) == true;
     }
 
     /// <summary>Queue typed user input on the independent control lane.</summary>
@@ -198,7 +222,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         Guid attachment;
         lock (gate)
         {
-            if (disposed || current is not { } active || controller.AttachmentId is not { } attached ||
+            if (disposed || lifetime.IsCancellationRequested || current is not { } active || controller.AttachmentId is not { } attached ||
                 !active.Connection.IsFeedbackAdmissionCurrent(original) ||
                 !active.Connection.IsFeedbackAdmissionCurrent(decision)) return null;
             run = active;
@@ -208,7 +232,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         bool Current()
         {
             lock (gate)
-                return !disposed && current == run && controller.AttachmentId == attachment &&
+                return !disposed && !lifetime.IsCancellationRequested && current == run && controller.AttachmentId == attachment &&
                     run.Connection.IsFeedbackAdmissionCurrent(original) &&
                     run.Connection.IsFeedbackAdmissionCurrent(decision);
         }
@@ -240,7 +264,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(text);
         lock (gate)
         {
-            if (activeFeedback is not { Completed: false, WireHandoffId: not null } binding || binding.Connection.Protocol != "v3" ||
+            if (disposed || lifetime.IsCancellationRequested || activeFeedback is not { Completed: false, WireHandoffId: not null } binding || binding.Connection.Protocol != "v3" ||
                 stream.Status(binding.Handoff, text) is not { } chunk) return false;
             return binding.Run.Feedback.TryWrite(new(binding, chunk.Text, chunk.Channel, CodexRealtimeFeedbackKind.Status), Encoding.UTF8.GetByteCount(chunk.Text));
         }
@@ -253,7 +277,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         if (bytes > 16 * 1024) throw new ArgumentException("Realtime control text exceeds its bound.", nameof(text));
         lock (gate)
         {
-            if (current is not { } run) return false;
+            if (disposed || lifetime.IsCancellationRequested || current is not { } run) return false;
             var admission = speech ? run.Connection.CaptureFeedbackAdmission() : null;
             if (admission is not null && !run.Connection.IsFeedbackAdmissionCurrent(admission)) return false;
             return run.Control.TryWrite(new(text, role, admission), bytes);
@@ -284,15 +308,22 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         Func<CodexRealtimeEvent, CodexRealtimeAudio, CancellationToken, Task>? audioObserver,
         bool exclusiveAudio, CancellationToken ct)
     {
-        await ReadBoundAsync(ct).ConfigureAwait(false);
+        var boundThread = await ReadBoundAsync(ct).ConfigureAwait(false);
         var connection = controller.Connection ?? throw new InvalidOperationException("Attach the realtime session first.");
         var attachment = controller.AttachmentId ?? throw new InvalidOperationException("Missing attachment fence.");
-        var run = new RunState(connection);
+        var boundSession = boundThread.RealtimeSessions?.SingleOrDefault(s => s.SessionId == sessionId);
+        var origin = !options.DirectAudio && boundSession is
+            { State: "attached", TransportKind: CodexRealtimeTransportKind.ExistingCall, CallId: { Length: > 0 } callId }
+            && boundSession.AttachmentId == attachment && options.AttestExistingMediaCall?.Invoke(attachment, callId) == true
+            ? CodexNativeRealtimeOrigin.Attested(callId) : CodexNativeRealtimeOrigin.Unknown;
+        var run = new RunState(connection) { Origin = origin };
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            lifetime.Token.ThrowIfCancellationRequested();
             if (current is not null) throw new InvalidOperationException("A realtime coordinator pump is already running.");
             rpc.RegisterRealtimeObserver(threadId, this);
+            options.Video?.BeginAttachment();
             current = run;
             pumpReady.TrySetResult();
         }
@@ -317,6 +348,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         {
             pump = controller.PumpAsync((item, _) =>
         {
+            token.ThrowIfCancellationRequested();
             var delegation = item.Delegation;
             var playback = options.Playback;
             if (playback is not null && !item.StaleForFeedback && item.SpeechStarted is not null)
@@ -329,7 +361,10 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
             if (delegation is null && !observe && !observeAudio) return Task.CompletedTask;
             var bytes = Encoding.UTF8.GetByteCount(item.Payload.GetRawText());
             if (delegation is not null)
-                run.Handoffs.Write(new(item, attachment, connection), bytes);
+            {
+                var video = options.Video?.TakeNative(sessionId, item);
+                run.Handoffs.Write(new(item, attachment, connection, video), checked(bytes + (video?.EncodedBytes ?? 0)));
+            }
             if (observeAudio)
                 run.AudioEvents.Write((item, audio!), checked(bytes + audio!.Pcm16.Length));
             if (observe) run.Events.Write(item, bytes);
@@ -347,6 +382,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
                 if (current == run)
                 {
                     rpc.UnregisterRealtimeObserver(threadId, this);
+                    options.Video?.RetireAttachment();
                     current = null;
                 }
             }
@@ -405,7 +441,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
                 id, submission, input?.Text ?? "", cancellationToken: ct).ConfigureAwait(false);
             return;
         }
-        var request = new CodexRealtimeHandoffRequest(sessionId, ownerId, handoff.Attachment, id, submission, input.Text);
+        var request = new CodexRealtimeHandoffRequest(sessionId, ownerId, handoff.Attachment, id, submission, input.Text) { Video = handoff.Video, Origin = run.Origin };
         var active = thread.Turns.LastOrDefault(t => t.Status == "inProgress");
         if (active is not null)
         {
@@ -421,7 +457,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
         if (identity.ThreadId != threadId.ToString()) throw new InvalidOperationException("Reasoning options refer to another thread.");
         resolved = resolved with { Identity = identity with { TurnId = submission.ToString(), RootTurnId = submission.ToString(), VoiceSessionId = sessionId } };
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var task = rpc.RunOwnedAsync(thread, submission, resolved, [input.ToResponseItem()], async (native, notifyStarted, cancel) =>
+        var owned = rpc.RunOwnedAsync(thread, submission, resolved, [input.ToResponseItem()], async (native, notifyStarted, cancel) =>
         {
             try
             {
@@ -444,6 +480,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
                 throw;
             }
         }, lifetime.Token);
+        var task = SettlePromptAsync(owned, request);
         lock (gate) ownedReasoning = task;
         _ = ObserveCompletionAsync(task, started);
         try { await started.Task.WaitAsync(ct).ConfigureAwait(false); }
@@ -452,6 +489,37 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
             // Only a definite pre-admission CAS rejection can be reconsidered.
             await task.ConfigureAwait(false);
             throw;
+        }
+    }
+
+    private async Task<CodexThreadDocument> SettlePromptAsync(Task<CodexThreadDocument> owned,
+        CodexRealtimeHandoffRequest request)
+    {
+        try { return await owned.ConfigureAwait(false); }
+        catch (CodexRealtimePromptRefusedException)
+        {
+            // Only the negative decision is durable. A concurrent closure can already
+            // own the transcript tail. Do not reopen or reattach after that boundary.
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            for (var attempt = 0; ; attempt++)
+            {
+                var currentThread = await ReadBoundAsync(deadline.Token).ConfigureAwait(false);
+                var session = currentThread.RealtimeSessions?.SingleOrDefault(s => s.SessionId == sessionId);
+                if (session is null || session.AttachmentId != request.AttachmentId ||
+                    session.EndOperationId is not null || session.State == "ended") return currentThread;
+                try
+                {
+                    var rejected = await store.RejectRealtimeHandoffAsync(threadId, currentThread.Revision, sessionId,
+                        ownerId, request.AttachmentId, request.HandoffId, request.SubmissionId,
+                        request.ContextualInput, cancellationToken: deadline.Token).ConfigureAwait(false);
+                    return rejected.Thread;
+                }
+                catch (CodexThreadConflictException)
+                {
+                    if (attempt >= 3)
+                        throw new CodexProtocolException("Realtime prompt rejection could not be committed.");
+                }
+            }
         }
     }
 
@@ -500,7 +568,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
     {
         lock (gate)
         {
-            if (disposed || current is not { } run || options.ClientManagedHandoffs) return null;
+            if (disposed || lifetime.IsCancellationRequested || current is not { } run || options.ClientManagedHandoffs) return null;
             if (activeFeedback is not { Completed: false } binding || binding.TurnId != turn || binding.Run != run)
             {
                 binding = new Binding(stream.Activate("standalone:" + turn), turn, run.Connection,
@@ -639,6 +707,7 @@ public sealed class CodexRealtimeCoordinator : IAsyncDisposable
             disposed = true;
             reasoning = ownedReasoning;
         }
+        options.Video?.Dispose();
         await lifetime.CancelAsync().ConfigureAwait(false);
         await controller.DisposeAsync().ConfigureAwait(false);
         if (reasoning is not null)

@@ -11,7 +11,11 @@ The [0.179.0 matrices](https://github.com/tryAGI/Codex/tree/0e44515e7c9310247e03
 
 ## Inventory and evidence
 
-Run `python3 -B scripts/global-parity.py refresh` once to generate a verified tree/manifest/schema inventory from the pinned public archive. It checks Git blob hashes against the non-truncated upstream tree. Run `check`, `self-test`, `report` or `gate` offline. The catalog parser is shared with the packaged protocol generator. The source list, lexical API and Rust test candidates are navigation evidence, not semantic coverage or a final denominator. Crate, feature, platform target, configuration and RPC rows are provisional until independently reviewed. State transitions and dynamic/generated APIs need explicit reviewed scenarios. Every applicable capability needs exact implementation, test and evidence references.
+Run `python3 -B scripts/global-parity.py refresh` once to generate a verified tree/manifest/schema inventory from the pinned public archive. It checks Git blob hashes against the non-truncated upstream tree. Run `check`, `self-test`, `report` or `gate` offline.
+
+Use `python3 -B scripts/global-parity.py verify-upstream` to reconstruct the pinned inventory in memory from the GitHub tree and source archive. This online check requires authenticated GitHub CLI access. It compares source provenance, candidate lists, ownership, RPC catalogs and resolved Realtime references. It rejects missing, unexpected or changed rows even when the totals match. Stable publication runs this check in the source job. The command writes no review decisions and grants no runtime credit.
+
+The catalog parser is shared with the packaged protocol generator. The source list, lexical API and Rust test candidates are navigation evidence, not semantic coverage or a final denominator. Crate, feature, platform target, configuration and RPC rows are provisional until independently reviewed. State transitions and dynamic/generated APIs need explicit reviewed scenarios. Every applicable capability needs exact implementation, test and evidence references.
 
 Four separate lanes: native SDK (no Rust process), host adapters (real effects/permissions/platforms), optional Rust App Server interoperability, and real provider acceptance. A raw method catalog, generic JSON-RPC, skipped test or a successful mock does not prove native behavior. Unknown is not N/A. No percentages until the respective denominator is reviewed; N/A must have an independently accepted rationale. No accepted rows are manufactured by this initial generator.
 
@@ -56,3 +60,20 @@ The global and Realtime offline receipts at this revision contain 239 and 690 pa
 The global gate is deliberately red until independently reviewed scope, exact-revision offline evidence, applicable platform and host evidence, optional Rust interop, actual live provider acceptance and the Realtime gate all pass. Reuse `scripts/realtime_parity_evidence.py` for revision-bound offline receipts; extend evidence support to explicit credential-free non-realtime classes instead of running authenticated tests implicitly. Never certify stable parity on catalog parity or build success alone. Stable publication consumes the combined global report, which incorporates the existing Realtime gate and requires both lanes to be ready. The stable publication switch remains unchanged. Coordination with Agent 5 remains required before a stable release. The owner explicitly approved a separate NuGet prerelease lane on 2026-11-29 for basic integration: only the exact prerelease package verified by the credential-free consumer smoke and trusted-publishing preflight may be pushed. This is not acceptance of any parity row or stable release.
 
 For #89, compare the pinned RPC catalog to the packaged snapshot. Record typed request/result/notification/server-request support separately from native dispatch. Preserve extension data and raw payloads, register new types in the source-generated JSON context, and require schema, round-trip and NativeAOT tests. Catalog drift is reported independently and is not native coverage. #128 tracks the independent Rust thread-name persistence and multi-client notification differences. The consumer migration gate and adapter plan are in [ADVANTAGE-MIGRATION.md](ADVANTAGE-MIGRATION.md).
+
+### NuGet delivery evidence
+
+After a successful preview or trusted push, the read-only receipt job downloads the exact
+version from NuGet.org, verifies the package signature and checks every payload entry against
+the offline consumer artifact. Only the repository signature entry is excluded from content
+comparison. The two archive hashes can differ after signing. A duplicate push must still match
+the manifest commit and payload. The job emits nuget-receipt.json with both hashes, source
+revision, run identity and per-entry digests. If indexing times out, rerun the receipt job
+without repeating publication. A missing receipt leaves delivery unconfirmed. A successful
+receipt does not establish behavioral parity or authorize a stable release.
+
+Stable publishing additionally depends on the trusted publisher preflight, the reusable
+Linux NativeAOT job and a fresh comparison of the pinned Rust tag, peeled commit and
+reviewed protocol sources. The combined report, source receipt and native probe digest
+belong to the same workflow run. The Linux probe cannot certify other platforms.
+These extra release prerequisites leave the preview opt-in and ordinary build path intact.

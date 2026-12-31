@@ -2,7 +2,7 @@
 """Pinned, independent global Rust Codex inventory (#62/#67/#88).
 
 The inventory is deliberately not an acceptance receipt. Realtime is delegated
-to its existing matrix and gate. Only refresh and verify-export access the network.
+to its existing matrix and gate. Only refresh, verify-upstream and verify-export access the network.
 """
 import argparse
 import base64
@@ -83,8 +83,17 @@ def owner(symbol, path, default=88):
     return default
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON property in parity input: {key}")
+        result[key] = value
+    return result
+
+
 def load_json(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
 
 
 def realtime_index():
@@ -177,15 +186,13 @@ def upstream_tree():
     result = subprocess.run(["gh", "api", f"repos/openai/codex/git/trees/{PIN}?recursive=1"],
                             cwd=ROOT, check=True, capture_output=True)
     tree = json.loads(result.stdout)
-    if tree.get("truncated"):
+    if tree.get("truncated") is not False:
         raise ValueError("Incomplete pinned upstream tree")
     return {entry["path"]: entry["sha"] for entry in tree["tree"]
             if entry["type"] == "blob" and entry["path"].startswith("codex-rs/")}
 
 
-def refresh():
-    if MATRIX.exists():
-        raise ValueError("Initial inventory is immutable; review changes explicitly")
+def derive_inventory():
     source_blobs = upstream_tree()
     source_inventory = {}
     rows = []
@@ -212,6 +219,8 @@ def refresh():
             _, _, path = member.name.partition("/")
             if path not in source_blobs:
                 continue
+            if path in seen:
+                raise ValueError(f"Duplicate pinned archive entry: {path}")
             seen.add(path)
             # Symlink contents are their link target in Git, not the target file.
             if member.issym():
@@ -281,6 +290,42 @@ def refresh():
             "delegatedRealtime": sorted(delegated, key=lambda r: r["id"]),
             "rows": sorted(rows, key=lambda r: r["id"])}
     validate(data)
+    return data
+
+
+def verify_upstream(data):
+    """Reconstruct the pinned inventory without using any rows or blobs from the SDK."""
+    expected = derive_inventory()
+    differences = {}
+    for section in ("sourceInventory", "rows", "delegatedRealtime", "rpcCatalog", "stableRpcCatalog"):
+        def by_identity(matrix):
+            records = matrix[section]
+            if section == "delegatedRealtime":
+                # The initial snapshot has two historical aliases. Compare their resolved
+                # targets exactly, without duplicating realtime evidence or changing either file.
+                return {r["id"]: dict(r, realtimeCandidates=realtime_references(r)) for r in records}
+            if section == "rows":
+                return {r["id"]: r for r in records}
+            return records
+
+        actual, derived = by_identity(data), by_identity(expected)
+        for kind, keys in (
+            ("missing", derived.keys() - actual.keys()),
+            ("unexpected", actual.keys() - derived.keys()),
+            ("changed", {key for key in derived.keys() & actual.keys() if derived[key] != actual[key]}),
+        ):
+            if keys:
+                differences[f"{section}.{kind}"] = {"count": len(keys), "examples": sorted(keys)[:12]}
+    if differences:
+        raise ValueError("Pinned upstream inventory drift: " + json.dumps(differences, sort_keys=True))
+    return {"upstreamCommit": PIN, "sourceFiles": len(expected["sourceInventory"]),
+            "globalCandidates": len(expected["rows"]), "delegatedRealtime": len(expected["delegatedRealtime"])}
+
+
+def refresh():
+    if MATRIX.exists():
+        raise ValueError("Initial inventory is immutable; review changes explicitly")
+    data = derive_inventory()
     # One record per line keeps large inventories diffable without bloating them.
     def compact(value):
         return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
@@ -464,14 +509,16 @@ def self_test(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("refresh", "check", "report", "gate", "self-test", "verify-export"))
+    parser.add_argument("action", choices=("refresh", "check", "report", "gate", "self-test", "verify-export", "verify-upstream"))
     action = parser.parse_args().action
     if action == "refresh":
         refresh()
         return
     data = load_json(MATRIX)
     validate(data)
-    if action == "verify-export":
+    if action == "verify-upstream":
+        print(json.dumps(verify_upstream(data), indent=2))
+    elif action == "verify-export":
         verify_export(data)
     elif action == "self-test":
         self_test(data)

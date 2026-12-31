@@ -17,6 +17,14 @@ public sealed record CodexProcessExit(int ExitCode, bool? OutputDrainTimedOut = 
 /// The request's ProcessId is the client processHandle, not an authorization token.</summary>
 public interface ICodexProcessAdapter
 {
+    /// <summary>Opt in only if admission explicitly handles an infinite timeout and
+    /// a streaming output cap of -1. Resource policy and disconnect cleanup still apply.</summary>
+    bool SupportsExplicitNullLimits => false;
+
+    /// <summary>Whether the adapter can start with a zero duration, terminate immediately
+    /// on successful launch and still return an owned session for cleanup.</summary>
+    bool SupportsImmediateTimeout => false;
+
     /// <summary>Starts a contained process under the host's effective policy.</summary>
     Task<ICodexProcessSession> StartAsync(CodexCommandRequest request,
         Func<CodexCommandStream, ReadOnlyMemory<byte>, CancellationToken, ValueTask> output,
@@ -56,6 +64,9 @@ public sealed class CodexProcessExecution : IAsyncDisposable
     private readonly Func<string, JsonElement, CancellationToken, ValueTask> notify;
     private readonly Func<CodexProcessFailure, CancellationToken, ValueTask> reportFailure;
     private readonly int maximumConcurrentProcesses;
+    /// <summary>Static launch constraints only. No authority is granted by discovery.</summary>
+    public CodexSandboxCapabilities SandboxCapabilities => CodexSandboxCapabilities.Describe(adapter, false);
+
     private readonly object gate = new();
     private readonly Dictionary<string, Entry> running = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource lifetime = new();
@@ -67,12 +78,15 @@ public sealed class CodexProcessExecution : IAsyncDisposable
         internal Entry(CodexCommandRequest request, CancellationToken lifetimeToken)
         {
             Request = request;
-            Deadline = new(request.Timeout);
+            // A zero duration expires on launch, not during authorization. Keep a
+            // separate startup guard while the adapter establishes containment.
+            Deadline = new(request.Timeout == TimeSpan.Zero ? TimeSpan.FromSeconds(10) : request.Timeout);
             Stop = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, Deadline.Token);
         }
         internal CodexCommandRequest Request { get; }
         internal CancellationTokenSource Deadline { get; }
         internal CancellationTokenSource Stop { get; }
+        internal CodexExecutionControls Controls { get; } = new();
         internal TaskCompletionSource<ICodexProcessSession> Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal Exception? OutputFailure;
@@ -116,14 +130,26 @@ public sealed class CodexProcessExecution : IAsyncDisposable
             var input = CodexCommandExecution.Read(parameters, CodexProcessJson.Default.ProcessSpawnParams);
             if (string.IsNullOrWhiteSpace(input.ProcessHandle) || string.IsNullOrWhiteSpace(input.Cwd))
                 throw CodexCommandExecution.Invalid("processHandle and absolute cwd are required.");
-            // Rust distinguishes absent (default) from explicit null (unlimited).
-            // An unbounded request cannot be silently interpreted as a supported one.
-            if ((parameters.TryGetProperty("timeoutMs", out var timeout) && timeout.ValueKind == JsonValueKind.Null) ||
-                (parameters.TryGetProperty("outputBytesCap", out var cap) && cap.ValueKind == JsonValueKind.Null))
-                throw new CodexThreadRpcException(-32010, "Unbounded native process execution is not supported.");
+            var noDeadline = parameters.TryGetProperty("timeoutMs", out var timeout) &&
+                timeout.ValueKind == JsonValueKind.Null;
+            var noCap = parameters.TryGetProperty("outputBytesCap", out var cap) &&
+                cap.ValueKind == JsonValueKind.Null;
+            if ((noDeadline || noCap) && !adapter.SupportsExplicitNullLimits)
+                throw new CodexThreadRpcException(-32010, "Explicit null limits require process adapter support.");
+            if (noCap && !(input.StreamStdoutStderr || input.Tty))
+                throw new CodexThreadRpcException(-32010, "Uncapped buffered output is unsupported.");
+            if (input.Size is not null && (!input.Tty || !CodexCommandExecution.ValidSize(input.Size)))
+                throw new CodexThreadRpcException(-32602, "Terminal size requires tty and nonzero rows and columns.");
+            if (input.TimeoutMs is < 0)
+                throw new CodexThreadRpcException(-32602, "process/spawn timeoutMs must be non-negative.");
+            if (input.TimeoutMs == 0 && !adapter.SupportsImmediateTimeout)
+                throw new CodexThreadRpcException(-32010, "Immediate expiration requires process adapter support.");
             var request = CodexCommandExecution.Validate(connectionId, new CommandParams(input.Command, input.ProcessHandle,
                 input.Tty, input.StreamStdin, input.StreamStdoutStderr, input.OutputBytesCap,
-                TimeoutMs: input.TimeoutMs, Cwd: input.Cwd, Env: input.Env, Size: input.Size));
+                TimeoutMs: input.TimeoutMs ?? 10_000, Cwd: input.Cwd, Env: input.Env, Size: input.Size),
+                allowImmediateExpiration: true);
+            if (noDeadline) request = request with { Timeout = Timeout.InfiniteTimeSpan };
+            if (noCap) request = request with { OutputBytesCap = -1 };
             await SpawnAsync(request, respond, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -137,29 +163,36 @@ public sealed class CodexProcessExecution : IAsyncDisposable
             if (!running.TryGetValue(control.ProcessHandle, out entry!))
                 throw CodexCommandExecution.Invalid("Unknown active processHandle.");
         }
-        if (method == "process/writeStdin")
+        using (var controlLease = entry.Controls.Enter(cancellationToken))
         {
-            if (!entry.Request.StreamStdin || control.Size is not null)
-                throw CodexCommandExecution.Invalid("Stdin streaming is not enabled or fields are invalid.");
-            var data = CodexCommandExecution.Decode(control.DeltaBase64);
-            if (data.Length == 0 && !control.CloseStdin) throw CodexCommandExecution.Invalid("No stdin data or close requested.");
-            var session = await entry.Ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            await session.WriteAsync(data, control.CloseStdin, cancellationToken).ConfigureAwait(false);
-        }
-        else if (method == "process/resizePty")
-        {
-            if (!entry.Request.Tty || control.DeltaBase64 is not null || control.CloseStdin ||
-                !CodexCommandExecution.ValidSize(control.Size))
-                throw CodexCommandExecution.Invalid("Resize requires a PTY and valid size.");
-            var session = await entry.Ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            await session.ResizeAsync(control.Size!, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            if (control.Size is not null || control.DeltaBase64 is not null || control.CloseStdin)
-                throw CodexCommandExecution.Invalid("Invalid kill fields.");
-            var session = await entry.Ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            await session.TerminateAsync(cancellationToken).ConfigureAwait(false);
+            if (method == "process/writeStdin")
+            {
+                if (!entry.Request.StreamStdin || control.Size is not null)
+                    throw CodexCommandExecution.Invalid("Stdin streaming is not enabled or fields are invalid.");
+                if (control.DeltaBase64 is null && !control.CloseStdin)
+                    throw new CodexThreadRpcException(-32602, "process/writeStdin requires deltaBase64 or closeStdin.");
+                byte[] data;
+                try { data = CodexCommandExecution.Decode(control.DeltaBase64); }
+                catch (CodexThreadRpcException) { throw new CodexThreadRpcException(-32602, "Invalid stdin deltaBase64."); }
+                var session = await entry.Ready.Task.WaitAsync(controlLease.Token).ConfigureAwait(false);
+                if (data.Length != 0 || control.CloseStdin)
+                    await session.WriteAsync(data, control.CloseStdin, controlLease.Token).ConfigureAwait(false);
+            }
+            else if (method == "process/resizePty")
+            {
+                if (!entry.Request.Tty || control.DeltaBase64 is not null || control.CloseStdin ||
+                    !CodexCommandExecution.ValidSize(control.Size))
+                    throw CodexCommandExecution.Invalid("Resize requires a PTY and valid size.");
+                var session = await entry.Ready.Task.WaitAsync(controlLease.Token).ConfigureAwait(false);
+                await session.ResizeAsync(control.Size!, controlLease.Token).ConfigureAwait(false);
+            }
+            else
+            {
+                if (control.Size is not null || control.DeltaBase64 is not null || control.CloseStdin)
+                    throw CodexCommandExecution.Invalid("Invalid kill fields.");
+                var session = await entry.Ready.Task.WaitAsync(controlLease.Token).ConfigureAwait(false);
+                await session.TerminateAsync(controlLease.Token).ConfigureAwait(false);
+            }
         }
         await respond(Empty(), cancellationToken).ConfigureAwait(false);
     }
@@ -200,10 +233,11 @@ public sealed class CodexProcessExecution : IAsyncDisposable
             entry.Stop.Token.ThrowIfCancellationRequested();
             entry.Ready.TrySetResult(session);
             await respond(Empty(), entry.Stop.Token).ConfigureAwait(false);
+            if (request.Timeout == TimeSpan.Zero) await entry.Deadline.CancelAsync().ConfigureAwait(false);
         }
         catch
         {
-            try { if (session is not null) await CleanupAsync(session).ConfigureAwait(false); }
+            try { await CleanupAsync(entry, session).ConfigureAwait(false); }
             finally { Release(entry, output); }
             throw;
         }
@@ -218,6 +252,7 @@ public sealed class CodexProcessExecution : IAsyncDisposable
         Exception? failure = null;
         try
         {
+            entry.Stop.Token.ThrowIfCancellationRequested();
             await output.OpenAsync(entry.Stop.Token).ConfigureAwait(false);
             exit = await session.Completion.WaitAsync(entry.Stop.Token).ConfigureAwait(false);
             failure = Volatile.Read(ref entry.OutputFailure);
@@ -236,7 +271,7 @@ public sealed class CodexProcessExecution : IAsyncDisposable
         }
         catch (Exception error) { failure = error; }
 
-        try { await CleanupAsync(session).ConfigureAwait(false); }
+        try { await CleanupAsync(entry, session).ConfigureAwait(false); }
         catch (Exception error) { failure = error; exit = null; }
         if (session.Completion.IsFaulted) _ = session.Completion.Exception;
         failure ??= Volatile.Read(ref entry.OutputFailure);
@@ -262,9 +297,10 @@ public sealed class CodexProcessExecution : IAsyncDisposable
         finally { Release(entry, output); }
     }
 
-    private async ValueTask CleanupAsync(ICodexProcessSession session)
+    private async ValueTask CleanupAsync(Entry entry, ICodexProcessSession? session)
     {
-        try { await session.DisposeAsync().ConfigureAwait(false); }
+        entry.Ready.TrySetCanceled();
+        try { await entry.Controls.FinishAsync(session).ConfigureAwait(false); }
         catch (Exception error) { Poison(error); throw; }
     }
 
@@ -314,7 +350,13 @@ public sealed class CodexProcessExecution : IAsyncDisposable
         private readonly int[] counts = new int[2];
         private readonly bool[] capped = new bool[2];
         private readonly int[] sent = new int[2];
-        private readonly bool[] capSent = new bool[2];
+        // Store the stream and length for each pre-response callback in arrival
+        // order. Varints cost one byte for small writes, even when streams alternate.
+        private readonly MemoryStream order = new();
+        private int orderCursor;
+        private int pendingStream;
+        private int pendingLength;
+        private bool pending;
         private bool open;
         private int deliveryFailed;
         internal bool DeliveryFailed => Volatile.Read(ref deliveryFailed) != 0;
@@ -329,13 +371,32 @@ public sealed class CodexProcessExecution : IAsyncDisposable
             {
                 var index = (int)stream;
                 if (capped[index] || bytes.IsEmpty) return;
-                var take = Math.Min(bytes.Length, request.OutputBytesCap - counts[index]);
-                counts[index] += take;
-                capped[index] = counts[index] == request.OutputBytesCap;
-                if (!request.StreamStdoutStderr || !open)
+                var limited = request.OutputBytesCap >= 0;
+                var take = limited ? Math.Min(bytes.Length, request.OutputBytesCap - counts[index]) : bytes.Length;
+                if (limited)
+                {
+                    counts[index] += take;
+                    capped[index] = counts[index] == request.OutputBytesCap;
+                }
+                if (!request.StreamStdoutStderr)
                     buffers[index].Write(bytes.Span[..take]);
-                else
+                else if (open)
                     await SendAsync(index, bytes[..take], capped[index], ct).ConfigureAwait(false);
+                else
+                {
+                    // The adapter can emit output while StartAsync is still running.
+                    // Never deadlock waiting for a response that depends on startup.
+                    if (buffers[index].Length + take > 8 * 1024 * 1024)
+                        throw new IOException("Process startup output exceeded the staging budget.");
+                    buffers[index].Write(bytes.Span[..take]);
+                    var code = (take << 1) | index;
+                    while (code >= 128)
+                    {
+                        order.WriteByte((byte)((code & 127) | 128));
+                        code >>= 7;
+                    }
+                    order.WriteByte((byte)code);
+                }
             }
             finally { gate.Release(); }
         }
@@ -348,28 +409,47 @@ public sealed class CodexProcessExecution : IAsyncDisposable
                 if (open) return;
                 if (request.StreamStdoutStderr)
                 {
-                    for (var i = 0; i < 2; i++)
+                    while (pending || orderCursor < order.Length)
                     {
+                        if (!pending)
+                        {
+                            var code = 0;
+                            var shift = 0;
+                            int part;
+                            do
+                            {
+                                part = order.GetBuffer()[orderCursor++];
+                                code |= (part & 127) << shift;
+                                shift += 7;
+                            } while (part >= 128);
+                            pendingStream = code & 1;
+                            pendingLength = code >> 1;
+                            pending = true;
+                        }
+                        var i = pendingStream;
                         var buffer = buffers[i];
-                        while (sent[i] < buffer.Length)
-                        {
-                            var size = Math.Min(ChunkSize, (int)buffer.Length - sent[i]);
-                            var last = sent[i] + size == buffer.Length && capped[i];
-                            await SendDeltaAsync(i, buffer.GetBuffer().AsMemory(sent[i], size), last, ct).ConfigureAwait(false);
-                            sent[i] += size;
-                            capSent[i] |= last;
-                        }
-                        if (capped[i] && !capSent[i])
-                        {
-                            await SendDeltaAsync(i, ReadOnlyMemory<byte>.Empty, true, ct).ConfigureAwait(false);
-                            capSent[i] = true;
-                        }
+                        var size = Math.Min(ChunkSize, pendingLength);
+                        var last = sent[i] + size == buffer.Length && capped[i];
+                        await SendDeltaAsync(i, buffer.GetBuffer().AsMemory(sent[i], size), last, ct)
+                            .ConfigureAwait(false);
+                        sent[i] += size;
+                        pendingLength -= size;
+                        pending = pendingLength != 0;
                     }
-                    foreach (var buffer in buffers) buffer.Dispose();
+                    // Dispose alone retains MemoryStream's backing array for GetBuffer.
+                    ReleaseStaging(order);
+                    foreach (var buffer in buffers) ReleaseStaging(buffer);
                 }
                 open = true;
             }
             finally { gate.Release(); }
+        }
+
+        private static void ReleaseStaging(MemoryStream buffer)
+        {
+            buffer.SetLength(0);
+            buffer.Capacity = 0;
+            buffer.Dispose();
         }
 
         private async ValueTask SendAsync(int index, ReadOnlyMemory<byte> bytes, bool capReached, CancellationToken ct)
@@ -411,7 +491,7 @@ public sealed class CodexProcessExecution : IAsyncDisposable
         private string Text(int index) => request.StreamStdoutStderr ? "" :
             Encoding.UTF8.GetString(buffers[index].GetBuffer(), 0, (int)buffers[index].Length);
 
-        public void Dispose() { foreach (var buffer in buffers) buffer.Dispose(); gate.Dispose(); }
+        public void Dispose() { order.Dispose(); foreach (var buffer in buffers) buffer.Dispose(); gate.Dispose(); }
     }
 }
 

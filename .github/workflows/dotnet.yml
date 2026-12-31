@@ -30,6 +30,55 @@ jobs:
           python3 -B scripts/global-parity.py report > parity-report.json
           python3 -B -c 'import json; print("ready=" + str(json.load(open("parity-report.json"))["releaseReady"]).lower())' >> "$GITHUB_OUTPUT"
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: combined-parity-${{ github.run_attempt }}
+          path: parity-report.json
+          if-no-files-found: error
+
+  stable-aot:
+    needs: parity-release-readiness
+    if: github.event_name == 'push' && vars.NUGET_RELEASES == 'true' && needs.parity-release-readiness.outputs.ready == 'true'
+    uses: ./.github/workflows/aot.yml
+
+  stable-source:
+    needs: parity-release-readiness
+    if: github.event_name == 'push' && vars.NUGET_RELEASES == 'true' && needs.parity-release-readiness.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Compare the complete inventory against pinned Rust sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/global-parity.py verify-upstream
+      - name: Require the newest stable Rust tag and reviewed protocol sources
+        run: |
+          python3 -B - <<'PYTHON'
+          import json, os, runpy
+          from pathlib import Path
+          drift = runpy.run_path("scripts/check-upstream-protocol.py")
+          pins = json.loads(Path("docs/global-parity-matrix.json").read_text())
+          tags = drift["stable_tags"]()
+          newest = drift["newest"](tags)
+          if newest != pins["upstreamRelease"] or tags[newest] != pins["upstreamCommit"]:
+              raise SystemExit(f"Global matrix needs review for {newest} ({tags[newest]})")
+          baseline = json.loads(drift["BASELINE"].read_text())
+          _, changes = drift["compare"](baseline, tags[newest])
+          if changes:
+              raise SystemExit("Unreviewed protocol drift. See the upstream protocol drift workflow.")
+          Path("stable-source.json").write_text(json.dumps(dict(
+              sdkCommit=os.environ["GITHUB_SHA"], rustTag=newest, rustCommit=tags[newest],
+              run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"])))
+          PYTHON
+      - uses: actions/upload-artifact@v7
+        with:
+          name: stable-source-${{ github.run_attempt }}
+          path: stable-source.json
+          if-no-files-found: error
+
   build-test-publish:
     name: Build, test and publish
     needs: parity-release-readiness
@@ -109,7 +158,7 @@ jobs:
   # workflow file, so both pushes run here rather than inside the reusable workflow.
   nuget-trusted-publish:
     name: NuGet trusted publishing
-    needs: [build-test-publish, integration-package-smoke, parity-release-readiness]
+    needs: [build-test-publish, integration-package-smoke, parity-release-readiness, stable-aot, stable-source, nuget-trusted-publish-check]
     if: github.event_name == 'push' && vars.NUGET_RELEASES == 'true' && needs.parity-release-readiness.outputs.ready == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -191,7 +240,7 @@ jobs:
 
   auto-stable-release:
     name: Automatic stable release
-    needs: [nuget-trusted-publish, parity-release-readiness]
+    needs: [nuget-trusted-publish, parity-release-readiness, published-package-receipt]
     if: github.ref == 'refs/heads/main' && vars.NUGET_RELEASES == 'true' && needs.parity-release-readiness.outputs.ready == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -207,3 +256,35 @@ jobs:
           project-path: Codex.slnx
           dotnet-version: 10.0.x
           publish-stable: 'true'
+
+  published-package-receipt:
+    name: Compare signed NuGet.org package with the offline consumer artifact
+    needs: [integration-package-smoke, nuget-preview-publish, nuget-trusted-publish]
+    if: >-
+      ${{ !cancelled() && needs.integration-package-smoke.result == 'success' &&
+          (needs.nuget-preview-publish.result == 'success' || needs.nuget-trusted-publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget-packages-Linux
+          path: ${{ runner.temp }}/codex-receipt
+      - name: Verify package signature, manifest and payload
+        env:
+          EXPECTED_VERSION: ${{ needs.integration-package-smoke.outputs.version }}
+          EXPECTED_SHA256: ${{ needs.integration-package-smoke.outputs.sha256 }}
+        run: python3 -B scripts/nuget_receipt.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuget-receipt-${{ github.run_attempt }}
+          path: nuget-receipt.json
+          if-no-files-found: error

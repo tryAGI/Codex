@@ -104,7 +104,7 @@ internal sealed class CodexRealtimeFeedbackStream
             var parseBem = mode == CodexRealtimeFeedbackMode.BemTags && phase != CodexRealtimeMessagePhase.PartialAnswer;
             var item = new Item(parseBem ? null : phase, parseBem, clock.GetTimestamp());
             items.Add(itemId, item);
-            Append(item, initialText);
+            Append(item, item.Citations.Push(initialText));
             return true;
         }
     }
@@ -114,7 +114,7 @@ internal sealed class CodexRealtimeFeedbackStream
         lock (gate)
         {
             if (active != handoff || !items.TryGetValue(itemId, out var item)) return false;
-            Append(item, delta);
+            Append(item, item.Citations.Push(delta));
             return true;
         }
     }
@@ -148,6 +148,7 @@ internal sealed class CodexRealtimeFeedbackStream
         lock (gate)
         {
             if (active != handoff || !items.Remove(itemId, out var item)) return default;
+            Append(item, item.Citations.Finish());
             if (item.ParseBem && item.Phase is null && item.Buffered.Length != 0)
                 item.Phase = CodexRealtimeMessagePhase.FinalAnswer;
             var text = item.Truncated ? item.Buffered + TruncationMarker + item.Tail : item.Buffered;
@@ -242,6 +243,7 @@ internal sealed class CodexRealtimeFeedbackStream
     private sealed class Item(CodexRealtimeMessagePhase? phase, bool parseBem, long timestamp)
     {
         internal CodexRealtimeMessagePhase? Phase = phase;
+        internal readonly CodexMemoryCitation.StreamFilter Citations = new();
         internal readonly bool ParseBem = parseBem;
         internal long LastFlush = timestamp;
         internal int SentBytes;

@@ -125,6 +125,8 @@ public sealed partial class CodexClient
         ValidateAttachmentDestination(configured, attachment);
         var uri = CodexRealtimeProtocol.SidebandUri(configured, callId, attachment.Protocol,
             attachment.Authentication == CodexRealtimeAttachmentAuthentication.ClientCredentials ? options.RealtimeQueryParameters : null);
+        responsePolicy?.CheckRealtime(uri, attachment.Authentication == CodexRealtimeAttachmentAuthentication.ExternalHeaders
+            ? null : realtimeApiKeyProvider is null ? CodexProviderAuthMode.ChatGptSubscription : CodexProviderAuthMode.OpenAiApiKey);
         foreach (var id in new[] { attachment.SessionId, attachment.VoiceSessionId })
             if (id is not null && (id.Length is < 1 or > 128 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-' or '.'))))
                 throw new ArgumentException("Invalid realtime attachment header identity.", nameof(attachment));
@@ -244,6 +246,9 @@ public sealed partial class CodexClient
         try
         {
             foreach (var header in headers) socket.Options.SetRequestHeader(header.Key, header.Value);
+            if (responsePolicy is not null)
+                return await CodexRealtimeConnection.ConnectBoundAsync(socket, uri, options.MaximumMessageBytes, protocol,
+                    realtimeApiKeyProvider is null, responsePolicy, ct).ConfigureAwait(false);
             await socket.ConnectAsync(uri, AttachmentHttp, ct).ConfigureAwait(false);
             return new(socket, options.MaximumMessageBytes, protocol, realtimeApiKeyProvider is null);
         }

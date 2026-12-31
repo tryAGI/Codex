@@ -11,6 +11,8 @@ import json
 import os
 from pathlib import Path
 import re
+import getpass
+import warnings
 import shutil
 import socket
 import stat
@@ -21,13 +23,15 @@ import wave
 
 from realtime_parity_evidence import ROOT, git, require_clean_source, parse_trx
 from realtime_parity_live_probe import (
-    DIRECT_ROUTE, WEBRTC_ROUTE, PROBE_METHOD, WEBRTC_PROBE_METHOD, inspect_files,
+    DIRECT_ROUTE, WEBRTC_ROUTE, API_ROUTE, INTERRUPT_ROUTE, INTERRUPT_METHOD, PROBE_METHOD, WEBRTC_PROBE_METHOD, API_PROBE_METHOD, inspect_files,
 )
 
 TEST_PROJECT = "src/tests/tryAGI.Codex.Tests/tryAGI.Codex.Tests.csproj"
 SAMPLE_PROJECT = "samples/tryAGI.Codex.Sample/tryAGI.Codex.Sample.csproj"
 OFFLINE = ("NativeRealtimeLiveGuardTests", "NativeRealtimeWebRtcMediaPeerTests")
 ROUTES = {"direct": (DIRECT_ROUTE, PROBE_METHOD, "CODEX_NATIVE_REALTIME_LIVE"),
+          "direct-interrupt": (INTERRUPT_ROUTE, INTERRUPT_METHOD, "CODEX_NATIVE_INTERRUPT_LIVE"),
+          "api-webrtc": (API_ROUTE, API_PROBE_METHOD, "CODEX_NATIVE_API_WEBRTC_LIVE"),
           "webrtc": (WEBRTC_ROUTE, WEBRTC_PROBE_METHOD, "CODEX_NATIVE_WEBRTC_LIVE")}
 PROMPTS = ("Ask the backing agent for the verification phrase.",
            "Ask the backing agent to repeat the same verification phrase from the previous turn.")
@@ -121,8 +125,29 @@ def route_list(value):
     return ["direct", "webrtc"] if value == "both" else [value]
 
 
+def first_speech_frame(data):
+    for offset in range(0, len(data) - 959, 960):
+        voiced = sum(abs(int.from_bytes(data[i:i + 2], "little", signed=True)) >= 512
+                     for i in range(offset, offset + 960, 2))
+        if voiced >= 48:
+            return offset
+    raise ValueError("No complete voiced interruption frame")
+
+
+def match_media_inputs(out, trace, observed, route):
+    raw = trace.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == observed["traceSha256"], "Trace changed after inspection")
+    report = json.loads(raw)
+    expected = [{"sha256": digest(path), "bytes": path.stat().st_size}
+                for path in (out / "first.pcm", out / "followup.pcm")]
+    require(report["input"] == expected, "Trace does not match prepared media")
+    if route == "direct-interrupt":
+        require(report["interruptClipOffset"] == first_speech_frame((out / "followup.pcm").read_bytes()),
+                "Interrupt frame differs from the prepared prompt")
+
+
 def verify_local_ip(routes, address):
-    if "webrtc" not in routes:
+    if "webrtc" not in routes and "api-webrtc" not in routes:
         require(address is None, "A direct-only probe does not need an ICE interface")
         return
     require(address is not None, "Supply the selected active local IPv4 interface for WebRTC")
@@ -198,6 +223,8 @@ def prepare(args):
     verify_local_ip(routes, args.local_ip)
     out = private_output(args.output, create=True)
     prepare_clips(out, args.first, args.followup)
+    if routes == ["direct-interrupt"]:
+        first_speech_frame((out / "followup.pcm").read_bytes())
     artifacts = out / "artifacts"
     build_artifacts = Path(args.build_artifacts).resolve() if args.build_artifacts else artifacts
     require(not build_artifacts.is_relative_to(ROOT.resolve()), "Build outputs must be outside source")
@@ -256,11 +283,13 @@ def run(args):
             prepared["providerRequests"] == 0, "Invalid offline preparation evidence")
     require(re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", prepared["model"]), "Invalid prepared reasoning model")
     routes = prepared["routes"]
-    require(routes in (["direct"], ["webrtc"], ["direct", "webrtc"]), "Unexpected route selection")
+    require(routes in (["direct"], ["webrtc"], ["direct", "webrtc"], ["api-webrtc"], ["direct-interrupt"]), "Unexpected route selection")
     verify_local_ip(routes, prepared["localIp"])
     offline_gate(source)
     require(args.confirm_live and sys.stdin.isatty() and sys.stderr.isatty(),
             "Run interactively on the selected host after explicit live budget authorization")
+    require(args.confirm_api_media == (routes == ["api-webrtc"]),
+            "API media requires its own route and explicit one-call budget confirmation")
     # The attempt marker is exclusive and precedes OAuth: never retry a possibly executed session.
     write_json(out / "live-attempt.json", {"commit": source["commit"], "routes": routes,
               "maxReasoningRequestsPerRoute": 5, "automaticRetry": False})
@@ -282,14 +311,31 @@ def run(args):
                              CODEX_NATIVE_REALTIME_PCM_FIRST=str(out / "first.pcm"),
                              CODEX_NATIVE_REALTIME_PCM_FOLLOWUP=str(out / "followup.pcm"),
                              CODEX_NATIVE_REALTIME_TRACE=str(trace))
-            if route == "webrtc":
+            if route == "api-webrtc":
+                # Do not inherit a general-purpose API key, put it in argv or expose it to the OAuth helper.
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", getpass.GetPassWarning)
+                    try:
+                        key = getpass.getpass("Short-lived media API credential for one approved WebRTC call: ")
+                    except (getpass.GetPassWarning, EOFError):
+                        raise ValueError("Private API credential entry unavailable") from None
+                require(re.fullmatch(r"[!-~]{1,4096}", key) and key != env["CODEX_ACCESS_TOKEN"],
+                        "Invalid or reused media credential")
+                route_env["CODEX_NATIVE_API_MEDIA_KEY"] = key
+                route_env["CODEX_NATIVE_API_MEDIA_RESERVATION"] = "one-call-90s"
+                del key
+            if route in ("webrtc", "api-webrtc"):
                 route_env["CODEX_NATIVE_WEBRTC_LOCAL_IP"] = prepared["localIp"]
             route_env[flag] = "1"
-            trx = vstest(assembly(out, "tryAGI.Codex.Tests"), "FullyQualifiedName=" + method,
-                         out / route, route_env, 150)
+            try:
+                trx = vstest(assembly(out, "tryAGI.Codex.Tests"), "FullyQualifiedName=" + method,
+                             out / route, route_env, 150)
+            finally:
+                route_env.clear()
             require(source == clean_revision() and prepared["inputs"] == inventory(out), "Executed source or binary changed")
             observed = inspect_files(trace, trx, source["commit"])
             require(observed["route"] == label, "Wrong route result")
+            match_media_inputs(out, trace, observed, route)
             write_json(out / (route + "-diagnostic.json"), {"inspection": observed,
                        "preparedManifestSha256": digest(out / "prepared.json"),
                        "testAssemblySha256": digest(assembly(out, "tryAGI.Codex.Tests")),
@@ -301,6 +347,9 @@ def run(args):
 
 
 def self_test():
+    require(first_speech_frame(bytes(960) + bytes([10]) * 960) == 960, "Voiced frame selection failed")
+    require(len({value[1] for value in ROUTES.values()}) == len(ROUTES), "Probe methods must be distinct")
+    require(len({value[2] for value in ROUTES.values()}) == len(ROUTES), "Probe gates must be distinct")
     require(route_list("both") == ["direct", "webrtc"], "Route selection failed")
     require(ROUTES["direct"][1] != ROUTES["webrtc"][1] and ROUTES["direct"][2] != ROUTES["webrtc"][2],
             "Routes must remain distinct")
@@ -359,7 +408,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("self-test")
     prep = commands.add_parser("prepare")
-    prep.add_argument("--route", choices=("direct", "webrtc", "both"), required=True)
+    prep.add_argument("--route", choices=("direct", "webrtc", "both", "api-webrtc", "direct-interrupt"), required=True)
     prep.add_argument("--model", required=True)
     prep.add_argument("--output", required=True)
     prep.add_argument("--local-ip")
@@ -369,6 +418,8 @@ def main():
     launch = commands.add_parser("run")
     launch.add_argument("--output", required=True)
     launch.add_argument("--confirm-live", action="store_true")
+    launch.add_argument("--confirm-api-media", action="store_true",
+                        help="Confirm separate authorization for one billed API media call, 90s probe deadline")
     args = parser.parse_args()
     try:
         {"prepare": prepare, "run": run, "self-test": lambda _: self_test()}[args.command](args)

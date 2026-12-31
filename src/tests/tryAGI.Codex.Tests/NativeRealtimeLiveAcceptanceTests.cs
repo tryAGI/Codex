@@ -93,7 +93,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         long DecodedSamples, long NonSilentSamples, long ConcealedSamples, string? Codec);
 
     // Only sanitized counters, hashes and bounded model metadata are retained in the receipt.
-    private sealed class VoiceObservation
+    private sealed class VoiceObservation(bool interrupt)
     {
         private readonly Lock gate = new();
         private readonly HashSet<string> seen = new(StringComparer.Ordinal);
@@ -131,7 +131,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                 }
                 if (item.Delegation is { } handoff && seen.Add(handoff.Id))
                 {
-                    if (seen.Count > 2) throw new InvalidOperationException("Unexpected extra provider delegation.");
+                    if (seen.Count > (interrupt ? 3 : 2)) throw new InvalidOperationException("Unexpected extra provider delegation.");
                     delegations.Add(LiveRealtimeLimits.Digest(handoff.Id)); gatedAudio = true;
                 }
                 if (item.Transcript is { } value && gatedAudio)
@@ -165,6 +165,25 @@ public sealed class NativeRealtimeLiveAcceptanceTests
             return Task.CompletedTask;
         }
 
+        internal bool TryInterrupt(CodexRealtimePlayback playback, Func<bool> admitFirstFrame, string expected)
+        {
+            lock (gate)
+            {
+                if (done) throw new InvalidOperationException("Speech finished before interruption.");
+                if (audio == 0) return false;
+                var writer = playback.Current ?? throw new InvalidOperationException("Playback already interrupted.");
+                var block = new byte[960];
+                if (playback.Read(block) == 0 || block.All(b => b == 0)) return false;
+                playback.SpeechStarted();
+                Require(playback.Current is null && playback.Read(block) == 0 && block.All(b => b == 0),
+                    "silent output after local interruption");
+                Require(!writer.Write(new CodexRealtimeAudio(block, 24000, 1, null)), "retired playback writer");
+                Require(admitFirstFrame(), "first interrupting microphone frame");
+                Begin("interruption-follow-up", expected, true);
+                return true;
+            }
+        }
+
         internal Stage Snapshot()
         {
             lock (gate)
@@ -194,12 +213,48 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         return RunProbeAsync(webRtc: true);
     }
 
-    private static async Task RunProbeAsync(bool webRtc)
+    [Fact]
+    [Trait("Category", "LiveRealtimeWebRtcParity")]
+    public Task ExplicitApiWebRtcAudioDelegationToolFollowupAndHostInitiatedSpeech()
     {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("CODEX_NATIVE_API_WEBRTC_LIVE") == "1",
+            "Billed API media requires an explicit separate opt-in.");
+        Require(Environment.GetEnvironmentVariable("CODEX_NATIVE_API_MEDIA_RESERVATION") == "one-call-90s",
+            "explicit API media reservation");
+        return RunProbeAsync(webRtc: true, apiMedia: true);
+    }
+
+    [Fact]
+    [Trait("Category", "LiveRealtimeParity")]
+    public Task DirectAudioInterruptDuringSpeechAndResume()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("CODEX_NATIVE_INTERRUPT_LIVE") == "1",
+            "Additional speech and follow-up require separate authorization.");
+        return RunProbeAsync(webRtc: false, interrupt: true);
+    }
+
+    private sealed class MediaKey(string key) : ICodexRealtimeApiKeyProvider
+    {
+        public ValueTask<string> GetApiKeyAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(key);
+        }
+    }
+
+    private static async Task RunProbeAsync(bool webRtc, bool apiMedia = false, bool interrupt = false)
+    {
+        LiveRealtimeLimits.ValidateRouteOptIn(
+            Environment.GetEnvironmentVariable("CODEX_NATIVE_REALTIME_LIVE") == "1",
+            Environment.GetEnvironmentVariable("CODEX_NATIVE_WEBRTC_LIVE") == "1",
+            Environment.GetEnvironmentVariable("CODEX_NATIVE_API_WEBRTC_LIVE") == "1",
+            Environment.GetEnvironmentVariable("CODEX_NATIVE_INTERRUPT_LIVE") == "1");
+        Require(!apiMedia || webRtc, "API media is WebRTC only");
         // Validate every local prerequisite before obtaining credentials or dispatching.
         var first = await LiveRealtimeLimits.ReadPcmAsync(Required("CODEX_NATIVE_REALTIME_PCM_FIRST"), TestContext.Current.CancellationToken);
         var followup = await LiveRealtimeLimits.ReadPcmAsync(Required("CODEX_NATIVE_REALTIME_PCM_FOLLOWUP"), TestContext.Current.CancellationToken);
         Require(!first.AsSpan().SequenceEqual(followup), "distinct prerecorded prompts");
+        if (interrupt) _ = LiveRealtimeLimits.FirstSpeechFrame(followup);
         var model = Required("CODEX_MODEL");
         Require(LiveRealtimeLimits.SafeModel(model), "explicit reasoning model");
         var revision = Required("CODEX_NATIVE_REALTIME_REVISION");
@@ -207,6 +262,9 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         var mediaAddress = webRtc ? Required("CODEX_NATIVE_WEBRTC_LOCAL_IP") : null;
         var token = Required("CODEX_ACCESS_TOKEN");
         var account = Required("CODEX_ACCOUNT_ID");
+        var mediaKey = apiMedia ? Required("CODEX_NATIVE_API_MEDIA_KEY") : null;
+        Require(mediaKey is null || (mediaKey != token && mediaKey.Length <= 4096 &&
+            mediaKey.All(c => c is >= '!' and <= '~')), "separate bounded API credential");
         await using var receipt = new FileStream(Required("CODEX_NATIVE_REALTIME_TRACE"), FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         var startedAt = DateTimeOffset.UtcNow;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -248,7 +306,8 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                     turnStarted: (snapshot, _) => started(snapshot), validatedItem: run.ValidatedItem,
                     observeAsync: run.ObserveProvider, cancellationToken: bounded.Token)).Thread;
             }, (_, _) => Task.CompletedTask, maximumConcurrentTurns: 1);
-        using var voice = new CodexClient(credentials);
+        using var voice = mediaKey is null ? new CodexClient(credentials)
+            : CodexClient.ForRealtimeApi(new MediaKey(mediaKey));
         var settings = new CodexRealtimeSessionOptions(VoiceInstructions)
         {
             Protocol = "v3", SessionId = session, VoiceSessionId = session, DelegationAckFiller = false,
@@ -261,14 +320,25 @@ public sealed class NativeRealtimeLiveAcceptanceTests
         string? answer = null;
         CodexRealtimeAttachmentOptions AttachmentOptions(DateTimeOffset? startBefore = null) => new()
         {
-            SessionId = session, VoiceSessionId = session, ExpectedAccountId = account, StartBefore = startBefore,
+            SessionId = session, VoiceSessionId = session, ExpectedAccountId = apiMedia ? null : account,
+            SidebandBaseUri = apiMedia ? new Uri("wss://api.openai.com/v1") : null, StartBefore = startBefore,
         };
         LiveRealtimeLimits.UnattachedCallEnd? earlyEnd = null;
         var setupCleanup = "no-known-call";
         CodexRealtimeSessionController? controller = null;
         CodexRealtimeCoordinator? coordinator = null;
         CodexRealtimeCoordinator Coordinator() => coordinator ?? throw new InvalidOperationException("Native coordinator not initialized.");
-        var observation = new VoiceObservation();
+        var observation = new VoiceObservation(interrupt);
+        var flushes = 0;
+        var playback = interrupt ? new CodexRealtimePlayback(() => Interlocked.Increment(ref flushes)) : null;
+        var discard = new byte[48000];
+        var interrupting = false;
+        var interrupted = false;
+        Task ObserveAsync(CodexRealtimeEvent item, CancellationToken cancel)
+        {
+            if (playback is not null && !Volatile.Read(ref interrupting)) playback.Read(discard);
+            return observation.Observe(item, cancel);
+        }
         var stages = new List<Stage>();
         Task<CodexRealtimeLifecycleStatus>? pump = null;
         var outcome = "failed";
@@ -364,7 +434,9 @@ public sealed class NativeRealtimeLiveAcceptanceTests
             {
                 step = "create provider call";
                 // The SDK owns the one authenticated signaling POST; never replay it.
-                var call = await voice.CreateRealtimeCallAsync(offer!, settings, ct);
+                var sdp = offer ?? throw new InvalidOperationException("Missing local offer.");
+                var call = apiMedia ? await voice.CreateRealtimeCallAsync(sdp, settings, ct)
+                    : await voice.CreateSubscriptionRealtimeCallAsync(sdp, settings, account, ct);
                 earlyEnd = new(call.CallId);
                 providerCallDigest = LiveRealtimeLimits.Digest(call.CallId);
                 answer = call.AnswerSdp;
@@ -382,7 +454,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                     Identity = new(thread.Id.ToString(), thread.Id.ToString(), Guid.NewGuid().ToString()),
                     Tools = snapshot.Turns.Length == 0 ? [Tool] : [],
                     RequiredFirstFunction = snapshot.Turns.Length == 0 ? ToolName : null,
-                }, Execute, new() { DirectAudio = !webRtc, MaximumReasoningRequests = 2,
+                }, Execute, new() { DirectAudio = !webRtc, MaximumReasoningRequests = 2, Playback = playback,
                     ChannelMode = CodexRealtimeReasoningChannelMode.BemTags });
             if (media is not null)
             {
@@ -393,7 +465,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
             step = "attach";
             earlyEnd?.TransferToAttachment();
             Require(await coordinator.AttachAsync(ct) == CodexRealtimeLifecycleStatus.Attached, "provider attach");
-            pump = coordinator.RunAsync(observer: observation.Observe, ct: ct);
+            pump = coordinator.RunAsync(observer: ObserveAsync, ct: ct);
             // Await the retained provider readiness event through the sole coordinator pump.
             while (observation.Snapshot().ProviderSessionDigest is null)
             {
@@ -432,7 +504,7 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                     after.AttachmentId != before.AttachmentId, "same call and new attachment fence");
                 secondAttachment = after.AttachmentId;
                 reattachedCallDigest = LiveRealtimeLimits.Digest(after.CallId!);
-                pump = coordinator.RunAsync(observer: observation.Observe, ct: ct);
+                pump = coordinator.RunAsync(observer: ObserveAsync, ct: ct);
                 reattached = true;
             }
             step = "follow-up audio";
@@ -453,6 +525,28 @@ public sealed class NativeRealtimeLiveAcceptanceTests
             var three = await WaitStageAsync(3, announcement, false);
             Require(three.RealtimeSessions!.Single().HandoffAdmissions?.Length == 2 && toolCalls == 1,
                 "no new user voice delegation for standalone speech");
+
+            if (playback is not null)
+            {
+                step = "interrupt active direct speech";
+                var offset = LiveRealtimeLimits.FirstSpeechFrame(followup);
+                BeginStage("active-standalone-speech", "", false);
+                Volatile.Write(ref interrupting, true);
+                Require(coordinator.TryAppendSpeech("Read these words slowly. Monday Tuesday Wednesday Thursday Friday Saturday Sunday. " +
+                    "January February March April May June July August September October November December."), "speech queue");
+                while (!observation.TryInterrupt(playback, () => coordinator.TryAppendAudio(followup.AsMemory(offset, 960)), phrase))
+                {
+                    Require(!pump.IsCompleted, "active pump during interruption");
+                    await Task.Delay(5, ct);
+                }
+                Require(Volatile.Read(ref flushes) == 1, "one local device flush callback");
+                interrupted = true;
+                await Task.Delay(20, ct);
+                await SendClipAsync(followup[(offset + 960)..]);
+                var resumed = await WaitStageAsync(4, phrase, true);
+                Require(resumed.RealtimeSessions?.Single().HandoffAdmissions?.Length == 3 &&
+                    toolCalls == 1 && resumed.Turns[0].Id == one.Turns[0].Id, "same thread after interruption");
+            }
 
             step = "clean shutdown";
             Require(await coordinator.EndAsync(endOperation, endProvider, ct) == CodexRealtimeLifecycleStatus.Ended, "durable end");
@@ -517,7 +611,8 @@ public sealed class NativeRealtimeLiveAcceptanceTests
             catch (Exception error) when (error is not OutOfMemoryException) { outcome = "failed"; errorType ??= error.GetType().Name; }
             var trace = JsonSerializer.SerializeToNode(new
             {
-                schemaVersion = 1, lane = "live", route = webRtc ? "chatgpt-native-webrtc-sideband" : "chatgpt-native-direct-websocket",
+                schemaVersion = 1, lane = "live", route = interrupt ? "chatgpt-native-direct-interrupt" : apiMedia ? "api-native-webrtc-sideband" :
+                    webRtc ? "chatgpt-native-webrtc-sideband" : "chatgpt-native-direct-websocket",
                 protocol = "v3", requestedVoiceModel = settings.Model, requestedReasoningModel = model,
                 requestedReasoningTransport = "sse", declaredCsharpCommit = revision,
                 startedAt, finishedAt = DateTimeOffset.UtcNow, outcome, step, errorType,
@@ -528,11 +623,17 @@ public sealed class NativeRealtimeLiveAcceptanceTests
                 incomplete = budget.Incomplete, notDispatched = budget.NotDispatched,
                 reasoningUsage = budget.Receipts, stages, cleanShutdown = ended,
                 media = webRtc ? "provider-webrtc-rtp-decoded-pcm-not-played" : "provider-pcm-received-not-played",
-                interruption = "not-run", reconnect = reattached ? "same-call-detach-reattach" : "not-run",
-                coverage = webRtc ? "webrtc-connect-two-voice-turns-same-call-reattach-host-speech-clean-end" :
+                interruption = interrupted ? "local-pcm-flush-during-output" : "not-run", reconnect = reattached ? "same-call-detach-reattach" : "not-run",
+                coverage = interrupt ? "direct-local-interruption-and-follow-up" : webRtc ? "webrtc-connect-two-voice-turns-same-call-reattach-host-speech-clean-end" :
                     "direct-connect-two-voice-turns-host-triggered-reasoning-speech-clean-end-only",
                 storage = "process-local-cas-fixture", tokenOrCreditCeiling = "not-enforced-by-provider",
             })!.AsObject();
+            if (interrupt)
+            {
+                trace["localFlushCount"] = Volatile.Read(ref flushes);
+                trace["interruptClipSha256"] = LiveRealtimeLimits.Digest(followup);
+                trace["interruptClipOffset"] = LiveRealtimeLimits.FirstSpeechFrame(followup);
+            }
             if (webRtc)
             {
                 trace["providerCallDigest"] = providerCallDigest;

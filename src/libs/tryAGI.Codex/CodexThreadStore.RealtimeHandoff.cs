@@ -20,7 +20,14 @@ public sealed record CodexRealtimeHandoffAdmission(bool Admitted, CodexThreadDoc
     CodexStoredRealtimeHandoffAdmission Receipt);
 
 internal sealed record CodexRealtimeHandoffRequest(string SessionId, string OwnerId, Guid AttachmentId,
-    string HandoffId, Guid SubmissionId, string ContextualInput);
+    string HandoffId, Guid SubmissionId, string ContextualInput)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal CodexRealtimeVideoHandoff.Snapshot? Video { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal CodexNativeRealtimeOrigin Origin { get; init; } = CodexNativeRealtimeOrigin.Unknown;
+}
 
 public sealed partial class CodexThreadStore
 {

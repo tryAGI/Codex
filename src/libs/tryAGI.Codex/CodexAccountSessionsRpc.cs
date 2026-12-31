@@ -76,6 +76,10 @@ public sealed class CodexAccountSessionsRpc
         time = timeProvider ?? TimeProvider.System;
     }
 
+    /// <summary>Optional account notification sink sharing the same authenticated directory.
+    /// A delivery failure after commit cannot undo or automatically replay a switch.</summary>
+    public CodexAccountRpc? AccountNotifications { get; init; }
+
     /// <summary>Whether the facade implements this native method.</summary>
     public static bool Handles(string method) => method is "accountSession/list" or "accountSession/switch";
 
@@ -137,6 +141,19 @@ public sealed class CodexAccountSessionsRpc
             throw new CodexThreadRpcException(-32000, "Account selection commit outcome is unconfirmed.");
         }
         if (!committed) throw new CodexOAuthRefreshException(CodexOAuthRefreshFailure.SessionChanged);
+        if (changed && AccountNotifications is { } notifications)
+        {
+            try
+            {
+                await notifications.NotifySelectionCommittedAsync(replacement.SelectionEpoch, accountId, session.UserId,
+                    deadline.Token).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                throw new CodexThreadRpcException(-32000,
+                    "Account selection committed. Notification delivery is unconfirmed. Read the current selection.");
+            }
+        }
         cancellationToken.ThrowIfCancellationRequested();
         return Element(Project(replacement));
     }

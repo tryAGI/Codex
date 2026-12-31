@@ -20,6 +20,8 @@ public enum CodexPromptCacheTtl
 /// <param name="Instructions">System instructions.</param>
 public sealed record CodexResponseOptions(string Model, string Instructions)
 {
+    internal CodexProviderRoute? NativeProviderRoute { get; init; }
+
     /// <summary>Reasoning effort. Null leaves the choice to the model. Examples include <c>low</c>, <c>medium</c> or <c>high</c>.</summary>
     public string? ReasoningEffort { get; init; } = "low";
     /// <summary>Advertised tools in Responses format (function, custom or namespace).</summary>
@@ -118,6 +120,9 @@ public sealed partial class CodexClient
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        if (responsesProvider is not null)
+            throw new CodexProviderRouteException(CodexProviderRouteFailure.UnsupportedOperation);
+        session.RequirePolicy(responsePolicy);
         if (!session.IndependentRequests) throw new ArgumentException("Independent session required.", nameof(session));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(options.RequestTimeout);
@@ -139,6 +144,12 @@ public sealed partial class CodexClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Model);
         ArgumentException.ThrowIfNullOrWhiteSpace(settings.Instructions);
+        if (settings.NativeProviderRoute is { } selected && responsesProvider?.Route != selected ||
+            threadAccountGuard is not null && settings.NativeProviderRoute is null)
+            throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+        responsesProvider?.CheckCloudRequest(settings, input);
+        if (responsesProvider is not null && (settings.WebSocketSession is not null || settings.PrewarmWebSocket))
+            throw new CodexProviderRouteException(CodexProviderRouteFailure.UnsupportedOperation);
         var promptCacheTtl = settings.PromptCacheTtl switch
         {
             null => null,
@@ -248,8 +259,16 @@ public sealed partial class CodexClient
             using var prepared = JsonDocument.Parse(body.ToJsonString());
             await usageObserver.PreparedAsync(accountingId, settings.Model, prepared.RootElement, deadline.Token).ConfigureAwait(false);
         }
+        if (responsesProvider is not null)
+        {
+            await responsesProvider.AuthorizeAsync(request, deadline.Token).ConfigureAwait(false);
+            if (threadAccountGuard is { } guard)
+                await guard.GetCredentialsAsync(deadline.Token).ConfigureAwait(false);
+            deadline.Token.ThrowIfCancellationRequested();
+        }
         var started = Stopwatch.GetTimestamp();
         deadline.Token.ThrowIfCancellationRequested();
+        settings.WebSocketSession?.RequirePolicy(responsePolicy);
         if (settings.WebSocketSession is not null) diagnostics.Mark("transport.opening");
         using var ws = settings.WebSocketSession is { } session
             ? await session.OpenAsync(request, routing, routingGeneration, options.MaximumMessageBytes, deadline.Token, settings.PrewarmWebSocket, settings.Model).ConfigureAwait(false)

@@ -126,7 +126,7 @@ public sealed partial class CodexThreadRpc(
                 "thread/attachment/remove" => await RemoveAttachmentAsync(p, ct).ConfigureAwait(false),
                 "thread/attachmentOwner/list" => await ListAttachmentOwnersAsync(p, ct).ConfigureAwait(false),
                 "turn/start" => await StartAsync(p, ct).ConfigureAwait(false),
-                "turn/steer" => Steer(p),
+                "turn/steer" => await SteerAsync(p, ct).ConfigureAwait(false),
                 "turn/interrupt" => await InterruptAsync(p, ct).ConfigureAwait(false),
                 "turn/settings/update" => Update(p),
                 "thread/realtime/start" => await StartRealtimeAsync(p, ct).ConfigureAwait(false),

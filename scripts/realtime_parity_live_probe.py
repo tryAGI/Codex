@@ -22,7 +22,12 @@ PROBE_CLASS = "NativeRealtimeLiveAcceptanceTests"
 PROBE_METHOD = ("tryAGI.Codex.Tests." + PROBE_CLASS
                 + ".DirectAudioDelegationToolFollowupAndHostInitiatedSpeech")
 DIRECT_ROUTE = "chatgpt-native-direct-websocket"
+INTERRUPT_ROUTE = "chatgpt-native-direct-interrupt"
+INTERRUPT_METHOD = ("tryAGI.Codex.Tests." + PROBE_CLASS + ".DirectAudioInterruptDuringSpeech")
 WEBRTC_ROUTE = "chatgpt-native-webrtc-sideband"
+API_ROUTE = "api-native-webrtc-sideband"
+API_PROBE_METHOD = ("tryAGI.Codex.Tests." + PROBE_CLASS
+                    + ".ExplicitApiWebRtcAudioDelegationToolFollowupAndHostInitiatedSpeech")
 WEBRTC_PROBE_METHOD = ("tryAGI.Codex.Tests." + PROBE_CLASS
                        + ".WebRtcAudioDelegationToolFollowupAndHostInitiatedSpeech")
 HEX40 = re.compile(r"[a-f0-9]{40}")
@@ -118,17 +123,21 @@ def usage_tokens(value):
 def inspect_trace(trace, expected_commit):
     require(matches(HEX40, expected_commit), "An immutable C# commit is required")
     require(type(trace) is dict, "Invalid trace")
-    web_rtc = trace.get("route") == WEBRTC_ROUTE
-    exact_keys(trace, TRACE_KEYS | WEBRTC_TRACE_KEYS if web_rtc else TRACE_KEYS, "Trace")
+    api_media = trace.get("route") == API_ROUTE
+    web_rtc = api_media or trace.get("route") == WEBRTC_ROUTE
+    interrupt = trace.get("route") == INTERRUPT_ROUTE
+    names = STAGES + ("interruption-follow-up",) if interrupt else STAGES
+    extra = {"localFlushCount", "interruptClipSha256", "interruptClipOffset"} if interrupt else set()
+    exact_keys(trace, TRACE_KEYS | WEBRTC_TRACE_KEYS if web_rtc else TRACE_KEYS | extra, "Trace")
     for key, expected in {
-        "schemaVersion": 1, "lane": "live", "route": WEBRTC_ROUTE if web_rtc else DIRECT_ROUTE,
+        "schemaVersion": 1, "lane": "live", "route": INTERRUPT_ROUTE if interrupt else API_ROUTE if api_media else WEBRTC_ROUTE if web_rtc else DIRECT_ROUTE,
         "protocol": "v3", "requestedReasoningTransport": "sse",
         "declaredCsharpCommit": expected_commit, "outcome": "passed",
         "step": "clean shutdown", "errorType": None, "cleanShutdown": True,
         "media": "provider-webrtc-rtp-decoded-pcm-not-played" if web_rtc else "provider-pcm-received-not-played",
-        "interruption": "not-run",
+        "interruption": "local-pcm-flush-during-output" if interrupt else "not-run",
         "reconnect": "same-call-detach-reattach" if web_rtc else "not-run",
-        "coverage": ("webrtc-connect-two-voice-turns-same-call-reattach-host-speech-clean-end" if web_rtc
+        "coverage": ("direct-local-interruption-and-follow-up" if interrupt else "webrtc-connect-two-voice-turns-same-call-reattach-host-speech-clean-end" if web_rtc
                      else "direct-connect-two-voice-turns-host-triggered-reasoning-speech-clean-end-only"),
         "storage": "process-local-cas-fixture",
         "tokenOrCreditCeiling": "not-enforced-by-provider",
@@ -158,9 +167,14 @@ def inspect_trace(trace, expected_commit):
         require(clip["bytes"] % 2 == 0, "Unaligned PCM input")
     require(clips[0]["sha256"] != clips[1]["sha256"], "Input clips must differ")
 
+    if interrupt:
+        bounded(trace["localFlushCount"], 1, 1, "Local flushes")
+        require(trace["interruptClipSha256"] == clips[1]["sha256"], "Unknown interruption audio")
+        bounded(trace["interruptClipOffset"], 0, clips[1]["bytes"] - 960, "Interrupt offset")
+        require(trace["interruptClipOffset"] % 960 == 0, "Unaligned interrupt frame")
     bounded(trace["toolCalls"], 1, 1, "Tool calls")
     # First turn requires a tool round trip, plus follow-up and host reasoning.
-    bounded(trace["reasoningRequests"], 4, 5, "Reasoning reservations")
+    bounded(trace["reasoningRequests"], 5 if interrupt else 4, 5, "Reasoning reservations")
     bounded(trace["completed"], trace["reasoningRequests"], trace["reasoningRequests"], "Completed requests")
     bounded(trace["incomplete"], 0, 0, "Incomplete requests")
     bounded(trace["notDispatched"], 0, 0, "Undispatched reservations")
@@ -182,16 +196,16 @@ def inspect_trace(trace, expected_commit):
         known_reasoning += usage_tokens(receipt["Tokens"])
 
     stages = trace["stages"]
-    require(type(stages) is list and len(stages) == len(STAGES), "Incomplete stage coverage")
+    require(type(stages) is list and len(stages) == len(names), "Incomplete stage coverage")
     turns, handoffs, sessions, models = set(), set(), set(), set()
     known_voice = 0
     received_pcm = 0
     web_packets = web_bytes = web_samples = web_non_silent = 0
     for i, stage in enumerate(stages):
         exact_keys(stage, STAGE_KEYS | {"WebRtcMedia"} if web_rtc else STAGE_KEYS, "Voice stage")
-        require(stage["Name"] == STAGES[i], "Unexpected stage order")
-        bounded(stage["UserTranscriptEvents"], 1 if i < 2 else 0,
-                10000 if i < 2 else 0, "User transcript events")
+        require(stage["Name"] == names[i], "Unexpected stage order")
+        bounded(stage["UserTranscriptEvents"], 1 if i != 2 else 0,
+                10000 if i != 2 else 0, "User transcript events")
         bounded(stage["AssistantTranscriptEvents"], 0, 10000, "Assistant transcript events")
         bounded(stage["OutputPcmBytes"], 0 if web_rtc else 2, 48000 * 20, "Sideband PCM bytes")
         require(stage["OutputPcmBytes"] % 2 == 0, "Unaligned output PCM")
@@ -226,7 +240,7 @@ def inspect_trace(trace, expected_commit):
             models.add(observed_model)
         known_voice += usage_tokens(stage["VoiceTokens"])
         delegation = stage["DelegationDigests"]
-        require(type(delegation) is list and len(delegation) == (1 if i < 2 else 0),
+        require(type(delegation) is list and len(delegation) == (1 if i != 2 else 0),
                 "Unexpected delegation count")
         for digest in delegation:
             require(matches(HEX64, digest) and digest not in handoffs, "Duplicate or invalid delegation")
@@ -239,7 +253,7 @@ def inspect_trace(trace, expected_commit):
         "diagnosticOnly": True,
         "eligibleForLiveAcceptance": False,
         "route": trace["route"],
-        "coverage": list(STAGES),
+        "coverage": list(names),
         "completedReasoningRequests": trace["completed"],
         "reasoningReceiptsMissingResponseId": missing_response_ids,
         "reasoningReceiptsWithReportedTotal": known_reasoning,
@@ -251,6 +265,7 @@ def inspect_trace(trace, expected_commit):
         "nonSilentWebRtcPcmSamples": web_non_silent,
         "sameCallReattachmentReported": web_rtc,
         "playbackVerified": False,
+        "localInterruptionReported": interrupt,
         "interruptionVerified": False,
         "reconnectVerified": False,
         "providerCostCeilingVerified": False,
@@ -264,8 +279,8 @@ def inspect_trx(raw, route=DIRECT_ROUTE):
     # Reuse the exact case parser with a single explicit class, never the offline
     # receipt issuer. No mixed suite or skipped result may stand for this probe.
     cases = parse_trx(raw, offline_classes=(PROBE_CLASS,))
-    require(route in (DIRECT_ROUTE, WEBRTC_ROUTE), "Unexpected probe route")
-    method = WEBRTC_PROBE_METHOD if route == WEBRTC_ROUTE else PROBE_METHOD
+    require(route in (DIRECT_ROUTE, WEBRTC_ROUTE, API_ROUTE, INTERRUPT_ROUTE), "Unexpected probe route")
+    method = INTERRUPT_METHOD if route == INTERRUPT_ROUTE else API_PROBE_METHOD if route == API_ROUTE else WEBRTC_PROBE_METHOD if route == WEBRTC_ROUTE else PROBE_METHOD
     require(set(cases) == {method}
             and cases[method] == {"method": method, "outcome": "Passed"},
             "TRX does not contain exactly the successful live probe")
@@ -313,7 +328,7 @@ def fixture():
             for i in range(4)
         ],
         "stages": [
-            {"Name": name, "UserTranscriptEvents": 1 if i < 2 else 0,
+            {"Name": name, "UserTranscriptEvents": 1 if i != 2 else 0,
              "AssistantTranscriptEvents": 1, "OutputPcmBytes": 960,
              "AssistantTurnDone": True, "PhraseObserved": True,
              "DelegationDigests": [digest(30+i)] if i < 2 else [],
@@ -367,6 +382,22 @@ def self_test():
     ):
         rejects(mutation)
 
+    interrupted = copy.deepcopy(trace)
+    interrupted.update(route=INTERRUPT_ROUTE, interruption="local-pcm-flush-during-output",
+                       coverage="direct-local-interruption-and-follow-up", reasoningRequests=5, completed=5,
+                       localFlushCount=1, interruptClipSha256=trace["input"][1]["sha256"], interruptClipOffset=960)
+    interrupted["reasoningUsage"].append({"RequestDigest": "e" * 64, "ResponseDigest": "f" * 64, "Tokens": None})
+    interrupted["stages"].append(dict(trace["stages"][1], Name="interruption-follow-up",
+                                      DelegationDigests=["c" * 64], BackingTurnId=str(uuid.UUID(int=5))))
+    diagnostic = inspect_trace(interrupted, "a" * 40)
+    assert diagnostic["localInterruptionReported"] and not diagnostic["interruptionVerified"]
+    for mutation in (lambda t: t.update(localFlushCount=0), lambda t: t.update(interruptClipOffset=1),
+                     lambda t: t.update(interruptClipSha256="b" * 64),
+                     lambda t: t["stages"][3].update(DelegationDigests=[]),
+                     lambda t: t["stages"][3].update(UserTranscriptEvents=0),
+                     lambda t: t["stages"][3].update(OutputPcmBytes=0)):
+        rejects(mutation, interrupted)
+
     web = copy.deepcopy(trace)
     web.update(route=WEBRTC_ROUTE, media="provider-webrtc-rtp-decoded-pcm-not-played",
                reconnect="same-call-detach-reattach",
@@ -380,6 +411,10 @@ def self_test():
             "PacketsReceived": 4, "BytesReceived": 320, "DecodedSamples": 1920,
             "NonSilentSamples": 1600, "ConcealedSamples": 0, "Codec": "audio/opus",
         }
+    api = dict(web, route=API_ROUTE)
+    assert inspect_trace(api, "a" * 40)["route"] == API_ROUTE
+    rejects(lambda t: t.update(mediaClosed=False), api)
+    rejects(lambda t: t.update(route=DIRECT_ROUTE), api)
     web_result = inspect_trace(load_trace(json.dumps(web).encode()), "a" * 40)
     assert web_result["sameCallReattachmentReported"] and not web_result["reconnectVerified"]
     assert web_result["receivedPcmBytes"] == 0 and web_result["decodedWebRtcPcmSamples"] == 5760
@@ -411,7 +446,10 @@ def self_test():
 
     inspect_trx(trx())
     inspect_trx(trx(method=WEBRTC_PROBE_METHOD), WEBRTC_ROUTE)
-    for wrong_trx, route in ((trx(), WEBRTC_ROUTE), (trx(method=WEBRTC_PROBE_METHOD), DIRECT_ROUTE)):
+    inspect_trx(trx(method=API_PROBE_METHOD), API_ROUTE)
+    inspect_trx(trx(method=INTERRUPT_METHOD), INTERRUPT_ROUTE)
+    for wrong_trx, route in ((trx(), WEBRTC_ROUTE), (trx(method=WEBRTC_PROBE_METHOD), DIRECT_ROUTE),
+                             (trx(method=API_PROBE_METHOD), WEBRTC_ROUTE), (trx(method=WEBRTC_PROBE_METHOD), API_ROUTE)):
         try:
             inspect_trx(wrong_trx, route)
         except ValueError:

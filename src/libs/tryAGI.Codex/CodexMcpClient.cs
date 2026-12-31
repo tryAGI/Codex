@@ -169,6 +169,7 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPages);
+        long remainingBytes = 16 * 1024 * 1024;
         var revision = ToolListRevision;
         JsonElement? metadata = null;
         var tools = new List<JsonElement>();
@@ -178,7 +179,9 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
         for (var page = 0; page < maximumPages; page++)
         {
             var result = await ListToolsAsync(cursor, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (result.ValueKind != JsonValueKind.Object ||
+                (remainingBytes -= System.Text.Encoding.UTF8.GetByteCount(result.GetRawText())) < 0 ||
                 !result.TryGetProperty("tools", out var entries) || entries.ValueKind != JsonValueKind.Array)
                 throw new CodexProtocolException("Invalid MCP tool inventory.");
             if (page == 0 && result.TryGetProperty("_meta", out var meta))
@@ -186,7 +189,7 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
             foreach (var entry in entries.EnumerateArray())
             {
                 var name = entry.ValueKind == JsonValueKind.Object ? CodexRealtimeProtocol.Text(entry, "name") : null;
-                if (string.IsNullOrWhiteSpace(name) || !names.Add(name) ||
+                if (tools.Count >= 10000 || string.IsNullOrWhiteSpace(name) || !names.Add(name) ||
                     !entry.TryGetProperty("inputSchema", out var schema) || schema.ValueKind != JsonValueKind.Object)
                     throw new CodexProtocolException("Invalid or duplicate MCP tool definition.");
                 tools.Add(entry.Clone());
@@ -197,6 +200,7 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
             {
                 lock (catalogGate)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (ToolListRevision != revision || State != CodexMcpState.Ready)
                         throw new CodexProtocolException("MCP tool inventory changed during refresh.");
                     var snapshot = new CodexMcpToolCatalog(revision, Array.AsReadOnly(tools.ToArray())) { ListMetadata = metadata };
@@ -245,6 +249,9 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
         token.ThrowIfCancellationRequested();
         if (!await authorize(new CodexMcpRequest(method, ToElement(parameters)), token).ConfigureAwait(false))
             throw new UnauthorizedAccessException("MCP request denied by host policy.");
+        var admission = method == "tools/call" ? ToolAdmission : null;
+        var permit = admission is null ? null :
+            await admission.PrepareAsync(ToElement(parameters), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         var id = Interlocked.Increment(ref nextId);
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -256,13 +263,22 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
             try
             {
                 token.ThrowIfCancellationRequested();
-                attempted = true;
+                var envelope = ToElement(new JsonObject
+                {
+                    ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters,
+                });
+                async Task<bool> SendOnceAsync(CancellationToken sendToken)
+                {
+                    sendToken.ThrowIfCancellationRequested();
+                    attempted = true;
+                    await transport.SendAsync(envelope, sendToken).ConfigureAwait(false);
+                    return true;
+                }
                 try
                 {
-                    await transport.SendAsync(ToElement(new JsonObject
-                    {
-                        ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters,
-                    }), token).ConfigureAwait(false);
+                    if (admission is null) await SendOnceAsync(token).ConfigureAwait(false);
+                    else await admission.SendAsync(permit ?? throw new UnauthorizedAccessException(),
+                        envelope.GetProperty("params"), SendOnceAsync, token).ConfigureAwait(false);
                 }
                 catch (Exception error) when (error is IOException or ObjectDisposedException)
                 {
@@ -335,8 +351,7 @@ public sealed partial class CodexMcpClient : IAsyncDisposable
                         else reply["error"] = new JsonObject { ["code"] = -32601, ["message"] = "Method not supported" };
                         await SendAsync(reply, stop).ConfigureAwait(false);
                     }
-                    else if (method.GetString() == "notifications/tools/list_changed")
-                        lock (catalogGate) Interlocked.Increment(ref toolRevision);
+                    else ObserveInventoryNotification(method.GetString(), value);
                     continue;
                 }
                 if (!value.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var number))

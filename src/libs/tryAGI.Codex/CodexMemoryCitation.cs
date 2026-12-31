@@ -95,4 +95,39 @@ public sealed record CodexMemoryCitation(IReadOnlyList<CodexMemoryCitationEntry>
         foreach (var id in RolloutIds) threadIds.Add((JsonNode?)JsonValue.Create(id));
         return new() { ["entries"] = entries, ["threadIds"] = threadIds };
     }
+
+    // Only a possible delimiter prefix survives a delta boundary.
+    internal sealed class StreamFilter
+    {
+        private bool hidden;
+        private string pending = "";
+
+        internal string Push(string delta)
+        {
+            if (pending.Length == 0 && !delta.Contains('<')) return hidden ? "" : delta;
+            var input = pending + delta;
+            pending = "";
+            var output = new StringBuilder();
+            var offset = 0;
+            while (offset < input.Length)
+            {
+                var delimiter = hidden ? Close : Open;
+                var index = input.IndexOf(delimiter, offset, StringComparison.Ordinal);
+                if (index < 0)
+                {
+                    var last = input.LastIndexOf('<');
+                    if (last >= offset && delimiter.AsSpan().StartsWith(input.AsSpan(last), StringComparison.Ordinal))
+                        pending = input[last..];
+                    if (!hidden) output.Append(input, offset, input.Length - pending.Length - offset);
+                    break;
+                }
+                if (!hidden) output.Append(input, offset, index - offset);
+                hidden = !hidden;
+                offset = index + delimiter.Length;
+            }
+            return output.ToString();
+        }
+
+        internal string Finish() => hidden ? "" : pending;
+    }
 }

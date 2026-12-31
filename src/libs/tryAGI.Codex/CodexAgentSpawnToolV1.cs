@@ -71,7 +71,8 @@ public sealed class CodexAgentSpawnToolV1
     internal static string? Normalize(CodexNativeToolArtifactContext context, string input, out string normalized)
     {
         normalized = string.Empty;
-        using var doc = JsonDocument.Parse(input);
+        using var doc = CodexAgentToolArguments.Read(input);
+        if (doc is null) return "Invalid agent tool arguments.";
         if (doc.RootElement.ValueKind != JsonValueKind.Object) return "Expected an argument object.";
         var args = new JsonObject();
         var names = new HashSet<string>(StringComparer.Ordinal);

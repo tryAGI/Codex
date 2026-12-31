@@ -14,6 +14,9 @@ public sealed class CodexAgentToolsV2
     private readonly string? toolNamespace;
     private readonly CodexAgentMessageToolsV2 messages;
 
+    internal bool Matches(CodexThreadStore store, Guid thread) =>
+        ReferenceEquals(runtime.Store, store) && caller == thread;
+
     /// <summary>Use the same runtime for every participant. Set directMessages only when
     /// send_message and followup_task are enabled for this caller.</summary>
     public CodexAgentToolsV2(CodexNamedAgentRuntime runtime, Guid callerThreadId, bool directMessages,
@@ -191,7 +194,8 @@ public sealed class CodexAgentToolsV2
     private static bool TryArgument(string input, bool interrupt, out string? value)
     {
         value = null;
-        using var args = JsonDocument.Parse(input);
+        using var args = CodexAgentToolArguments.Read(input);
+        if (args is null) return false;
         if (args.RootElement.ValueKind != JsonValueKind.Object) return false;
         var seen = false;
         foreach (var field in args.RootElement.EnumerateObject())

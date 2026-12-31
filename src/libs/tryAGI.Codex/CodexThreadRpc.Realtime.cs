@@ -7,19 +7,27 @@ namespace tryAGI.Codex;
 /// <summary>The validated native realtime start request; raw schema fields remain available to the host.
 /// Provider credentials, call creation, SDP negotiation and tool authorization belong to the host.</summary>
 public sealed record CodexNativeRealtimeStart(CodexThreadDocument Thread, JsonElement Parameters,
-    CodexRealtimeSessionOptions SessionOptions, CodexRealtimeCoordinatorOptions CoordinatorOptions);
+    CodexRealtimeSessionOptions SessionOptions, CodexRealtimeCoordinatorOptions CoordinatorOptions)
+{
+    /// <summary>V3 always flushes. V1/V2 honor the caller flag only when the host uses legacy history.</summary>
+    public bool FlushTranscriptTailOnSessionEnd { get; init; }
+}
 
 /// <summary>The host-created binding. EndProvider is null for a caller-owned call which must not be hung up.
 /// AnswerSdp is supplied only when the host actually negotiated WebRTC.</summary>
 public sealed record CodexNativeRealtimeBinding(CodexRealtimeCoordinator Coordinator,
-    string? AnswerSdp = null, Func<CodexRealtimeConnection?, CancellationToken, Task>? EndProvider = null);
+    string? AnswerSdp = null, Func<CodexRealtimeConnection?, CancellationToken, Task>? EndProvider = null)
+{
+    internal Guid? ReservedEndOperation { get; init; }
+    internal CancellationToken GrantRevoked { get; init; }
+}
 
 public sealed partial class CodexThreadRpc
 {
     private sealed class VoiceRun(CodexNativeRealtimeBinding binding)
     {
         internal CodexNativeRealtimeBinding Binding { get; } = binding;
-        internal Guid EndId { get; } = Guid.NewGuid();
+        internal Guid EndId { get; } = binding.ReservedEndOperation ?? Guid.NewGuid();
         internal Task? Pump;
         internal int StopRequested;
     }
@@ -145,7 +153,7 @@ public sealed partial class CodexThreadRpc
         CodexRealtimeStartupContext.ValidateInitialItems(items);
         foreach (var field in new[] { "realtimeStartInstructions", "realtimeEndInstructions" })
             CodexRealtimeSessionOptions.ValidateModeInstructions(Text(p, field));
-        _ = Flag(p, "flushTranscriptTailOnSessionEnd");
+        var flush = Flag(p, "flushTranscriptTailOnSessionEnd");
         var include = StartupContextEnabled(p);
         var attaching = transport == "existingCall";
         var requestedPrompt = Text(p, "prompt");
@@ -204,7 +212,7 @@ public sealed partial class CodexThreadRpc
             BackendReasoningStatus = Flag(p, "backendReasoningStatus"), ResponsesAsItems = Flag(p, "codexResponsesAsItems"),
             ResponseItemPrefix = Text(p, "codexResponseItemPrefix"), ChannelMode = mode, ChannelPrefixes = prefixes,
             ModeInstructions = new(Text(p, "realtimeStartInstructions"), Text(p, "realtimeEndInstructions")),
-        });
+        }) { FlushTranscriptTailOnSessionEnd = version == "v3" || flush };
     }
 
     private async Task<JsonElement> StartRealtimeAsync(JsonElement p, CancellationToken ct)
@@ -245,24 +253,49 @@ public sealed partial class CodexThreadRpc
             if (coordinator.ThreadId != id || !coordinator.IsBoundTo(this) ||
                 request.SessionOptions.SessionId is { } expected && coordinator.SessionId != expected)
                 throw Invalid("Host returned a different realtime thread or session binding.");
-            if (await coordinator.AttachAsync(ct).ConfigureAwait(false) != CodexRealtimeLifecycleStatus.Attached)
-                throw Invalid("Realtime attachment did not complete; inspect durable history before retrying.");
-            if (coordinator.Protocol != request.SessionOptions.Protocol)
-            {
-                await coordinator.DetachAsync(ct).ConfigureAwait(false);
-                throw Invalid("Attached realtime protocol did not match the start request.");
-            }
             var run = new VoiceRun(binding);
-            if (!realtime.TryAdd(id, run)) throw new CodexThreadConflictException();
-            await EmitAsync("thread/realtime/started", new JsonObject { ["threadId"] = id.ToString(),
-                ["realtimeSessionId"] = coordinator.SessionId, ["version"] = coordinator.Protocol }).ConfigureAwait(false);
-            if (binding.AnswerSdp is { } sdp)
-                await EmitAsync("thread/realtime/sdp", new JsonObject { ["threadId"] = id.ToString(), ["sdp"] = sdp }).ConfigureAwait(false);
-            await StartRealtimeNoticesAsync(request.Thread, ct).ConfigureAwait(false);
-            run.Pump = RunRealtimePumpAsync(id, run);
-            await Task.WhenAny(coordinator.PumpReady, run.Pump).WaitAsync(ct).ConfigureAwait(false);
-            if (!coordinator.PumpReady.IsCompletedSuccessfully) throw Invalid("Realtime pump did not start.");
-            return Json("{}");
+            try
+            {
+                using var startup = CancellationTokenSource.CreateLinkedTokenSource(ct, binding.GrantRevoked);
+                ct = startup.Token;
+                ct.ThrowIfCancellationRequested();
+                if (await coordinator.AttachAsync(ct).ConfigureAwait(false) != CodexRealtimeLifecycleStatus.Attached)
+                    throw Invalid("Realtime attachment did not complete; inspect durable history before retrying.");
+                if (coordinator.Protocol != request.SessionOptions.Protocol)
+                {
+                    throw Invalid("Attached realtime protocol did not match the start request.");
+                }
+                if (!realtime.TryAdd(id, run)) throw new CodexThreadConflictException();
+                await EmitAsync("thread/realtime/started", new JsonObject { ["threadId"] = id.ToString(),
+                    ["realtimeSessionId"] = coordinator.SessionId, ["version"] = coordinator.Protocol }).ConfigureAwait(false);
+                if (binding.AnswerSdp is { } sdp)
+                    await EmitAsync("thread/realtime/sdp", new JsonObject { ["threadId"] = id.ToString(), ["sdp"] = sdp }).ConfigureAwait(false);
+                await StartRealtimeNoticesAsync(request.Thread, ct).ConfigureAwait(false);
+                run.Pump = RunRealtimePumpAsync(id, run);
+                await Task.WhenAny(coordinator.PumpReady, run.Pump).WaitAsync(ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
+                if (run.Pump.IsCompleted)
+                {
+                    await run.Pump.ConfigureAwait(false);
+                    throw Invalid("Realtime transport closed during startup.");
+                }
+                if (!coordinator.PumpReady.IsCompletedSuccessfully) throw Invalid("Realtime pump did not start.");
+                return Json("{}");
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                // The caller may have gone away between session admission, SDP delivery
+                // and pump startup. Never leave a half-started entry accepting commands.
+                if (realtime.TryGetValue(id, out var registered) && ReferenceEquals(registered, run))
+                    realtime.TryRemove(id, out _);
+                using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                try { await ReleaseRealtimeRunAsync(run, cleanup.Token).ConfigureAwait(false); }
+                catch (Exception failure) when (failure is not OutOfMemoryException)
+                {
+                    throw new AggregateException("Realtime startup failed and cleanup requires reconciliation.", error, failure);
+                }
+                throw;
+            }
         }
         finally { realtimeAdmission.Release(); }
     }
@@ -276,6 +309,10 @@ public sealed partial class CodexThreadRpc
                 (item, audio, _) => PublishRealtimeAudioAsync(id, item, audio)).ConfigureAwait(false);
             reason = status == CodexRealtimeLifecycleStatus.Cancelled && Volatile.Read(ref run.StopRequested) != 0
                 ? "requested" : status.ToString();
+        }
+        catch (OperationCanceledException) when (run.Binding.GrantRevoked.IsCancellationRequested)
+        {
+            reason = "authorizationRevoked";
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -371,11 +408,43 @@ public sealed partial class CodexThreadRpc
         var ended = await run.Binding.Coordinator.EndAsync(run.EndId, run.Binding.EndProvider, ct).ConfigureAwait(false);
         if (ended != CodexRealtimeLifecycleStatus.Ended)
             throw Invalid("Realtime history recovery required before acknowledging stop.");
-        ReconcileRealtimeNotices(await store.ReadAsync(id, CancellationToken.None).ConfigureAwait(false));
-        await FlushRealtimeNoticesAsync(id, ct).ConfigureAwait(false);
-        if (run.Pump is { } pump) await pump.WaitAsync(ct).ConfigureAwait(false);
-        await run.Binding.Coordinator.DisposeAsync().ConfigureAwait(false);
-        realtime.TryRemove(id, out _);
+        // Once end is durable, a notification failure must not pin the closed session
+        // in the active registry or make the next stop reissue a provider effect.
+        try
+        {
+            ReconcileRealtimeNotices(await store.ReadAsync(id, CancellationToken.None).ConfigureAwait(false));
+            await FlushRealtimeNoticesAsync(id, ct).ConfigureAwait(false);
+            if (run.Pump is { } pump) await pump.WaitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            realtime.TryRemove(id, out _);
+            await run.Binding.Coordinator.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private static async Task ReleaseRealtimeRunAsync(VoiceRun run, CancellationToken ct)
+    {
+        Volatile.Write(ref run.StopRequested, 1);
+        var coordinator = run.Binding.Coordinator;
+        try
+        {
+            if (run.Binding.ReservedEndOperation.HasValue)
+            {
+                // Only an SDK-owned WebRTC call has an EndProvider. An existing call
+                // ends its local observation without hanging up its caller's peer.
+                var status = await coordinator.EndAsync(run.EndId, run.Binding.EndProvider, ct).ConfigureAwait(false);
+                if (status != CodexRealtimeLifecycleStatus.Ended)
+                    throw new IOException("Reconcile the reserved realtime end operation.");
+            }
+            else
+                await coordinator.DetachAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            await coordinator.DisposeAsync().ConfigureAwait(false);
+            if (run.Pump is { } pump) await pump.WaitAsync(ct).ConfigureAwait(false);
+        }
     }
 
     private async Task DrainRealtimeAsync(CancellationToken ct)
@@ -383,12 +452,17 @@ public sealed partial class CodexThreadRpc
         await realtimeAdmission.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            List<Exception>? failures = null;
             foreach (var entry in realtime.ToArray())
             {
-                await entry.Value.Binding.Coordinator.DetachAsync(ct).ConfigureAwait(false);
-                await entry.Value.Binding.Coordinator.DisposeAsync().ConfigureAwait(false);
-                realtime.TryRemove(entry.Key, out _);
+                if (!realtime.TryRemove(entry.Key, out var run)) continue;
+                try { await ReleaseRealtimeRunAsync(run, ct).ConfigureAwait(false); }
+                catch (Exception failure) when (failure is not OutOfMemoryException)
+                {
+                    (failures ??= []).Add(failure);
+                }
             }
+            if (failures is not null) throw new AggregateException("Realtime shutdown requires reconciliation.", failures);
         }
         finally { StopRealtimeNotices(); realtimeAdmission.Release(); }
     }

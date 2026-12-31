@@ -191,6 +191,36 @@ receipt rejection.
 
 ### Private single-login native runner (#51/#52)
 
+### Route selection and evidence
+
+The runner prepares one immutable set of clips and binaries per execution directory.
+Each mode requires its own authorization. The following modes describe intended
+coverage. Their presence in the runner supplies no live evidence.
+
+| Prepare route | Media credentials | Additional constraints |
+| --- | --- | --- |
+| direct | ChatGPT OAuth | Direct V3 WebSocket |
+| webrtc | ChatGPT OAuth | One subscription offer and same-call sideband reattachment |
+| both | ChatGPT OAuth | Only direct and subscription WebRTC, in that order |
+| direct-interrupt | ChatGPT OAuth | Additional standalone speech and a fourth backing turn within the five-request ceiling |
+| api-webrtc | Separate short-lived API key | One billed media offer, explicit media approval, subscription reasoning |
+
+For direct-interrupt, the probe takes the first complete 20 ms block with at least
+48 PCM16 samples of absolute magnitude 512 or greater from the follow-up fixture.
+During a live standalone utterance it must receive non-silent PCM before turn
+completion, flush the local buffer, reject a previous writer, and submit that block
+and the remainder of the clip. The fourth turn must retain the phrase, produce a
+fresh delegation and return audio. This diagnostic measures SDK buffer interruption.
+Physical playback and provider cancellation require independent observations.
+
+For api-webrtc, the run command additionally requires the --confirm-api-media flag
+after separate authorization and budget reservation. Enter the media credential
+only at the private terminal prompt. Reasoning uses the independent ChatGPT login.
+The runner never substitutes credentials or retries an offer. The 90-second
+deadline bounds the active probe. It cannot establish a provider billing cap or
+prove remote termination after a lost receipt. Reconcile uncertain calls before
+authorizing another attempt.
+
 On the selected macOS development host, prepare one owner-only output directory outside the checkout. The runner checks clean immutable source, creates synthetic PCM locally (Samantha through `say` and `afconvert`, or two explicit raw PCM files), builds both the native test and the existing credential-only sample through host admission, executes the local native media and guard tests and hashes the actual release assemblies/dependencies. On a registered workspace slot, pass `--build-artifacts` with its exact host-admitted cache/artifacts path. Only the compiled runtime directories are copied into the private envelope and both source and copied hashes are checked. No credentials or provider requests are used during preparation.
 
 ```sh

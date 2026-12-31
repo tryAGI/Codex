@@ -22,7 +22,32 @@ public interface ICodexToolDiscoveryJournal
     ValueTask<bool> MatchesAsync(CodexToolDiscoveryReceipt receipt, CancellationToken cancellationToken);
 }
 
-internal sealed class CodexToolDiscovery(CodexToolRegistry registry, ICodexToolDiscoveryJournal journal)
+/// <summary>Host-owned discovery snapshot and durable receipt ledger bound to one thread.
+/// Supply a fresh binding after any catalog or permission change. Search never authorizes a call.</summary>
+public sealed record CodexThreadToolDiscovery(string AccountId, Guid ThreadId, CodexToolRegistry Registry,
+    ICodexToolDiscoveryJournal Journal)
+{
+    internal CodexToolDiscovery Bind(string account, Guid thread, IReadOnlyList<JsonElement> direct)
+    {
+        if (thread != ThreadId || account != AccountId || thread == Guid.Empty || string.IsNullOrWhiteSpace(account))
+            throw new UnauthorizedAccessException("Tool discovery scope mismatch.");
+        ArgumentNullException.ThrowIfNull(Registry);
+        ArgumentNullException.ThrowIfNull(Journal);
+        var snapshot = direct.Select(item => item.Clone()).ToArray();
+        if (snapshot.Any(item => CodexRealtimeProtocol.Text(item, "type") == "tool_search"))
+            throw new ArgumentException("The discovery binding owns the search tool.", nameof(direct));
+        var advertised = CodexToolCalls.Advertised(snapshot, allowCustom: true);
+        if (Registry.Registrations.Any(item => advertised.ContainsKey((item.Identity.Namespace, item.Identity.Name))))
+            throw new ArgumentException("Registry identity conflicts with a direct tool.", nameof(direct));
+        return new(Registry, Journal, snapshot);
+    }
+
+    /// <inheritdoc/>
+    public override string ToString() => "Thread discovery [redacted]";
+}
+
+internal sealed class CodexToolDiscovery(CodexToolRegistry registry, ICodexToolDiscoveryJournal journal,
+    IReadOnlyList<JsonElement>? direct = null)
 {
     private static readonly JsonElement Spec = Parse("""
         {"type":"tool_search","execution":"client","description":"Find deferred tools for the next model request.",
@@ -88,7 +113,7 @@ internal sealed class CodexToolDiscovery(CodexToolRegistry registry, ICodexToolD
     }
 
     private IReadOnlyList<JsonElement> Tools(HashSet<CodexToolIdentity> loaded)
-        => [.. registry.CreateModelTools(loaded), Spec];
+        => [.. (direct ?? []), .. registry.CreateModelTools(loaded), Spec];
 
     internal async Task<IReadOnlyList<JsonElement>> RestoreAsync(IReadOnlyList<JsonElement> history, CancellationToken ct)
     {

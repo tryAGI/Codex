@@ -206,6 +206,22 @@ public sealed class CodexAccountRpc
         throw new CodexThreadRpcException(-32600, "invalid thread id: expected a UUID");
     }
 
+    internal async Task NotifyLifecycleCommittedAsync(string epoch, CancellationToken ct)
+    {
+        var current = await CurrentAsync(false, ct).ConfigureAwait(false);
+        if (current.SelectionEpoch == epoch)
+            await NotifyAccountUpdatedAsync(current, cancellationToken: ct).ConfigureAwait(false);
+    }
+
+    internal async Task NotifySelectionCommittedAsync(string epoch, string account, string user, CancellationToken ct)
+    {
+        var current = await CurrentAsync(false, ct).ConfigureAwait(false);
+        if (current.SelectionEpoch != epoch) return; // A newer committed switch superseded this notice.
+        if (current.Kind != CodexAccountKind.ChatGpt || current.AccountId != account || current.UserId != user)
+            throw Invalid("Account selection does not match the committed workspace.");
+        await NotifyAccountUpdatedAsync(current, cancellationToken: ct).ConfigureAwait(false);
+    }
+
     /// <summary>Publishes an explicit verified account change. No token, email, account ID or selection epoch is sent.</summary>
     public async Task NotifyAccountUpdatedAsync(CodexAccountSelection captured, string? reason = null,
         CancellationToken cancellationToken = default)

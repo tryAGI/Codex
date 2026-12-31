@@ -55,7 +55,8 @@ public sealed class CodexAgentResumeToolV1
     internal static bool TryTarget(string input, out Guid target)
     {
         target = default;
-        using var doc = JsonDocument.Parse(input);
+        using var doc = CodexAgentToolArguments.Read(input);
+        if (doc is null) return false;
         var args = doc.RootElement;
         return args.ValueKind == JsonValueKind.Object && args.EnumerateObject().Count() == 1 &&
             args.TryGetProperty("id", out var value) && value.ValueKind == JsonValueKind.String &&

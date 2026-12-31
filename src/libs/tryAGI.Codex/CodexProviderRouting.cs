@@ -37,6 +37,10 @@ public enum CodexProviderRouteFailure
     NetworkPolicyUnavailable,
     /// <summary>The effective network policy was revoked.</summary>
     NetworkPolicyRevoked,
+    /// <summary>The selected provider cannot perform the requested operation.</summary>
+    UnsupportedOperation,
+    /// <summary>The credential is expired or its owner has revoked the grant.</summary>
+    CredentialUnavailable,
 }
 
 /// <summary>A safe provider routing or network authorization error.</summary>
@@ -106,12 +110,19 @@ public sealed class CodexProviderRouting
         {
             CodexProviderAuthMode.ChatGptSubscription => uri.IdnHost == "chatgpt.com"
                 && uri.IsDefaultPort && uri.AbsolutePath == "/backend-api/codex/",
-            CodexProviderAuthMode.OpenAiApiKey => uri.IdnHost == "api.openai.com"
+            CodexProviderAuthMode.OpenAiApiKey => IsRegionalOpenAiApi(uri.IdnHost)
                 && uri.IsDefaultPort && uri.AbsolutePath == "/v1/",
             // Custom/cloud registrations cannot silently impersonate either native OpenAI route.
             _ => !IsOpenAiHost(uri.IdnHost),
         };
     }
+
+    // Explicit API-only origins from the pinned Rust http-client destination classifier.
+    // mTLS and staging require distinct trust configuration and are not bearer routes.
+    private static bool IsRegionalOpenAiApi(string host) => host is "api.openai.com" or
+        "gov.api.openai.com" or "us.api.openai.com" or "eu.api.openai.com" or "au.api.openai.com" or
+        "ca.api.openai.com" or "jp.api.openai.com" or "in.api.openai.com" or "sg.api.openai.com" or
+        "kr.api.openai.com" or "gb.api.openai.com" or "ae.api.openai.com";
 
     private static bool IsOpenAiHost(string host) => new[] { "openai.com", "openai.org", "chatgpt.com",
         "openai-staging.com", "chatgpt-staging.com" }.Any(domain =>
@@ -132,6 +143,7 @@ public sealed class CodexProviderNetworkPolicy
 {
     private readonly HashSet<string>? allowedHosts;
     private readonly CancellationToken revoked;
+    internal CancellationToken RevocationToken => revoked;
 
     private CodexProviderNetworkPolicy(HashSet<string>? allowedHosts, CancellationToken revoked)
     {
@@ -171,11 +183,59 @@ public sealed class CodexProviderNetworkPolicy
     /// <summary>Creates a route-bound HTTPS transport. Redirects are disabled and the host may supply a proxy.
     /// Existing transports must opt in to this adapter explicitly.</summary>
     public HttpMessageHandler CreateHttpHandler(CodexProviderRoute route, IWebProxy? proxy = null)
-        => new PolicyHandler(this, route, new SocketsHttpHandler { AllowAutoRedirect = false, Proxy = proxy });
+        => new PolicyHandler(this, route, CreateTransport(proxy)) { SocketTransport = () => CreateTransport(proxy) };
+
+    private static SocketsHttpHandler CreateTransport(IWebProxy? proxy) => new()
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseProxy = true,
+        Proxy = proxy,
+    };
 
     internal sealed class PolicyHandler(CodexProviderNetworkPolicy policy, CodexProviderRoute route, HttpMessageHandler inner)
         : DelegatingHandler(inner)
     {
+        internal Func<SocketsHttpHandler>? SocketTransport { get; init; }
+        internal CancellationToken Revocation => policy.revoked;
+
+        internal void CheckRealtime(Uri destination, CodexProviderAuthMode? expected)
+        {
+            if (destination.Scheme != Uri.UriSchemeWss || !ValidMode())
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+            policy.Validate(destination);
+            if (expected is null)
+            {
+                CodexProviderRouting.ValidateDestination(route, destination);
+                return;
+            }
+            // The subscription sideband and GA realtime endpoint use the official API
+            // origin, even when call creation and reasoning use the ChatGPT origin.
+            CodexProviderRouting.ValidateDestination(route, route.BaseUri);
+            if (expected == CodexProviderAuthMode.OpenAiApiKey &&
+                !string.Equals(route.BaseUri.IdnHost, destination.IdnHost, StringComparison.OrdinalIgnoreCase))
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+            if (!destination.IsDefaultPort ||
+                !(destination.IdnHost == "api.openai.com" && destination.AbsolutePath is "/v1/live" or "/v1/realtime" ||
+                  expected == CodexProviderAuthMode.ChatGptSubscription && destination.IdnHost == "chatgpt.com" &&
+                  destination.AbsolutePath == "/backend-api/codex"))
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+
+            bool ValidMode() => expected is null
+                ? route.AuthMode == CodexProviderAuthMode.CustomCredential
+                : route.AuthMode == expected && SocketTransport is not null;
+        }
+
+        internal void CheckResponses(Uri destination)
+        {
+            if (route.AuthMode != CodexProviderAuthMode.ChatGptSubscription ||
+                destination.Scheme != Uri.UriSchemeHttps || destination.Query.Length != 0 ||
+                destination.AbsolutePath != route.BaseUri.AbsolutePath + "responses")
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+            CodexProviderRouting.ValidateDestination(route, destination);
+            policy.Validate(destination);
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var destination = request.RequestUri ?? throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);

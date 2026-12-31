@@ -112,12 +112,20 @@ public sealed partial class CodexThreadStore
         => CreateRealtimeSessionCoreAsync(threadId, expectedRevision, sessionId, null,
             protocol, ownerId, CodexRealtimeTransportKind.DirectWebSocket, cancellationToken);
 
+    internal Task<CodexThreadDocument> RegisterSubscriptionVoiceAsync(Guid threadId, long expectedRevision,
+        string sessionId, string? callId, string protocol, string ownerId, CodexRealtimeHistoryMode mode, CancellationToken ct)
+        => CreateRealtimeSessionCoreAsync(threadId, expectedRevision, sessionId, callId, protocol, ownerId,
+            callId is null ? CodexRealtimeTransportKind.DirectWebSocket : CodexRealtimeTransportKind.ExistingCall,
+            ct, historyMode: mode);
+
     private Task<CodexThreadDocument> CreateRealtimeSessionCoreAsync(Guid threadId, long expectedRevision,
         string sessionId, string? callId, string protocol, string ownerId, CodexRealtimeTransportKind kind, CancellationToken ct,
-        bool generatedIdentity = false)
+        bool generatedIdentity = false, CodexRealtimeHistoryMode historyMode = CodexRealtimeHistoryMode.Canonical)
         => ChangeAsync(threadId, expectedRevision, document =>
         {
             Token(sessionId); Token(ownerId);
+            if (!Enum.IsDefined(historyMode) || protocol == "v3" && historyMode != CodexRealtimeHistoryMode.Canonical)
+                throw new ArgumentOutOfRangeException(nameof(historyMode));
             if (kind == CodexRealtimeTransportKind.ExistingCall) Token(callId ?? throw new ArgumentNullException(nameof(callId)));
             if (protocol is not ("v1" or "v2" or "v3")) throw new ArgumentException("Unsupported realtime protocol.", nameof(protocol));
             if (document.Settings.TryGetProperty("ephemeral", out var ephemeral) &&
@@ -130,6 +138,7 @@ public sealed partial class CodexThreadStore
                 new CodexStoredRealtimeSession(1, sessionId, callId, protocol, ownerId, "detached")
                 {
                     GeneratedSessionIdentity = generatedIdentity,
+                    History = historyMode == CodexRealtimeHistoryMode.Canonical ? null : EmptyRealtimeHistory(historyMode),
                     TransportKind = kind, StartedRevision = checked(document.Revision + 1),
                     CanonicalLegacySegments = protocol is "v1" or "v2",
                     ClosureByteReserve = true,

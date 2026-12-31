@@ -150,7 +150,8 @@ public sealed class CodexAgentMessageToolsV2
     private static bool TryRead(string input, out string target, out string message)
     {
         target = message = string.Empty;
-        using var args = JsonDocument.Parse(input);
+        using var args = CodexAgentToolArguments.Read(input);
+        if (args is null) return false;
         if (args.RootElement.ValueKind != JsonValueKind.Object) return false;
         var fields = new HashSet<string>(StringComparer.Ordinal);
         foreach (var field in args.RootElement.EnumerateObject())

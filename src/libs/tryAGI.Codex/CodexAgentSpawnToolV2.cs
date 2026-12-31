@@ -173,7 +173,8 @@ public sealed class CodexAgentSpawnToolV2
     private string Parse(CodexNativeToolArtifactContext context, string input, out CodexAgentSpawnIntent? intent)
     {
         intent = null;
-        using var args = JsonDocument.Parse(input);
+        using var args = CodexAgentToolArguments.Read(input);
+        if (args is null) return "Invalid agent tool arguments.";
         if (args.RootElement.ValueKind != JsonValueKind.Object) return "Expected an argument object.";
         var fields = new Dictionary<string, string?>(StringComparer.Ordinal);
         IReadOnlyList<string>? environments = null;

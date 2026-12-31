@@ -116,6 +116,39 @@ public sealed class CodexAsyncHookQueue : IAsyncDisposable
         }
     }
 
+    // A step consumes only the prefix that fits. Never reorder a late result around
+    // an earlier one, and never let an individually oversized result poison the queue.
+    internal IReadOnlyList<CodexAsyncHookCompletion> DrainContext(CodexAsyncHookScope authority,
+        int remainingItems, int remainingCharacters)
+    {
+        if (authority != Scope) throw new UnauthorizedAccessException("Async hook authority changed.");
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(closed, this);
+            var batch = new List<CodexAsyncHookCompletion>();
+            while (completed.TryPeek(out var next))
+            {
+                var size = next.AdditionalContexts.Sum(text => (long)text.Length);
+                var count = next.AdditionalContexts.Count;
+                if (size > 65536 || count > 128)
+                {
+                    completed.Dequeue();
+                    batch.Add(next with
+                    {
+                        AdditionalContexts = [],
+                        Warnings = [.. next.Warnings, "Asynchronous hook context exceeded the per-step limit."],
+                    });
+                    continue;
+                }
+                if (count > remainingItems || size > remainingCharacters) break;
+                remainingItems -= count;
+                remainingCharacters -= (int)size;
+                batch.Add(completed.Dequeue());
+            }
+            return batch.AsReadOnly();
+        }
+    }
+
     /// <summary>Atomically drains settled results, in completion order, for the exact current
     /// authority. This does not publish model context or execute tools.</summary>
     public IReadOnlyList<CodexAsyncHookCompletion> Drain(CodexAsyncHookScope currentAuthority)

@@ -31,6 +31,15 @@ public interface ICodexOAuthVaultLease : IAsyncDisposable
 /// <summary>Redacted session status for host account selection.</summary>
 public sealed record CodexOAuthSessionInfo(string SessionId, string Revision, DateTimeOffset ExpiresAt, bool RefreshPending);
 
+/// <summary>Opaque recovery fence. Not an authorization grant. Retain only in trusted host state.</summary>
+public sealed record CodexPendingRotation([property: JsonIgnore] string SessionId,
+    [property: JsonIgnore] string Revision, [property: JsonIgnore] Guid AttemptId,
+    [property: JsonIgnore] string VaultVersion)
+{
+    /// <inheritdoc/>
+    public override string ToString() => "Pending OAuth rotation [redacted]";
+}
+
 /// <summary>Authenticated encryption over an atomic host vault, sharing a lease with the existing refresh coordinator.
 /// The host supplies a separately protected 256-bit key and provides durable CAS and cross-process serialization.
 /// No file, operating-system keyring, login, provider request or fallback is implicit.</summary>
@@ -70,6 +79,31 @@ public sealed class CodexEncryptedOAuthSessionStore : ICodexOAuthSessionStore, I
         await using var lease = await AcquireCoreAsync(sessionId, cancellationToken).ConfigureAwait(false);
         var state = await lease.ReadAsync(cancellationToken).ConfigureAwait(false);
         return state is null ? null : new(sessionId, state.Revision, state.Tokens.ExpiresAt, state.RefreshAttemptId is not null);
+    }
+
+    /// <summary>Capture an interrupted rotation without returning the prior credential.
+    /// Never resume a pending remote refresh. Explicitly reauthorize the same identity instead.</summary>
+    public async ValueTask<CodexPendingRotation?> ReadPendingRotationAsync(string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var lease = await AcquireCoreAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        var current = await lease.ReadCurrentAsync(cancellationToken).ConfigureAwait(false);
+        return current.State is { RefreshAttemptId: { } attempt } state && current.Record is { } record
+            ? new(sessionId, state.Revision, attempt, record.Version) : null;
+    }
+
+    /// <summary>Install a fresh explicit login after a lost rotation. Verify the exact pending
+    /// attempt, encrypted record version, account and user under one cross-process lease.
+    /// A conflict never replaces a later login or clears another refresh attempt.</summary>
+    public async ValueTask<bool> TryRecoverRotationAsync(CodexPendingRotation expected, CodexOAuthTokens freshLogin,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        ArgumentNullException.ThrowIfNull(freshLogin);
+        ValidateTokens(freshLogin);
+        await using var lease = await AcquireCoreAsync(expected.SessionId, cancellationToken).ConfigureAwait(false);
+        return await lease.RecoverAsync(expected, freshLogin, NewRevision(), DateTimeOffset.UtcNow,
+            null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Installs explicitly acquired credentials, only if the expected generation is still current.
@@ -116,6 +150,23 @@ public sealed class CodexEncryptedOAuthSessionStore : ICodexOAuthSessionStore, I
         }
 
         // Only the owner-directory lifecycle calls these while holding both directory and credential leases.
+        internal async ValueTask<bool> RecoverAsync(CodexPendingRotation expected, CodexOAuthTokens freshLogin,
+            string newRevision, DateTimeOffset now, Func<CancellationToken, Task<bool>>? fenceSelection,
+            CancellationToken ct)
+        {
+            ValidateTokens(freshLogin);
+            var current = await ReadCurrentAsync(ct).ConfigureAwait(false);
+            if (id != expected.SessionId || expected.AttemptId == Guid.Empty ||
+                current.Record is not { } record || record.Version != expected.VaultVersion ||
+                current.State is not { } state || state.Revision != expected.Revision ||
+                state.RefreshAttemptId != expected.AttemptId) return false;
+            if (!SameIdentity(state.Tokens, freshLogin) || state.Tokens.ChatGptUserId != freshLogin.ChatGptUserId ||
+                state.Tokens.RefreshToken == freshLogin.RefreshToken || freshLogin.ExpiresAt <= now)
+                throw new CodexOAuthRefreshException(CodexOAuthRefreshFailure.InvalidCredentials);
+            if (fenceSelection is not null && !await fenceSelection(ct).ConfigureAwait(false)) return false;
+            return await ReplaceAsync(record, new(newRevision, freshLogin), ct).ConfigureAwait(false);
+        }
+
         internal async ValueTask<bool> TryInstallNewAsync(string revision, CodexOAuthTokens tokens, CancellationToken ct)
         {
             ValidateTokens(tokens);
@@ -148,7 +199,28 @@ public sealed class CodexEncryptedOAuthSessionStore : ICodexOAuthSessionStore, I
             var current = await ReadCurrentAsync(cancellationToken).ConfigureAwait(false);
             if (current.State is not { } state || state.Revision != expectedRevision ||
                 state.RefreshAttemptId != attemptId || !SameIdentity(state.Tokens, tokens)) return false;
-            return await WriteAsync(current.Record, new(NewRevision(), tokens), cancellationToken).ConfigureAwait(false);
+            var next = new CodexOAuthSessionState(NewRevision(), tokens);
+            return await ReplaceAsync(current.Record, next, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async ValueTask<bool> ReplaceAsync(CodexOAuthVaultRecord? previous, CodexOAuthSessionState next,
+            CancellationToken cancellationToken)
+        {
+            var tokens = next.Tokens;
+            try
+            {
+                return await WriteAsync(previous, next, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
+            {
+                // A durable CAS may have lost its acknowledgement. Read once under the same
+                // vault lock. A pending or unrelated generation must remain indeterminate.
+                var observed = await ReadAsync(cancellationToken).ConfigureAwait(false);
+                if (observed is { RefreshAttemptId: null } && observed.Revision == next.Revision &&
+                    observed.Tokens.AccessToken == tokens.AccessToken && observed.Tokens.RefreshToken == tokens.RefreshToken &&
+                    observed.Tokens.ExpiresAt == tokens.ExpiresAt && SameIdentity(tokens, observed.Tokens)) return true;
+                throw;
+            }
         }
 
         public ValueTask DisposeAsync() => inner.DisposeAsync();

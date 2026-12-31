@@ -40,7 +40,7 @@ public sealed class CodexProviderModelDiscovery : IDisposable
     private readonly Func<CancellationToken, Task<CodexModelDiscoverySelection>> select;
     private readonly Func<CodexProviderRoute, CodexModelCatalogCacheScope, CancellationToken, Task<string>> authorize;
     private readonly HttpClient http;
-    private bool disposed;
+    private volatile bool disposed;
 
     /// <summary>Registers an exact route and immutable bundled fallback. The host must authorize
     /// each selection including offline reads. A bearer token is requested only for an online fetch.</summary>
@@ -50,11 +50,20 @@ public sealed class CodexProviderModelDiscovery : IDisposable
         Func<CodexProviderRoute, CodexModelCatalogCacheScope, CancellationToken, Task<string>> authorize)
         : this(route, policy, clientVersion, cache, bundled, select, authorize, null) { }
 
+    /// <summary>Use the same host-selected HTTPS proxy as the provider transport.
+    /// The host owns proxy routing and credentials. Redirects and cookies remain disabled.</summary>
+    public CodexProviderModelDiscovery(CodexProviderRoute route, CodexProviderNetworkPolicy policy,
+        IWebProxy proxy, string clientVersion, CodexFileModelCatalogCache cache, JsonElement bundled,
+        Func<CancellationToken, Task<CodexModelDiscoverySelection>> select,
+        Func<CodexProviderRoute, CodexModelCatalogCacheScope, CancellationToken, Task<string>> authorize)
+        : this(route, policy, clientVersion, cache, bundled, select, authorize, null,
+            proxy ?? throw new ArgumentNullException(nameof(proxy))) { }
+
     internal CodexProviderModelDiscovery(CodexProviderRoute route, CodexProviderNetworkPolicy policy,
         string clientVersion, CodexFileModelCatalogCache cache, JsonElement bundled,
         Func<CancellationToken, Task<CodexModelDiscoverySelection>> select,
         Func<CodexProviderRoute, CodexModelCatalogCacheScope, CancellationToken, Task<string>> authorize,
-        HttpMessageHandler? testHandler)
+        HttpMessageHandler? testHandler, IWebProxy? proxy = null)
     {
         ArgumentNullException.ThrowIfNull(route);
         ArgumentException.ThrowIfNullOrWhiteSpace(clientVersion);
@@ -71,8 +80,8 @@ public sealed class CodexProviderModelDiscovery : IDisposable
         endpoint = new Uri(route.BaseUri, "models?client_version=" + Uri.EscapeDataString(version));
         CodexProviderRouting.ValidateDestination(route, endpoint);
         fallback = CodexModelCatalogSource.ForStatic(route.Id, route.AuthMode, version, bundled, CodexModelCatalogOrigin.Bundled);
-        http = new HttpClient(new CodexProviderNetworkPolicy.PolicyHandler(policy, route,
-            testHandler ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }));
+        http = new HttpClient(testHandler is null ? policy.CreateHttpHandler(route, proxy)
+            : new CodexProviderNetworkPolicy.PolicyHandler(policy, route, testHandler));
         Source = new CodexModelCatalogSource(route.Id, route.AuthMode, ReadAsync);
     }
 
@@ -97,48 +106,73 @@ public sealed class CodexProviderModelDiscovery : IDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
         }
 
-        if (selection.Mode == CodexModelDiscoveryMode.Disabled)
+        async Task<CodexModelCatalogSnapshot> BundledAsync()
         {
+            var bundled = await fallback.ReadAsync(ct).ConfigureAwait(false);
             await CheckAsync().ConfigureAwait(false);
-            return await fallback.ReadAsync(ct).ConfigureAwait(false);
+            return bundled;
         }
+        if (selection.Mode == CodexModelDiscoveryMode.Disabled)
+            return await BundledAsync().ConfigureAwait(false);
         using var lease = cache.TryAcquire(digest);
         var cached = lease is null ? null : await lease.ReadAsync(version, MaximumBytes, ct, route.Id).ConfigureAwait(false);
         await CheckAsync().ConfigureAwait(false);
         if (selection.Mode != CodexModelDiscoveryMode.Online && cached is not null && cache.IsFresh(cached))
             return cached;
         if (selection.Mode == CodexModelDiscoveryMode.Offline)
-            return await fallback.ReadAsync(ct).ConfigureAwait(false);
+            return await BundledAsync().ConfigureAwait(false);
         policy.Validate(endpoint);
-        if (lease is null || !lease.TryInvalidate())
-            throw new CodexProtocolException("Cannot reserve model discovery cache.");
-        var bearer = await authorize(route, selection.Scope, ct).ConfigureAwait(false);
-        await CheckAsync().ConfigureAwait(false);
-        policy.Validate(endpoint);
-        if (string.IsNullOrWhiteSpace(bearer) || bearer.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)))
-            throw new CodexProviderRouteException(CodexProviderRouteFailure.AuthenticationMismatch);
-        using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-        if (cached?.ETag is { } tag) request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Parse(tag));
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        CodexModelCatalogSnapshot result;
-        if (response.StatusCode == HttpStatusCode.NotModified && cached?.ETag is not null)
-            result = cached with { ObservedAt = cache.Clock.GetUtcNow() };
-        else
+        var caller = ct;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(caller, policy.RevocationToken);
+        ct = linked.Token;
+        try
         {
-            if (response.StatusCode != HttpStatusCode.OK)
-                throw new CodexProtocolException("Provider catalog request failed.", (int)response.StatusCode);
-            var body = await CodexClient.ReadBoundedAsync(response.Content, MaximumBytes, ct).ConfigureAwait(false);
-            using var document = JsonDocument.Parse(body);
-            result = new(route.Id, version, cache.Clock.GetUtcNow(), response.Headers.ETag?.ToString(),
-                CodexClient.ParseModelCatalog(document.RootElement));
+            ct.ThrowIfCancellationRequested();
+            if (lease is null || !lease.TryInvalidate())
+                throw new CodexProtocolException("Cannot reserve model discovery cache.");
+            var bearer = await authorize(route, selection.Scope, ct).ConfigureAwait(false);
+            await CheckAsync().ConfigureAwait(false);
+            policy.Validate(endpoint);
+            if (string.IsNullOrWhiteSpace(bearer) || bearer.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)))
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.AuthenticationMismatch);
+            using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            if (cached?.ETag is { } tag) request.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Parse(tag));
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            CodexModelCatalogSnapshot result;
+            if (response.StatusCode == HttpStatusCode.NotModified && cached?.ETag is not null)
+                result = cached with { ObservedAt = cache.Clock.GetUtcNow() };
+            else
+            {
+                if (response.StatusCode != HttpStatusCode.OK)
+                    throw new CodexProtocolException("Provider catalog request failed.", (int)response.StatusCode);
+                var body = await CodexClient.ReadBoundedAsync(response.Content, MaximumBytes, ct).ConfigureAwait(false);
+                using var document = JsonDocument.Parse(body);
+                result = new(route.Id, version, cache.Clock.GetUtcNow(), response.Headers.ETag?.ToString(),
+                    CodexClient.ParseModelCatalog(document.RootElement));
+            }
+            await CheckAsync().ConfigureAwait(false);
+            policy.Validate(endpoint);
+            try
+            {
+                await lease.StoreAsync(result, MaximumBytes, ct).ConfigureAwait(false);
+                await CheckAsync().ConfigureAwait(false);
+                policy.Validate(endpoint);
+                return result;
+            }
+            catch
+            {
+                // The exclusive cache lease still belongs to this refresh. An invalid
+                // selection or interrupted publication must not leave a fresh entry.
+                if (!lease.TryInvalidate())
+                    throw new CodexProtocolException("Could not retire interrupted catalog publication.");
+                throw;
+            }
         }
-        await CheckAsync().ConfigureAwait(false);
-        policy.Validate(endpoint);
-        await lease.StoreAsync(result, MaximumBytes, ct).ConfigureAwait(false);
-        await CheckAsync().ConfigureAwait(false);
-        policy.Validate(endpoint);
-        return result;
+        catch (OperationCanceledException) when (!caller.IsCancellationRequested && policy.RevocationToken.IsCancellationRequested)
+        {
+            throw new CodexProviderRouteException(CodexProviderRouteFailure.NetworkPolicyRevoked);
+        }
     }
 
     /// <inheritdoc />

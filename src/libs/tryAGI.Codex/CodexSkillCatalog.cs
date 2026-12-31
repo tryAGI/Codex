@@ -167,42 +167,77 @@ public sealed class CodexSkillSnapshot
     private static bool CommonEnvironmentVariable(string name) => name.ToUpperInvariant() is
         "PATH" or "HOME" or "USER" or "SHELL" or "PWD" or "TMPDIR" or "TEMP" or "TMP" or "LANG" or "TERM" or "XDG_CONFIG_HOME";
 
-    private static (HashSet<string> Names, HashSet<string> Paths) ExtractMentions(string text)
+    internal static (HashSet<string> Names, HashSet<string> Paths) ExtractMentions(string text, char marker = '$')
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         var paths = new HashSet<string>(StringComparer.Ordinal);
-        for (var index = 0; index < text.Length;)
+        foreach (var section in EditableSections(text)) Collect(section);
+        return (names, paths);
+
+        void Collect(string section)
         {
-            var linked = text[index] == '[' && index + 1 < text.Length && text[index + 1] == '$';
-            var sigil = linked ? index + 1 : index;
-            if (text[sigil] != '$' || sigil + 1 == text.Length || !NameCharacter(text[sigil + 1]))
-            { index++; continue; }
-            var end = sigil + 1;
-            while (end < text.Length && NameCharacter(text[end])) end++;
-            var name = text[(sigil + 1)..end];
-            if (linked && end < text.Length && text[end] == ']')
+            for (var index = 0; index < section.Length;)
             {
-                var open = end + 1;
-                while (open < text.Length && char.IsWhiteSpace(text[open])) open++;
-                if (open < text.Length && text[open] == '(')
+                var linked = section[index] == '[' && index + 1 < section.Length && section[index + 1] == marker;
+                var sigil = linked ? index + 1 : index;
+                if (section[sigil] != marker || sigil + 1 == section.Length || !NameCharacter(section[sigil + 1]))
+                { index++; continue; }
+                var end = sigil + 1;
+                while (end < section.Length && NameCharacter(section[end])) end++;
+                var name = section[(sigil + 1)..end];
+                if (linked && end < section.Length && section[end] == ']')
                 {
-                    var close = text.IndexOf(')', open + 1);
-                    if (close >= 0)
+                    var open = end + 1;
+                    while (open < section.Length && section[open] is ' ' or '\t' or '\n' or '\r' or '\f') open++;
+                    if (open < section.Length && section[open] == '(')
                     {
-                        var path = text[(open + 1)..close].Trim();
-                        if (path.Length > 0)
+                        var close = section.IndexOf(')', open + 1);
+                        if (close >= 0)
                         {
-                            if (!CommonEnvironmentVariable(name)) paths.Add(path);
-                            index = close + 1;
-                            continue;
+                            var path = section[(open + 1)..close].Trim();
+                            if (path.Length > 0)
+                            {
+                                if (!CommonEnvironmentVariable(name))
+                                {
+                                    paths.Add(path);
+                                    if (!IsOtherToolPath(path)) names.Add(name);
+                                }
+                                index = close + 1;
+                                continue;
+                            }
                         }
                     }
                 }
+                if (!CommonEnvironmentVariable(name)) names.Add(name);
+                index = end;
             }
-            if (!CommonEnvironmentVariable(name)) names.Add(name);
+        }
+    }
+
+    // Rust protocol user_input::QUESTION_QUOTE_PREFIX. A generated question
+    // breaks a linked mention. Ordinary Markdown block quotes remain editable.
+    private static IEnumerable<string> EditableSections(string text)
+    {
+        var start = 0;
+        var skipping = false;
+        for (var index = 0; index < text.Length;)
+        {
+            var newline = text.IndexOf('\n', index);
+            var end = newline < 0 ? text.Length : newline + 1;
+            var line = text[index..end];
+            if (skipping && !(line.StartsWith("> ", StringComparison.Ordinal) || line.TrimEnd() == ">"))
+            {
+                skipping = false;
+                start = index;
+            }
+            if (!skipping && line.StartsWith("> Re: ", StringComparison.Ordinal))
+            {
+                if (index > start) yield return text[start..index];
+                skipping = true;
+            }
             index = end;
         }
-        return (names, paths);
+        if (!skipping && start < text.Length) yield return text[start..];
     }
 }
 

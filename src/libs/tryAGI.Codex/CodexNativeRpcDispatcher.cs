@@ -87,12 +87,17 @@ public sealed class CodexNativeRpcDispatcher
     /// <summary>Dispatches one App Server request envelope, preserving a string or signed integer request ID.
     /// Accepts the App Server's versionless framing and standard JSON-RPC 2.0 framing. Notifications,
     /// responses and batches are intentionally not accepted as requests. Cancellation propagates to the host.</summary>
-    public async Task<JsonElement> DispatchAsync(JsonElement request, CancellationToken cancellationToken = default)
+    public Task<JsonElement> DispatchAsync(JsonElement request, CancellationToken cancellationToken = default)
+        => DispatchCoreAsync(request, null, null, cancellationToken);
+
+    internal async Task<JsonElement> DispatchCoreAsync(JsonElement request, CodexNativeExecutionRpc? execution,
+        Func<JsonElement, CancellationToken, ValueTask>? send, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         JsonElement? id = null;
         var versioned = false;
         var envelopeValid = false;
+        var attempted = false;
         try
         {
             if (request.ValueKind != JsonValueKind.Object || Encoding.UTF8.GetByteCount(request.GetRawText()) > 1_114_112)
@@ -128,6 +133,19 @@ public sealed class CodexNativeRpcDispatcher
             }
             if (id is null || method is null) throw InvalidRequest();
             envelopeValid = true;
+            if (execution is not null && send is not null && execution.Owns(method))
+            {
+                async ValueTask Respond(JsonElement payload, CancellationToken ct)
+                {
+                    if (attempted) throw new InvalidOperationException("Response already attempted.");
+                    var envelope = Response(id, versioned, payload);
+                    attempted = true;
+                    await send(envelope, ct).ConfigureAwait(false);
+                }
+                await execution.InvokeAsync(id.Value, method, parameters, Respond, cancellationToken).ConfigureAwait(false);
+                if (!attempted) throw new InvalidOperationException("Missing execution response.");
+                return default;
+            }
             var result = threadSearch is not null && method is "thread/search" or "thread/search/stream"
                 ? await RunSearchAsync(threadSearch, id.Value, method == "thread/search/stream", parameters, cancellationToken).ConfigureAwait(false)
                 : await InvokeAsync(method, parameters, cancellationToken).ConfigureAwait(false);
@@ -135,6 +153,8 @@ public sealed class CodexNativeRpcDispatcher
                 return Response(id, versioned, null, -32603, "Native RPC returned no result.");
             return Response(id, versioned, result);
         }
+        // Once a write has started its delivery is uncertain. Never emit a second envelope.
+        catch (Exception) when (attempted) { throw; }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (SearchCancelledException)
         {
@@ -146,6 +166,10 @@ public sealed class CodexNativeRpcDispatcher
             var code = char.ToLowerInvariant(wire[0]) + wire[1..];
             return Response(id, versioned, null, -32600, "Configuration write rejected.",
                 new JsonObject { ["config_write_error_code"] = code });
+        }
+        catch (CodexFileSystemException error)
+        {
+            return Response(envelopeValid ? id : null, versioned, null, error.Code, SafeMessage(error.Code));
         }
         catch (CodexThreadRpcException error)
         {

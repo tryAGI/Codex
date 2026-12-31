@@ -39,7 +39,18 @@ public sealed class CodexMemoryTurnBinding
         this.authorizeNote = authorizeNote;
     }
 
+    private readonly Func<CancellationToken, CancellationTokenSource>? linkAccess;
     private readonly bool ephemeralSummary;
+
+    internal CodexMemoryTurnBinding(CodexMemoryBackend backend, bool ephemeralSummary,
+        Func<CodexToolCall, CancellationToken, ValueTask>? authorizeNote,
+        Func<CancellationToken, CancellationTokenSource> linkAccess)
+        : this(backend, ephemeralSummary ? null : authorizeNote)
+    {
+        this.ephemeralSummary = ephemeralSummary;
+        this.linkAccess = linkAccess;
+    }
+
 
     internal CodexMemoryTurnBinding(CodexMemoryBackend backend, bool ephemeralSummary)
         : this(backend) => this.ephemeralSummary = ephemeralSummary;
@@ -53,6 +64,14 @@ public sealed class CodexMemoryTurnBinding
     public async Task<CodexResponseOptions> PrepareAsync(CodexThreadDocument thread, CodexResponseOptions options,
         CancellationToken cancellationToken = default)
     {
+        using var access = linkAccess?.Invoke(cancellationToken);
+        return await PrepareCoreAsync(thread, options, access?.Token ?? cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<CodexResponseOptions> PrepareCoreAsync(CodexThreadDocument thread,
+        CodexResponseOptions options, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(thread);
         ArgumentNullException.ThrowIfNull(options);
         if (!backend.IsBoundTo(thread))
@@ -89,6 +108,7 @@ public sealed class CodexMemoryTurnBinding
             effective = effective with { Tools = [.. effective.Tools, Parse(ns.ToJsonString())] };
             _ = CodexToolCalls.Advertised(effective.Tools, true);
         }
+        cancellationToken.ThrowIfCancellationRequested();
         return effective;
     }
 
@@ -119,7 +139,10 @@ public sealed class CodexMemoryTurnBinding
             !Guid.TryParse(identity.TurnId, out var wireTurn) || wireTurn != turnId)
             throw new ArgumentException("Memory turn requires exact host-owned wire identities.", nameof(options));
         identity.Validate();
-        var effective = await PrepareAsync(observed, options, cancellationToken).ConfigureAwait(false);
+        using var access = linkAccess?.Invoke(cancellationToken);
+        cancellationToken = access?.Token ?? cancellationToken;
+        var effective = await PrepareCoreAsync(observed, options, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         var attached = !IsEphemeral(observed) && !ReferenceEquals(effective, options);
         return await agent.RunAsync(observed.Id, observed.Revision, turnId, ownerId, effective, input,
             attached ? WrapExecutor(execute) : execute, maximumRequests, observe, observeDiagnostics,
@@ -294,6 +317,22 @@ public sealed class CodexMemoryThreadSession : IDisposable
 {
     private sealed record Configuration(long Revision, CodexMemoryPolicy Policy, bool Closed);
     private Configuration current;
+    private readonly object accessGate = new();
+    private CancellationTokenSource accessLifetime = new();
+
+    private CancellationTokenSource LinkAccess(CancellationToken token)
+    {
+        lock (accessGate)
+        {
+            ObjectDisposedException.ThrowIf(current.Closed, this);
+            return CancellationTokenSource.CreateLinkedTokenSource(accessLifetime.Token, token);
+        }
+    }
+
+    private static void Revoke(CancellationTokenSource lifetime)
+    {
+        using (lifetime) lifetime.Cancel();
+    }
     private readonly CodexMemoryBackend backend;
     private readonly Guid threadId;
     private readonly string accountId;
@@ -333,7 +372,7 @@ public sealed class CodexMemoryThreadSession : IDisposable
         current = new(configurationRevision, Effective(policy, policy), false);
         backend = new(storage, new(accountId, policy.Version), threadId,
             () => Volatile.Read(ref current).Policy, authorize);
-        Binding = ephemeralSummary ? new(backend, true) : new(backend, authorizeNote);
+        Binding = new(backend, ephemeralSummary, authorizeNote, LinkAccess);
     }
 
     private CodexMemoryPolicy Effective(CodexMemoryPolicy pinned, CodexMemoryPolicy settings) =>
@@ -351,15 +390,24 @@ public sealed class CodexMemoryThreadSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentOutOfRangeException.ThrowIfNegative(revision);
-        while (true)
+        CancellationTokenSource? retired = null;
+        lock (accessGate)
         {
-            var prior = Volatile.Read(ref current);
+            var prior = current;
             ObjectDisposedException.ThrowIf(prior.Closed, this);
             if (revision <= prior.Revision) return false;
             var effective = Effective(prior.Policy, settings);
-            var next = new Configuration(revision, effective, false);
-            if (ReferenceEquals(Interlocked.CompareExchange(ref current, next, prior), prior)) return true;
+            if ((prior.Policy.IsReadPathEnabled && !effective.IsReadPathEnabled) ||
+                (prior.Policy.AreDedicatedToolsEnabled && !effective.AreDedicatedToolsEnabled))
+            {
+                retired = accessLifetime;
+                accessLifetime = new();
+            }
+            Volatile.Write(ref current, new Configuration(revision, effective, false));
         }
+        // Cancellation callbacks can re-enter the session.
+        if (retired is not null) Revoke(retired);
+        return true;
     }
 
     /// <summary>Creates the native RPC handler. Account-wide lifecycle effects require an explicit host adapter.</summary>
@@ -384,12 +432,18 @@ public sealed class CodexMemoryThreadSession : IDisposable
     /// <summary>Disables future access without disposing the shared host storage.</summary>
     public void Dispose()
     {
-        while (true)
+        CancellationTokenSource retired;
+        lock (accessGate)
         {
-            var prior = Volatile.Read(ref current);
+            var prior = current;
             if (prior.Closed) return;
-            var next = prior with { Closed = true, Policy = prior.Policy.WithConfiguration(false, false, false) };
-            if (ReferenceEquals(Interlocked.CompareExchange(ref current, next, prior), prior)) return;
+            retired = accessLifetime;
+            Volatile.Write(ref current, prior with
+            {
+                Closed = true,
+                Policy = prior.Policy.WithConfiguration(false, false, false),
+            });
         }
+        Revoke(retired);
     }
 }

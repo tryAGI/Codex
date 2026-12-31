@@ -8,10 +8,16 @@ namespace tryAGI.Codex;
 public sealed record CodexAgentCloseRequest(string AccountId, Guid RootThreadId, Guid CallerThreadId,
     Guid TurnId, string CallId, Guid TargetThreadId, string GraphRevision);
 
-/// <summary>Opt-in multi_agent_v1.close_agent for a settled subtree. The host must
-/// authorize the entire subtree. Active work requires explicit host reconciliation first.</summary>
+/// <summary>Authorize interruption of exactly these local invocations in addition to subtree closure.</summary>
+public delegate ValueTask<bool> CodexAgentCloseInterruptPolicy(CodexAgentCloseRequest request,
+    IReadOnlyList<CodexNamedAgentExecutionSnapshot> invocations, CancellationToken cancellationToken);
+
+/// <summary>V1 subtree closure. By default only settled agents can be closed.</summary>
 public sealed class CodexAgentCloseToolV1
 {
+    /// <summary>Optional separate permission to stop local turns before closing the subtree.</summary>
+    public CodexAgentCloseInterruptPolicy? InterruptPolicy { get; init; }
+
     private readonly CodexNamedAgentRuntime runtime;
     private readonly Guid caller;
     private readonly CodexAgentMessageToolsV2 admission;
@@ -33,7 +39,9 @@ public sealed class CodexAgentCloseToolV1
     public IReadOnlyList<JsonElement> Tools => CodexAgentMessageToolsV2.Wrap([new JsonObject
     {
         ["type"] = "function", ["name"] = "close_agent", ["strict"] = false,
-        ["description"] = "Close a settled agent and its descendants and return its previous status.",
+        ["description"] = InterruptPolicy is not null
+            ? "Request shutdown of a worker and its descendants and return its status."
+            : "Close a settled agent and its descendants and return its previous status.",
         ["parameters"] = new JsonObject
         {
             ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("target"),
@@ -53,7 +61,8 @@ public sealed class CodexAgentCloseToolV1
     internal static bool TryTarget(string input, out Guid target)
     {
         target = default;
-        using var doc = JsonDocument.Parse(input);
+        using var doc = CodexAgentToolArguments.Read(input);
+        if (doc is null) return false;
         var args = doc.RootElement;
         return args.ValueKind == JsonValueKind.Object && args.EnumerateObject().Count() == 1 &&
             args.TryGetProperty("target", out var value) && value.ValueKind == JsonValueKind.String &&
@@ -92,8 +101,16 @@ public sealed class CodexAgentCloseToolV1
             cancellationToken).ConfigureAwait(false);
         try
         {
-            await runtime.CloseSettledSubtreeAsync(caller, target, request.GraphRevision, cancellationToken)
-                .ConfigureAwait(false);
+            if (InterruptPolicy is null)
+                await runtime.CloseSettledSubtreeAsync(caller, target, request.GraphRevision, cancellationToken)
+                    .ConfigureAwait(false);
+            else if (!await runtime.CloseLocalBranchAsync(request, directory, InterruptPolicy, cancellationToken)
+                .ConfigureAwait(false))
+            {
+                await context.ObserveAsync(CodexNativeArtifactStage.Completed, Item("failed", new JsonObject()),
+                    cancellationToken).ConfigureAwait(false);
+                return Reject("agent closure was not authorized");
+            }
         }
         catch (CodexThreadConflictException)
         {

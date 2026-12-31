@@ -18,6 +18,7 @@ public sealed class CodexNamedAgentRuntime
 
     private readonly object gate = new();
     private readonly Dictionary<Guid, Invocation> running = [];
+    private readonly HashSet<Guid> closing = [];
 
     /// <summary>Bind an existing thread store and one named graph root.</summary>
     public CodexNamedAgentRuntime(CodexThreadStore store, Guid rootThreadId, int maximumConcurrentExecutions)
@@ -67,7 +68,8 @@ public sealed class CodexNamedAgentRuntime
         var invocation = new Invocation(request);
         lock (gate)
         {
-            if (running.Count >= maximumConcurrentExecutions || running.ContainsKey(request.ThreadId))
+            if (running.Count >= maximumConcurrentExecutions || running.ContainsKey(request.ThreadId) ||
+                closing.Contains(request.ThreadId))
             {
                 invocation.Control.Dispose();
                 throw new InvalidOperationException("Local named-agent execution capacity is unavailable.");
@@ -288,6 +290,68 @@ public sealed class CodexNamedAgentRuntime
         if (!before.IsLocal) return new(before, false);
         local.Control.Interrupt();
         return new(before, true);
+    }
+
+    internal async Task<bool> CloseLocalBranchAsync(CodexAgentCloseRequest request,
+        CodexAgentIdentityDirectory directory, CodexAgentCloseInterruptPolicy policy, CancellationToken ct)
+    {
+        var target = directory.GetActive(request.TargetThreadId);
+        var prefix = target.Path + "/";
+        var branch = directory.RestorableDescendants
+            .Where(agent => agent.Path.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(agent => agent.ThreadId).Append(target.ThreadId).ToHashSet();
+        if (branch.Contains(root) || branch.Contains(request.CallerThreadId) ||
+            directory.Graph.Revision != request.GraphRevision)
+            throw new CodexThreadConflictException();
+
+        Invocation[] captured;
+        lock (gate)
+        {
+            if (closing.Overlaps(branch)) throw new CodexThreadConflictException();
+            captured = running.Where(entry => branch.Contains(entry.Key)).Select(entry => entry.Value).ToArray();
+        }
+        var snapshots = captured.Select(entry => entry.Current).ToArray();
+        if (snapshots.Length != 0 &&
+            !await policy(request, Array.AsReadOnly(snapshots), ct).ConfigureAwait(false)) return false;
+
+        var latest = await store.ReadAgentIdentitiesAsync(root, ct).ConfigureAwait(false);
+        if (latest.Graph.Revision != request.GraphRevision) throw new CodexThreadConflictException();
+        _ = latest.GetActive(request.CallerThreadId);
+        _ = latest.GetActive(request.TargetThreadId);
+        lock (gate)
+        {
+            if (closing.Overlaps(branch) || running.Keys.Count(branch.Contains) != captured.Length)
+                throw new CodexThreadConflictException();
+            for (var i = 0; i < captured.Length; i++)
+                if (!ReferenceEquals(running.GetValueOrDefault(snapshots[i].ThreadId), captured[i]) ||
+                    captured[i].Current != snapshots[i])
+                    throw new CodexThreadConflictException();
+            closing.UnionWith(branch);
+        }
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            foreach (var invocation in captured) invocation.Control.Interrupt();
+            // Never wait indefinitely on mutually dependent tool callbacks. A timeout
+            // leaves ownership intact and cannot authorize replay or forced deletion.
+            if (captured.Length != 0)
+            {
+                CodexNamedAgentExecutionSnapshot[] settled;
+                try
+                {
+                    settled = await Task.WhenAll(captured.Select(entry => entry.Settled.Task))
+                        .WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
+                }
+                catch (TimeoutException) { throw new CodexThreadConflictException(); }
+                if (settled.Any(entry => entry.IsLocal || entry.Status is CodexNamedAgentExecutionStatus.Unconfirmed
+                    or CodexNamedAgentExecutionStatus.Running or CodexNamedAgentExecutionStatus.PendingAdmission))
+                    throw new CodexThreadConflictException();
+            }
+            await CloseSettledSubtreeAsync(request.CallerThreadId, target.ThreadId, request.GraphRevision, ct)
+                .ConfigureAwait(false);
+            return true;
+        }
+        finally { lock (gate) closing.ExceptWith(branch); }
     }
 
     /// <summary>Close a settled subtree in one graph transaction. Does not interrupt live

@@ -224,7 +224,23 @@ public sealed class CodexConfigurationReadRpc
         var result = new JsonObject();
         foreach (var requirement in raw.EnumerateObject())
         {
-            if (!seen.Add(requirement.Name) || requirement.Value.ValueKind != JsonValueKind.Array ||
+            if (!seen.Add(requirement.Name)) throw Invalid("Duplicate managed requirement.");
+            if (requirement.Name is "required_model_provider" or "allowed_model_providers")
+            {
+                if (!CodexConfigurationResolver.ValidProviderConstraint(requirement))
+                    throw Invalid("Invalid provider constraint.");
+                result[requirement.Name == "required_model_provider" ? "modelProvider" : "allowedModelProviders"] =
+                    JsonNode.Parse(requirement.Value.GetRawText());
+                continue;
+            }
+            if (requirement.Name == "feature_requirements")
+            {
+                if (!CodexRuntimeFeatureRegistry.ValidRequirements(requirement.Value))
+                    throw Invalid("Invalid managed feature requirements.");
+                result["featureRequirements"] = JsonNode.Parse(requirement.Value.GetRawText());
+                continue;
+            }
+            if (requirement.Value.ValueKind != JsonValueKind.Array ||
                 requirement.Value.GetArrayLength() is < 1 or > 64 || requirement.Value.EnumerateArray().Any(value => value.ValueKind != JsonValueKind.String))
                 throw Invalid("Invalid managed allowed values.");
             var key = requirement.Name switch

@@ -7,19 +7,36 @@ using System.Threading.Channels;
 
 namespace tryAGI.Codex;
 
-/// <summary>HTTP failure with a known status. A failed MCP operation is never automatically replayed.</summary>
-public sealed class CodexMcpHttpException(HttpStatusCode statusCode) : IOException(
-    $"MCP HTTP request failed with status {(int)statusCode}.")
+/// <summary>HTTP failure with a known status. Tool effects are never automatically replayed.</summary>
+public sealed class CodexMcpHttpException : IOException
 {
     /// <summary>Exact response status; for example, 404 may indicate an expired session.</summary>
-    public HttpStatusCode StatusCode { get; } = statusCode;
+    public HttpStatusCode StatusCode { get; }
+
+    /// <summary>True only for a session-bearing request rejected with HTTP 404.</summary>
+    public bool SessionExpired { get; }
+
+    /// <summary>True for an explicit Bearer insufficient_scope response.</summary>
+    public bool InsufficientScope { get; }
+
+    /// <summary>A status with no inferred session or credential state.</summary>
+    public CodexMcpHttpException(HttpStatusCode statusCode) : this(statusCode, false, false) { }
+
+    internal CodexMcpHttpException(HttpStatusCode statusCode, bool expired, bool insufficient)
+        : base(insufficient ? "Insufficient scope for this MCP operation (403)." :
+            expired ? "MCP session expired (404)." : $"MCP HTTP request failed with status {(int)statusCode}.")
+    {
+        StatusCode = statusCode;
+        SessionExpired = expired;
+        InsufficientScope = insufficient;
+    }
 }
 
 /// <summary>MCP Streamable HTTP framing. All network exchanges are delegated to an
 /// explicitly authorized host sender, including any authentication, proxy and destination policy.
 /// The sender must use response-headers-only completion, honor cancellation, and MUST NOT
 /// redirect, rewrite the destination or automatically retry POST requests.</summary>
-public sealed class CodexMcpHttpTransport : ICodexMcpTransport
+public sealed partial class CodexMcpHttpTransport : ICodexMcpTransport
 {
     private const string SessionHeader = "Mcp-Session-Id";
     private const string ProtocolHeader = "MCP-Protocol-Version";
@@ -41,6 +58,30 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
     private bool closed;
     private Exception? failure;
     private Task? closeTask;
+    private int activeRequests;
+    private bool terminating;
+    private readonly TaskCompletionSource drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private RequestLease EnterRequest(bool terminate = false)
+    {
+        lock (gate)
+        {
+            EnsureUsable();
+            if (terminating) throw new InvalidOperationException("MCP session is terminating.");
+            terminating = terminate;
+            activeRequests++;
+            return new RequestLease(this);
+        }
+    }
+
+    private sealed class RequestLease(CodexMcpHttpTransport owner) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (owner.gate)
+                if (--owner.activeRequests == 0 && owner.closed) owner.drained.TrySetResult();
+        }
+    }
 
     /// <summary>Creates a transport pinned to one explicitly selected endpoint. HTTPS is required
     /// except for explicitly opted-in loopback development servers. No connection is opened here.</summary>
@@ -74,6 +115,7 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
     {
         if (message.ValueKind != JsonValueKind.Object)
             throw new CodexProtocolException("MCP HTTP message must be a JSON object.");
+        using var admission = EnterRequest();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop, cancellationToken);
         var ct = linked.Token;
         var method = CodexRealtimeProtocol.Text(message, "method");
@@ -114,8 +156,20 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
                     }
                 }
             }
-            response = await sender(http, ct).ConfigureAwait(false);
+            response = await SendPostAsync(http, method, message, bytes.WrittenMemory, ct).ConfigureAwait(false);
             ValidateDestination(response);
+            if (request && method == "tools/call" && response.StatusCode == HttpStatusCode.Unauthorized &&
+                HasBearerChallenge(response, false))
+            {
+                var denied = AuthenticationRequired(message.GetProperty("id"), response);
+                await inbound.Writer.WriteAsync(denied, ct).ConfigureAwait(false);
+                return;
+            }
+            if (response.StatusCode == HttpStatusCode.Forbidden && HasBearerChallenge(response, true))
+                throw new CodexMcpHttpException(response.StatusCode, false, true);
+            if (response.StatusCode == HttpStatusCode.NotFound && http.Headers.Contains(SessionHeader) &&
+                !response.Headers.Contains("WWW-Authenticate") && !response.Headers.Contains("Proxy-Authenticate"))
+                throw new CodexMcpHttpException(response.StatusCode, true, false);
             if (discover && request)
             {
                 if (response.Headers.Contains("WWW-Authenticate") || response.Headers.Contains("Proxy-Authenticate"))
@@ -212,6 +266,7 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
     /// A server may reject GET with 405. No reconnect or event replay is automatic.</summary>
     public async Task<bool> OpenEventStreamAsync(CancellationToken cancellationToken = default)
     {
+        using var admission = EnterRequest();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop, cancellationToken);
         lock (gate)
         {
@@ -256,6 +311,7 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
     /// A stateless server or a server that does not support DELETE has no remote termination receipt.</summary>
     public async Task<bool> TerminateSessionAsync(CancellationToken cancellationToken = default)
     {
+        var admission = EnterRequest(terminate: true);
         try
         {
             lock (gate)
@@ -271,7 +327,11 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
             if (!response.IsSuccessStatusCode) throw new CodexMcpHttpException(response.StatusCode);
             return true;
         }
-        finally { await DisposeAsync().ConfigureAwait(false); }
+        finally
+        {
+            admission.Dispose();
+            await DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>Reads the next decoded JSON-RPC message, or null after a local close.</summary>
@@ -467,14 +527,40 @@ public sealed class CodexMcpHttpTransport : ICodexMcpTransport
     /// <summary>Closes the local transport and outstanding streams without replay or an implicit DELETE.</summary>
     public ValueTask DisposeAsync()
     {
+        TaskCompletionSource completion;
         lock (gate)
         {
             if (closeTask is not null) return new ValueTask(closeTask);
+            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            closeTask = completion.Task;
             closed = true;
+            if (activeRequests == 0) drained.TrySetResult();
+        }
+        _ = FinishCloseAsync(completion);
+        return new ValueTask(completion.Task);
+    }
+
+    private async Task FinishCloseAsync(TaskCompletionSource completion)
+    {
+        try
+        {
             inbound.Writer.TryComplete();
-            lifetime.Cancel();
-            closeTask = Task.WhenAll(pumps.ToArray());
-            return new ValueTask(closeTask);
+            try { await lifetime.CancelAsync().ConfigureAwait(false); }
+            finally
+            {
+                // An admitted sender may still be transferring a response to its pump.
+                await drained.Task.ConfigureAwait(false);
+                Task[] pending;
+                lock (gate) pending = pumps.ToArray();
+                await Task.WhenAll(pending).ConfigureAwait(false);
+            }
+            completion.TrySetResult();
+        }
+        catch (Exception error) { completion.TrySetException(error); }
+        finally
+        {
+            responseSlots.Dispose();
+            lifetime.Dispose();
         }
     }
 

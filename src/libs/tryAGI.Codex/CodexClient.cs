@@ -13,6 +13,54 @@ public sealed partial class CodexClient : IDisposable
     /// <summary>Source of the OpenTelemetry activities this library starts (name <c>tryAGI.Codex</c>).</summary>
     public static readonly ActivitySource ActivitySource = new("tryAGI.Codex");
     private readonly HttpClient http;
+    private CodexResponsesProvider? responsesProvider;
+    // Authorization only. Never use this identity to populate the provider's HTTP request.
+    private ICodexCredentialProvider? threadAccountGuard;
+
+    internal static CodexClient ForThreadProvider(CodexResponsesProvider provider,
+        ICodexCredentialProvider accountGuard, ICodexUsageObserver observer, CodexEndpointOptions? options)
+    {
+        var client = ForResponsesProvider(provider, observer, options);
+        client.threadAccountGuard = accountGuard;
+        return client;
+    }
+
+    internal bool IsBoundToProvider(CodexResponsesProvider provider, ICodexCredentialProvider guard,
+        ICodexUsageObserver observer) => ReferenceEquals(responsesProvider, provider) &&
+        ReferenceEquals(threadAccountGuard, guard) && ReferenceEquals(usageObserver, observer);
+
+    /// <summary>Create a Responses-only SSE client with an explicitly named provider, credential
+    /// source and mandatory host usage admission. Never falls back to a different provider.</summary>
+    public static CodexClient ForResponsesProvider(CodexResponsesProvider provider,
+        ICodexUsageObserver usageObserver, CodexEndpointOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        ArgumentNullException.ThrowIfNull(usageObserver);
+        var settings = (options ?? new CodexEndpointOptions()) with { BackendBaseUri = provider.Route.BaseUri };
+        var handler = provider.CreateHandler();
+        try
+        {
+            return new CodexClient(new UnavailableChatGptCredentials(), settings, handler, usageObserver)
+            {
+                responsesProvider = provider,
+            };
+        }
+        catch
+        {
+            handler.Dispose();
+            throw;
+        }
+    }
+    private readonly CodexProviderNetworkPolicy.PolicyHandler? responsePolicy;
+
+    /// <summary>Use the same route, network revocation and explicit proxy for HTTP, SSE and
+    /// Responses WebSocket. Only a directly installed provider handler can create this session.</summary>
+    public CodexResponsesWebSocketSession CreatePolicyBoundResponsesSession(bool independentRequests = false)
+    {
+        var policy = responsePolicy ?? throw new InvalidOperationException("A provider network handler is required.");
+        policy.CheckResponses(new Uri(options.BackendBaseUri.AbsoluteUri.TrimEnd('/') + "/responses"));
+        return new CodexResponsesWebSocketSession(policy) { IndependentRequests = independentRequests };
+    }
     private readonly ICodexCredentialProvider credentials;
     private readonly ICodexRealtimeApiKeyProvider? realtimeApiKeyProvider;
     private readonly CodexEndpointOptions options;
@@ -39,6 +87,7 @@ public sealed partial class CodexClient : IDisposable
         if (this.options.BackendBaseUri.Scheme != "https" || this.options.SidebandBaseUri.Scheme != "wss" ||
             this.options.MaximumMessageBytes is < 1024 or > 16_777_216 || this.options.RequestTimeout <= TimeSpan.Zero)
             throw new ArgumentException("Use HTTPS/WSS endpoints, a positive timeout, and a bounded message size.", nameof(options));
+        responsePolicy = handler as CodexProviderNetworkPolicy.PolicyHandler;
         http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Brotli | DecompressionMethods.Deflate }, disposeHandler: true)
         { Timeout = Timeout.InfiniteTimeSpan };
@@ -146,7 +195,22 @@ public sealed partial class CodexClient : IDisposable
     /// <param name="offerSdp">SDP offer from the caller's peer connection.</param>
     /// <param name="session">Session settings.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    public async Task<CodexRealtimeCall> CreateRealtimeCallAsync(string offerSdp, CodexRealtimeSessionOptions session, CancellationToken cancellationToken = default)
+    public Task<CodexRealtimeCall> CreateRealtimeCallAsync(string offerSdp, CodexRealtimeSessionOptions session, CancellationToken cancellationToken = default)
+        => CreateRealtimeCallCoreAsync(offerSdp, session, null, cancellationToken);
+
+    /// <summary>Creates one ChatGPT subscription call bound to the thread account.
+    /// Checks the exact credential snapshot used by the signaling POST before sending SDP.
+    /// An unconfirmed creation must be reconciled without retrying the offer.</summary>
+    public Task<CodexRealtimeCall> CreateSubscriptionRealtimeCallAsync(string offerSdp,
+        CodexRealtimeSessionOptions session, string expectedAccountId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedAccountId);
+        if (realtimeApiKeyProvider is not null) throw new CodexRealtimeAccountMismatchException();
+        return CreateRealtimeCallCoreAsync(offerSdp, session, expectedAccountId, cancellationToken);
+    }
+
+    private async Task<CodexRealtimeCall> CreateRealtimeCallCoreAsync(string offerSdp,
+        CodexRealtimeSessionOptions session, string? expectedAccountId, CancellationToken cancellationToken)
     {
         using var activity = ActivitySource.StartActivity("codex.realtime.call.create");
         ArgumentException.ThrowIfNullOrWhiteSpace(offerSdp);
@@ -166,12 +230,15 @@ public sealed partial class CodexClient : IDisposable
         if (session.SessionId is { } id) request.Headers.Add("x-session-id", id);
         if (session.VoiceSessionId is { } voiceId) request.Headers.Add("voice-session-id", voiceId);
         request.Headers.TryAddWithoutValidation("openai-alpha", session.Protocol == "v1" ? "quicksilver=v1" : "quicksilver=v2");
-        return await SendRealtimeCallAsync(request, deadline.Token).ConfigureAwait(false);
+        return await SendRealtimeCallAsync(request, deadline.Token, expectedAccountId).ConfigureAwait(false);
     }
 
-    private async Task<CodexRealtimeCall> SendRealtimeCallAsync(HttpRequestMessage request, CancellationToken ct)
+    private async Task<CodexRealtimeCall> SendRealtimeCallAsync(HttpRequestMessage request, CancellationToken ct, string? expectedAccountId = null)
     {
         var auth = await GetRealtimeAuthorizationAsync(ct).ConfigureAwait(false);
+        if (expectedAccountId is not null && !string.Equals(auth.AccountId, expectedAccountId, StringComparison.Ordinal))
+            throw new CodexRealtimeAccountMismatchException();
+        ct.ThrowIfCancellationRequested();
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
         if (auth.AccountId is { } accountId) request.Headers.Add("ChatGPT-Account-Id", accountId);
         request.Headers.Add("originator", options.Originator);
@@ -217,9 +284,11 @@ public sealed partial class CodexClient : IDisposable
             destination.Scheme is not ("https" or "wss"))
             throw new ArgumentException("Realtime sideband requires the trusted OpenAI API origin.");
         var uri = CodexRealtimeProtocol.SidebandUri(destination, callId, protocol, options.RealtimeQueryParameters);
+        responsePolicy?.CheckRealtime(uri, realtimeApiKeyProvider is null
+            ? CodexProviderAuthMode.ChatGptSubscription : CodexProviderAuthMode.OpenAiApiKey);
         var auth = await GetRealtimeAuthorizationAsync(ct).ConfigureAwait(false);
         var connect = (CancellationToken token) => CodexRealtimeConnection.ConnectAsync(uri, auth.Token, auth.AccountId,
-            options, token, protocol, chatGptCall: realtimeApiKeyProvider is null, session);
+            options, token, protocol, chatGptCall: realtimeApiKeyProvider is null, session, responsePolicy);
         var connection = activation
             ? await CodexSidebandActivation.ConnectAsync(connect, options.RequestTimeout, ct).ConfigureAwait(false)
             : await CodexSidebandRetry.ConnectAsync(connect, options.RequestTimeout, ct).ConfigureAwait(false);
@@ -242,12 +311,13 @@ public sealed partial class CodexClient : IDisposable
     {
         var api = realtimeApiKeyProvider is not null;
         var uri = DirectRealtimeDestination(session, api);
+        responsePolicy?.CheckRealtime(uri, api ? CodexProviderAuthMode.OpenAiApiKey : CodexProviderAuthMode.ChatGptSubscription);
         _ = session.Protocol == "v2" ? CodexRealtimeGaProtocol.SessionUpdate(session) : CodexRealtimeProtocol.SessionUpdate(session, chatGptCall: false);
         var auth = await GetRealtimeAuthorizationAsync(cancellationToken).ConfigureAwait(false);
         if (!api && expectedAccountId is not null && auth.AccountId != expectedAccountId)
             throw new CodexRealtimeAccountMismatchException();
         var connection = await CodexRealtimeConnection.ConnectAsync(uri, auth.Token, auth.AccountId, options, cancellationToken,
-            session.Protocol, chatGptCall: false, session).ConfigureAwait(false);
+            session.Protocol, chatGptCall: false, session, responsePolicy).ConfigureAwait(false);
         try
         {
             await connection.InitializeDirectSessionAsync(session, options.RequestTimeout, legacyOAuthGa: !api && session.Protocol == "v2", cancellationToken).ConfigureAwait(false);
@@ -283,6 +353,11 @@ public sealed partial class CodexClient : IDisposable
 
     private async Task<HttpRequestMessage> RequestAsync(string path, JsonObject body, CancellationToken ct, Action<string>? mark = null)
     {
+        if (responsesProvider is { } provider)
+        {
+            if (path != "responses") throw new CodexProviderRouteException(CodexProviderRouteFailure.UnsupportedOperation);
+            return await provider.PrepareAsync(body, ct).ConfigureAwait(false);
+        }
         var auth = await credentials.GetCredentialsAsync(ct).ConfigureAwait(false);
         mark?.Invoke("request.credentials_ready");
         var request = new HttpRequestMessage(HttpMethod.Post, new Uri(options.BackendBaseUri.AbsoluteUri.TrimEnd('/') + "/" + path))

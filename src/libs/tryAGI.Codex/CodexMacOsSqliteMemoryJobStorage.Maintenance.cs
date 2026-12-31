@@ -149,8 +149,11 @@ public sealed partial class CodexMacOsSqliteMemoryJobStorage
     /// published baseline. An operation increments each matching source at most once.
     /// Stale artifacts, reset epochs and replaced extraction rows never gain usage credit.
     /// </summary>
-    public async Task<int> RecordMemoryUsageAsync(CodexMemoryUsageReport report,
-        CancellationToken cancellationToken = default)
+    public Task<int> RecordMemoryUsageAsync(CodexMemoryUsageReport report,
+        CancellationToken cancellationToken = default) => RecordUsageCoreAsync(report, null, cancellationToken);
+
+    private async Task<int> RecordUsageCoreAsync(CodexMemoryUsageReport report, CitationScope? captured,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(report.Selected);
@@ -195,6 +198,11 @@ public sealed partial class CodexMacOsSqliteMemoryJobStorage
                 pointer.Bind(2, report.ResetEpoch);
                 active = pointer.Next();
                 if (active) pointer.Done();
+            }
+            if (active && captured is not null)
+            {
+                var mode = ReadMemoryMode(database, "main", captured.ThreadId.ToByteArray());
+                active = mode.Enabled && mode.Revision == captured.ModeRevision;
             }
             var count = 0;
             if (active)

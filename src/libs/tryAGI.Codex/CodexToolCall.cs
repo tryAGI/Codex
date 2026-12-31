@@ -25,6 +25,11 @@ public sealed record CodexToolCall(string Id, string Name, string Input, CodexTo
     /// <summary>Item status reported by the provider.</summary>
     public string? Status { get; init; }
 
+    /// <summary>Host-only input attribution for this model step. Inspect locally at MCP
+    /// dispatch. This is not a capability and must never be copied into connector metadata.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public CodexNativeRealtimeOrigin NativeOrigin { get; internal init; } = CodexNativeRealtimeOrigin.Unknown;
+
     /// <summary>Observation scope supplied only to an admitted native thread executor.
     /// Never serialized into provider requests or model-facing tool definitions.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

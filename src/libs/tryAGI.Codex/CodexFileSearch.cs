@@ -1,3 +1,4 @@
+using Candidate = tryAGI.Codex.CodexFileSearchMatcher.Candidate;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -82,6 +83,23 @@ public sealed class CodexFileSearch : IAsyncDisposable
         internal string[] Roots { get; } = roots;
         internal string? Query { get; set; }
         internal Job? Job { get; set; }
+        internal Rejections? Previous { get; set; }
+    }
+
+    // A negative result is a pure function of the pattern and exact relative
+    // path. It conveys no existence or disclosure authority across updates.
+    private sealed class Rejections(string query)
+    {
+        private readonly HashSet<string> paths = new(StringComparer.Ordinal);
+        private int characters;
+        internal string Query { get; } = query;
+        internal bool Contains(string path) => paths.Contains(path);
+
+        internal void Add(string path)
+        {
+            if (paths.Count < 16384 && characters + path.Length <= 512 * 1024 && paths.Add(path))
+                characters += path.Length;
+        }
     }
 
     /// <summary>Creates a bounded search host with explicit source and transport callbacks.</summary>
@@ -154,7 +172,7 @@ public sealed class CodexFileSearch : IAsyncDisposable
                 await AuthorizeAsync(session.Roots, cancellationToken).ConfigureAwait(false);
                 session.Query = query;
                 var stop = new CancellationTokenSource();
-                session.Job = new(stop, Task.Run(() => RunSessionAsync(input.SessionId, session.Roots, query, stop.Token)), session: true);
+                session.Job = new(stop, Task.Run(() => RunSessionAsync(input.SessionId, session, query, stop.Token)), session: true);
             }
             else
             {
@@ -207,7 +225,7 @@ public sealed class CodexFileSearch : IAsyncDisposable
         }
     }
 
-    private async Task<JsonElement> RunSessionAsync(string id, string[] roots, string query, CancellationToken stop)
+    private async Task<JsonElement> RunSessionAsync(string id, Session session, string query, CancellationToken stop)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
@@ -225,11 +243,16 @@ public sealed class CodexFileSearch : IAsyncDisposable
                 last = matches;
                 published = true;
             }
-            var final = await SearchAsync(roots, query, Publish, ct).ConfigureAwait(false);
+            var previous = session.Previous;
+            session.Previous = null;
+            var rejected = new Rejections(query);
+            var final = await SearchAsync(session.Roots, query, Publish, ct, previous, rejected).ConfigureAwait(false);
             await Publish(final).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             await notify("fuzzyFileSearch/sessionCompleted", JsonSerializer.SerializeToElement(
                 new CodexFileSearchSessionCompleted(id), CodexFileSearchJson.Default.CodexFileSearchSessionCompleted), ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            session.Previous = rejected;
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { throw; }
         catch (Exception error)
@@ -244,13 +267,22 @@ public sealed class CodexFileSearch : IAsyncDisposable
     }
 
     private async Task<CodexFileSearchMatch[]> SearchAsync(string[] roots, string query,
-        Func<CodexFileSearchMatch[], ValueTask>? publish, CancellationToken ct)
+        Func<CodexFileSearchMatch[], ValueTask>? publish, CancellationToken ct,
+        Rejections? previous = null, Rejections? rejected = null)
     {
         await AuthorizeAsync(roots, ct).ConfigureAwait(false);
         if (query.Length == 0) return [];
         var pattern = new CodexFileSearchMatcher(query);
-        CodexFileSearchMatch? exactFolder = null;
-        var ranked = new SortedSet<CodexFileSearchMatch>(MatchComparer.Instance);
+        if (previous is not null && !pattern.Narrows(new CodexFileSearchMatcher(previous.Query)))
+            previous = null;
+        Candidate? exactFolder = null;
+        uint[] originalHighlights = [];
+        var ranked = new SortedSet<Candidate>(CandidateComparer.Instance);
+        // The walk may expose the same path through different ignore policies.
+        // Always present it relative to the deepest authorized containing root.
+        var byDepth = roots.OrderByDescending(path => path.Length).ToArray();
+        CodexFileSearchMatch[] Snapshot() => ranked.Select(item => item.Result)
+            .OrderBy(item => item, MatchComparer.Instance).ToArray();
         var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var scanned = 0;
         long retainedPathCharacters = 0;
@@ -264,32 +296,46 @@ public sealed class CodexFileSearch : IAsyncDisposable
                 if (!seen.Add(full)) continue;
                 retainedPathCharacters += full.Length;
                 if (retainedPathCharacters > 8 * 1024 * 1024) throw Invalid("File search path memory budget exceeded.");
-                var match = pattern.Match(root, entry, ct);
-                if (match is not null)
+                var owner = byDepth.First(path => CodexFileSystem.IsWithin(full, path) ||
+                    string.Equals(full, path, CodexFileSystem.PathComparison));
+                if (string.Equals(full, owner, CodexFileSystem.PathComparison)) continue;
+                var relative = owner == root ? entry : entry with { Path = Path.GetRelativePath(owner, full) };
+                var match = previous?.Contains(relative.Path) == true
+                    ? null : pattern.Rank(owner, relative, scanned, ct);
+                if (match is null) rejected?.Add(relative.Path);
+                else
                 {
-                    // Only the strongest exactly named directory receives the folder bonus.
-                    if (match.MatchType == "directory" && match.Score >= 2 * CodexFileSearchMatcher.NameBonus)
+                    // The single exact-directory promotion follows the original path
+                    // ranking. Restore both the old score and path highlights on demotion.
+                    if (match.ExactDirectoryIndices is { } highlights &&
+                        (exactFolder is null || CandidateComparer.ComparePath(match, exactFolder) < 0))
                     {
-                        if (exactFolder is null || MatchComparer.Instance.Compare(match, exactFolder) < 0)
+                        if (exactFolder is not null)
                         {
-                            if (exactFolder is not null)
+                            ranked.Remove(exactFolder);
+                            ranked.Add(exactFolder with { Result = exactFolder.Result with
                             {
-                                ranked.Remove(exactFolder);
-                                ranked.Add(exactFolder with { Score = exactFolder.Score - 2 * CodexFileSearchMatcher.NameBonus });
-                            }
-                            exactFolder = match;
+                                Score = exactFolder.PathScore,
+                                Indices = originalHighlights,
+                            } });
                         }
-                        else match = match with { Score = match.Score - 2 * CodexFileSearchMatcher.NameBonus };
+                        originalHighlights = match.Result.Indices;
+                        match = match with { Result = match.Result with
+                        {
+                            Score = match.PathScore + 2 * CodexFileSearchMatcher.NameBonus,
+                            Indices = highlights,
+                        } };
+                        exactFolder = match;
                     }
                     ranked.Add(match);
-                    while (ranked.Count > Limit) ranked.Remove(ranked.Max!);
+                    while (ranked.Count > Limit && ranked.Max is { } last) ranked.Remove(last);
                 }
                 if (publish is not null && scanned % 256 == 0)
-                    await publish(ranked.ToArray()).ConfigureAwait(false);
+                    await publish(Snapshot()).ConfigureAwait(false);
             }
         }
         ct.ThrowIfCancellationRequested();
-        return ranked.ToArray();
+        return Snapshot();
     }
 
     private async Task AuthorizeAsync(string[] roots, CancellationToken ct)
@@ -320,6 +366,29 @@ public sealed class CodexFileSearch : IAsyncDisposable
             x.First.Score == x.Second.Score && x.First.MatchType == x.Second.MatchType &&
             x.First.Indices.SequenceEqual(x.Second.Indices));
 
+    // Apply the snapshot limit before App Server orders equal scores by display path.
+    private sealed class CandidateComparer : IComparer<Candidate>
+    {
+        internal static readonly CandidateComparer Instance = new();
+
+        internal static int ComparePath(Candidate a, Candidate b)
+        {
+            var score = b.PathScore.CompareTo(a.PathScore);
+            if (score != 0) return score;
+            var length = a.PathLength.CompareTo(b.PathLength);
+            return length != 0 ? length : a.Sequence.CompareTo(b.Sequence);
+        }
+
+        public int Compare(Candidate? a, Candidate? b)
+        {
+            if (ReferenceEquals(a, b)) return 0;
+            if (a is null) return -1;
+            if (b is null) return 1;
+            var score = b.Result.Score.CompareTo(a.Result.Score);
+            return score != 0 ? score : ComparePath(a, b);
+        }
+    }
+
     private sealed class MatchComparer : IComparer<CodexFileSearchMatch>
     {
         internal static readonly MatchComparer Instance = new();
@@ -330,8 +399,7 @@ public sealed class CodexFileSearch : IAsyncDisposable
             if (b is null) return 1;
             var score = b.Score.CompareTo(a.Score);
             if (score != 0) return score;
-            var path = ScalarOrder(a.Path, b.Path);
-            return path != 0 ? path : ScalarOrder(a.Root, b.Root);
+            return ScalarOrder(a.Path, b.Path);
         }
 
         private static int ScalarOrder(string left, string right)

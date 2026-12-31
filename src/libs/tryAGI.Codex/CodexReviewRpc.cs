@@ -93,6 +93,8 @@ public sealed class CodexReviewRpc
         if (!ValidIdentity(connectionId)) throw new ArgumentException("Invalid connection identity.", nameof(connectionId));
         this.connectionId = connectionId;
         this.adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        if (adapter is CodexInlineReviewAdapter inline && !inline.UsesStore(threads))
+            throw new ArgumentException("Review runner must use the same journal.", nameof(adapter));
         this.authorize = authorize ?? throw new ArgumentNullException(nameof(authorize));
     }
 
@@ -141,9 +143,14 @@ public sealed class CodexReviewRpc
         if (method == Review)
         {
             // A committed operation ID is a fence, not authority to start a second review.
-            if (before.Turns.Any(turn => turn.Id == operationId))
+            if (before.Turns.SingleOrDefault(turn => turn.Id == operationId) is { } committed)
+            {
+                if (adapter is CodexInlineReviewAdapter native && native.Matches(threads, context, committed))
+                    return JsonSerializer.SerializeToElement(new ReviewStartResult(CodexThreadRpc.RecoveredReview(committed), threadText),
+                        CodexReviewRpcJson.Default.ReviewStartResult);
                 throw new CodexThreadRpcException(-32010, "Review operation already has a journal turn; reconcile it without replay.");
-            var projected = await adapter.StartReviewAsync(context, before.Revision, target!, cancellationToken).ConfigureAwait(false);
+            }
+            var projected = await adapter.StartReviewAsync(context, before.Revision, target ?? throw Invalid("Missing review target."), cancellationToken).ConfigureAwait(false);
             ValidateObject(projected);
             if (!Guid.TryParseExact(RequiredText(projected, "id", 64), "D", out var projectedId) || projectedId != operationId ||
                 !projected.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array ||

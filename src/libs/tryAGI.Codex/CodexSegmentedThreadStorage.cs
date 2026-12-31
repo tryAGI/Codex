@@ -5,6 +5,16 @@ using System.Text.Json.Serialization;
 
 namespace tryAGI.Codex;
 
+/// <summary>Optional same-revision migration fence. The exact root observed before
+/// staging must still be current at the point the host commits the new revision.</summary>
+public interface ICodexThreadRootCompareExchange : ICodexThreadStorage
+{
+    /// <summary>Compare revision and SHA-256 of the literal previous UTF-8 root in the
+    /// write transaction. Return false only for a definite conflict.</summary>
+    Task<bool> CompareExchangeRootAsync(Guid threadId, long expectedRevision, string expectedRootSha256,
+        JsonElement replacement, CancellationToken cancellationToken);
+}
+
 /// <summary>Account-scoped immutable pages for a native thread journal. The host must provide
 /// the same authorization and encryption as its thread storage. A page referenced by any
 /// readable manifest must remain available, including during concurrent manifest replacement.
@@ -39,6 +49,14 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
     private readonly string accountId;
     private readonly bool indexHistory;
     private readonly bool enableRealtimeCheckpoints;
+
+    /// <summary>Opt into v4 item indexes. Upgrade every reader and writer first.
+    /// Includes v3 realtime scopes. Existing v4 journals stay enrolled across writes.</summary>
+    public bool IndexTurnItems { get; init; }
+
+    /// <summary>Opt in to v5. Include inherited agent history for bounded compaction prefix
+    /// reads. Older writers must be fenced before enabling this format.</summary>
+    public bool IndexCompactionInputs { get; init; }
 
     /// <summary>Bind one account's manifest CAS and immutable page store.
     /// The caller must prevent older inline-only writers from accessing these roots after migration.</summary>
@@ -96,7 +114,13 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
                 throw new InvalidDataException("Native thread journal page digest mismatch.");
             offset += page.Length;
         }
-        if (Digest(bytes) != manifest.DocumentSha256)
+        return DecodeVerifiedPages(threadId, manifest, bytes, cancellationToken);
+    }
+
+    internal JsonElement DecodeVerifiedPages(Guid threadId, CodexThreadSegmentManifest manifest,
+        byte[] bytes, CancellationToken cancellationToken)
+    {
+        if (bytes.Length != manifest.Length || Digest(bytes) != manifest.DocumentSha256)
             throw new InvalidDataException("Native thread journal document digest mismatch.");
         cancellationToken.ThrowIfCancellationRequested();
         try
@@ -105,8 +129,10 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
             var value = document.RootElement;
             if (ReadDocumentRevision(threadId, value) != manifest.Revision)
                 throw new InvalidDataException("Native thread journal manifest revision does not match its document.");
-            if (manifest.HistoryIndex is { } index && !SameHistoryIndex(index, BuildHistoryIndex(bytes)))
+            if (manifest.HistoryIndex is { } index && !SameHistoryIndex(index, BuildHistoryIndex(bytes, manifest.Version >= 5)))
                 throw new InvalidDataException("Native thread journal history index does not match its document.");
+            if (manifest.TurnItems is { } items && !SameHistoryIndex(items, BuildTurnItems(bytes)))
+                throw new InvalidDataException("Turn item index does not match the journal.");
             if (manifest.ReductionScopes is not null && ScopeDigest(BuildReductionScopes(value)) != manifest.ReductionScopesSha256)
                 throw new InvalidDataException("Realtime reducer scope index does not match its document.");
             return value.Clone();
@@ -137,6 +163,21 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
         var header = root is { } current ? ReadRoot(threadId, current) : ((long Revision, CodexThreadSegmentManifest? Manifest)?)null;
         if (header?.Revision != expectedRevision) return false;
 
+        var guard = roots as ICodexThreadRootCompareExchange;
+        var expectedDigest = guard is not null && root is { } observed
+            ? Digest(Encoding.UTF8.GetBytes(observed.GetRawText())) : null;
+        var candidate = await PrepareManifestAsync(threadId, revision, document, bytes, header?.Manifest,
+            cancellationToken).ConfigureAwait(false);
+        // Do not retry uncertain commits. A throw may mean the manifest is already visible.
+        if (guard is not null && expectedRevision is { } priorRevision && expectedDigest is not null)
+            return await guard.CompareExchangeRootAsync(threadId, priorRevision, expectedDigest, candidate,
+                cancellationToken).ConfigureAwait(false);
+        return await roots.CompareExchangeAsync(threadId, expectedRevision, candidate, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<JsonElement> PrepareManifestAsync(Guid threadId, long revision, JsonElement document,
+        byte[] bytes, CodexThreadSegmentManifest? previous, CancellationToken cancellationToken)
+    {
         var references = new List<CodexThreadSegmentReference>();
         var staged = new Dictionary<string, (int Offset, int Length)>(StringComparer.Ordinal);
         foreach (var (offset, length) in Split(bytes))
@@ -146,17 +187,26 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
             staged.TryAdd(sha, (offset, length));
             references.Add(new(sha, length));
         }
-        var checkpointed = enableRealtimeCheckpoints || header?.Manifest?.Version == 3;
-        var indexed = checkpointed || indexHistory || header?.Manifest?.Version == 2;
-        var index = indexed ? BuildHistoryIndex(bytes) : null;
+        var compaction = IndexCompactionInputs || previous?.Version == 5;
+        var itemized = compaction || IndexTurnItems || previous?.Version == 4;
+        var checkpointed = itemized || enableRealtimeCheckpoints || previous?.Version == 3;
+        var indexed = checkpointed || indexHistory || previous?.Version == 2;
+        var index = indexed ? BuildHistoryIndex(bytes, compaction) : null;
         var scopes = checkpointed && index is not null ? BuildReductionScopes(document) : null;
-        var manifest = new CodexThreadSegmentManifest(ManifestKind, checkpointed ? 3 : indexed ? 2 : 1, threadId, accountId, revision,
+        var turnItems = itemized && index is not null ? BuildTurnItems(bytes) : null;
+        var manifest = new CodexThreadSegmentManifest(ManifestKind, compaction ? 5 : itemized ? 4 : checkpointed ? 3 : indexed ? 2 : 1, threadId, accountId, revision,
             bytes.Length, Digest(bytes), references.ToArray())
         {
+            TurnItems = turnItems, TurnItemsSha256 = turnItems is null ? null : HistoryIndexDigest(turnItems),
             HistoryIndex = index, HistoryIndexSha256 = index is null ? null : HistoryIndexDigest(index),
             ReductionScopes = scopes, ReductionScopesSha256 = scopes is null ? null : ScopeDigest(scopes),
         };
         var candidate = JsonSerializer.SerializeToElement(manifest, CodexThreadSegmentJson.Default.CodexThreadSegmentManifest);
+        if (turnItems is not null && Encoding.UTF8.GetByteCount(candidate.GetRawText()) > MaximumIndexedManifestBytes)
+        {
+            manifest = manifest with { TurnItems = null, TurnItemsSha256 = null };
+            candidate = JsonSerializer.SerializeToElement(manifest, CodexThreadSegmentJson.Default.CodexThreadSegmentManifest);
+        }
         if (indexed && Encoding.UTF8.GetByteCount(candidate.GetRawText()) > MaximumIndexedManifestBytes)
         {
             // Indexing must never make an otherwise valid journal impossible to close.
@@ -170,7 +220,7 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
         ValidateManifest(threadId, candidate, manifest);
         // Only the currently observed committed manifest proves durable retention.
         // Never infer durability from a failed writer, orphan page or process-local cache.
-        var retained = header?.Manifest?.Pages.ToHashSet() ?? [];
+        var retained = previous?.Pages.ToHashSet() ?? [];
         foreach (var (sha, range) in staged)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -178,8 +228,7 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
             await pages.PutSegmentAsync(threadId, sha, bytes.AsMemory(range.Offset, range.Length), cancellationToken).ConfigureAwait(false);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        // Do not retry uncertain commits. A throw may mean the manifest is already visible.
-        return await roots.CompareExchangeAsync(threadId, expectedRevision, candidate, cancellationToken).ConfigureAwait(false);
+        return candidate;
     }
 
     private (long Revision, CodexThreadSegmentManifest? Manifest) ReadRoot(Guid threadId, JsonElement root)
@@ -204,11 +253,13 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
 
     private void ValidateManifest(Guid threadId, JsonElement raw, CodexThreadSegmentManifest manifest)
     {
-        if (manifest.Kind != ManifestKind || manifest.Version is not (1 or 2 or 3) ||
+        if (manifest.Kind != ManifestKind || manifest.Version is not (1 or 2 or 3 or 4 or 5) ||
+            (manifest.TurnItems is null) != (manifest.TurnItemsSha256 is null) ||
+            manifest.TurnItems is not null && (manifest.Version < 4 || manifest.HistoryIndex is null) ||
             manifest.Version == 1 && manifest.HistoryIndex is not null ||
             manifest.Version < 3 && manifest.ReductionScopes is not null ||
             (manifest.ReductionScopes is null) != (manifest.ReductionScopesSha256 is null) ||
-            manifest.Version == 3 && (manifest.HistoryIndex is null) != (manifest.ReductionScopes is null) ||
+            manifest.Version >= 3 && (manifest.HistoryIndex is null) != (manifest.ReductionScopes is null) ||
             (manifest.HistoryIndex is null) != (manifest.HistoryIndexSha256 is null) || manifest.Id != threadId ||
             manifest.AccountId != accountId || manifest.Revision < 1 ||
             manifest.Length is <= 0 or > CodexThreadStore.MaximumDocumentBytes ||
@@ -231,8 +282,17 @@ public sealed partial class CodexSegmentedThreadStorage : ICodexThreadStorage
         if (manifest.HistoryIndex is { } index)
         {
             ValidateHistoryIndex(raw.GetProperty("historyIndex"), index, manifest.Length);
+            if (manifest.Version < 5 && index.Any(e => e.Collection == CodexThreadHistoryCollection.InheritedAgentHistory))
+                throw new InvalidDataException("Unexpected inherited agent index in a legacy manifest.");
             if (!ValidDigest(manifest.HistoryIndexSha256) || HistoryIndexDigest(index) != manifest.HistoryIndexSha256)
                 throw new InvalidDataException("Native history index digest mismatch.");
+        }
+        if (manifest.TurnItems is { } items)
+        {
+            ValidateHistoryIndex(raw.GetProperty("turnItems"), items, manifest.Length, nested: true);
+            if (!ValidDigest(manifest.TurnItemsSha256) || HistoryIndexDigest(items) != manifest.TurnItemsSha256)
+                throw new InvalidDataException("Turn item digest mismatch.");
+            ValidateTurnRanges(manifest.HistoryIndex ?? throw new InvalidDataException(), items);
         }
         if (manifest.ReductionScopes is { } scopes)
             ValidateReductionScopes(raw.GetProperty("reductionScopes"), scopes, manifest);
@@ -320,6 +380,12 @@ internal sealed record CodexThreadSegmentManifest(
     [property: JsonRequired] string DocumentSha256,
     [property: JsonRequired] CodexThreadSegmentReference[] Pages)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CodexThreadHistoryIndexEntry[]? TurnItems { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TurnItemsSha256 { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CodexThreadHistoryIndexEntry[]? HistoryIndex { get; init; }
 

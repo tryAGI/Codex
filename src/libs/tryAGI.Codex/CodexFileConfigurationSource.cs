@@ -52,6 +52,8 @@ public sealed class CodexFileConfigurationSource(CodexFileConfigurationOptions o
         var layers = new List<CodexThreadConfigurationLayer>();
         var discovery = new JsonObject();
         var requirements = account.Requirements is { } required ? JsonNode.Parse(required.GetRawText())?.AsObject() ?? new() : new JsonObject();
+        if (requirements["feature_requirements"] is JsonObject managedFlags)
+            CodexConfigurationResolver.NormalizeFeatures(managedFlags);
         using var revision = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         revision.AppendData(Utf8.GetBytes(account.Revision));
         var total = 0; var files = 0;
@@ -168,8 +170,65 @@ public sealed class CodexFileConfigurationSource(CodexFileConfigurationOptions o
         foreach (var path in options.RequirementsFiles)
         {
             var values = await Read(path, true).ConfigureAwait(false) ?? throw Invalid("Missing requirements source.");
+            if (values.ContainsKey("features") && values.ContainsKey("feature_requirements"))
+                throw Invalid("Duplicate managed feature tables.");
             foreach (var item in values)
             {
+                if (item.Key is "features" or "feature_requirements")
+                {
+                    if (item.Value is not JsonObject incoming)
+                        throw Invalid("Expected a managed feature table.");
+                    if (!requirements.ContainsKey("feature_requirements"))
+                        requirements["feature_requirements"] = new JsonObject();
+                    if (requirements["feature_requirements"] is not JsonObject flags)
+                        throw Invalid("Invalid host feature requirements.");
+                    CodexConfigurationResolver.NormalizeFeatures(incoming);
+                    foreach (var (key, value) in incoming)
+                    {
+                        if (string.IsNullOrWhiteSpace(key) || key.Length > 128 || key.Any(char.IsControl))
+                            throw Invalid("Invalid managed feature name.");
+                        var flag = value;
+                        if (key == "runtime_agent_instances" && value is JsonObject table)
+                        {
+                            if (table.Count != 1 || !table.ContainsKey("enabled"))
+                                throw Invalid("Unsupported managed runtime authentication constraint.");
+                            flag = table["enabled"];
+                        }
+                        if (flag is not JsonValue scalarFlag || !scalarFlag.TryGetValue<bool>(out var enabled))
+                            throw Invalid("Managed feature values must be boolean.");
+                        if (flags.TryGetPropertyValue(key, out var priorFlag) &&
+                            (priorFlag is not JsonValue existingFlag || !existingFlag.TryGetValue<bool>(out var previousFlag) ||
+                                previousFlag != enabled))
+                            throw Invalid("Conflicting managed feature requirement.");
+                        flags[key] = enabled;
+                    }
+                    if (flags.Count > 512) throw Invalid("Too many managed features.");
+                    continue;
+                }
+                if (item.Key == "model_provider")
+                {
+                    if (item.Value is not JsonValue providerValue || !providerValue.TryGetValue<string>(out var provider) ||
+                        string.IsNullOrWhiteSpace(provider) || provider.Length > 256 || provider.Any(char.IsControl))
+                        throw Invalid("Invalid required provider.");
+                    if (requirements.TryGetPropertyValue("required_model_provider", out var priorProvider) &&
+                        !JsonNode.DeepEquals(priorProvider, providerValue))
+                        throw Invalid("Conflicting required providers.");
+                    requirements["required_model_provider"] = provider;
+                    continue;
+                }
+                if (item.Key == "allowed_model_providers")
+                {
+                    if (item.Value is not JsonArray providers || providers.Count > 256 ||
+                        providers.Any(entry => entry is not JsonValue node || !node.TryGetValue<string>(out var id) ||
+                            string.IsNullOrWhiteSpace(id) || id.Length > 256 || id.Any(char.IsControl)))
+                        throw Invalid("Invalid allowed providers.");
+                    if (requirements.TryGetPropertyValue(item.Key, out var priorList) && priorList is not JsonArray)
+                        throw Invalid("Invalid host provider constraints.");
+                    var permitted = priorList as JsonArray;
+                    requirements[item.Key] = new JsonArray(providers.Where(entry => permitted is null ||
+                        permitted.Any(old => JsonNode.DeepEquals(old, entry))).Select(entry => entry?.DeepClone()).ToArray());
+                    continue;
+                }
                 var name = item.Key switch
                 {
                     "allowed_approval_policies" => "approval_policy", "allowed_sandbox_modes" => "sandbox_mode",

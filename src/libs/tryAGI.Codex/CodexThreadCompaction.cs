@@ -173,6 +173,12 @@ public static class CodexThreadCompaction
     {
         writer.WriteStartObject();
         writer.WriteString("model", settings.Model);
+        if (settings.NativeProviderRoute is { } route)
+        {
+            writer.WriteString("provider_id", route.Id);
+            writer.WriteString("provider_base", route.BaseUri.AbsoluteUri);
+            writer.WriteString("provider_auth", route.AuthMode.ToString());
+        }
         writer.WriteString("instructions", settings.Instructions);
         writer.WritePropertyName("tools");
         WriteItems(writer, settings.Tools);
@@ -195,39 +201,46 @@ public static class CodexThreadCompaction
             if (document.InheritedAgentHistory is { } inherited) WriteItems(writer, inherited);
             for (var index = 0; index < count; index++)
             {
-                var turn = document.Turns[index];
-                writer.WriteStartObject();
-                writer.WriteString("id", turn.Id);
-                writer.WriteString("root", turn.RootTurnId);
-                writer.WriteString("status", turn.Status);
-                writer.WritePropertyName("carryover");
-                WriteItems(writer, CodexThreadStore.RealtimeCarryoverBeforeTurn(document, index));
-                writer.WritePropertyName("input");
-                WriteItems(writer, turn.Input);
-                writer.WritePropertyName("output");
-                WriteItems(writer, turn.Output);
-                CodexRetainedJournalMetadata.WritePrefix(writer, turn, turn.Input.Length, turn.Output.Length);
-                writer.WriteStartArray("receipts");
-                foreach (var receipt in turn.Dispatches)
-                {
-                    writer.WriteStartObject();
-                    writer.WriteString("id", receipt.CallId);
-                    writer.WriteString("kind", receipt.Kind);
-                    writer.WriteString("request_hash", receipt.RequestSha256);
-                    writer.WriteString("state", receipt.State);
-                    writer.WritePropertyName("result");
-                    if (receipt.Result is { } result) result.WriteTo(writer); else writer.WriteNullValue();
-                    CodexNativeMailSampling.WriteReceipt(writer, receipt);
-                    CodexInferenceRecovery.WriteReceipt(writer, receipt);
-                    if ((receipt.CompactionAccounting ?? receipt.AbnormalAccounting) is { } accounting)
-                        CodexInferenceAccounting.WriteBinding(writer, accounting);
-                    writer.WriteEndObject();
-                }
-                writer.WriteEndArray();
-                writer.WriteEndObject();
+                WriteClosedTurn(writer, document.Turns[index], CodexThreadStore.RealtimeCarryoverBeforeTurn(document, index));
             }
             writer.WriteEndArray();
         });
+    }
+
+    internal static void WriteClosedTurn(Utf8JsonWriter writer, CodexStoredTurn turn, IReadOnlyList<JsonElement> carryover)
+    {
+        if (turn.Status == "inProgress")
+            throw new InvalidOperationException("Cannot compact an active turn as a closed turn.");
+        writer.WriteStartObject();
+        writer.WriteString("id", turn.Id);
+        writer.WriteString("root", turn.RootTurnId);
+        writer.WriteString("status", turn.Status);
+        writer.WritePropertyName("carryover");
+        WriteItems(writer, carryover);
+        writer.WritePropertyName("input");
+        WriteItems(writer, turn.Input);
+        writer.WritePropertyName("output");
+        WriteItems(writer, turn.Output);
+        CodexRetainedJournalMetadata.WritePrefix(writer, turn, turn.Input.Length, turn.Output.Length);
+        writer.WriteStartArray("receipts");
+        foreach (var receipt in turn.Dispatches)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", receipt.CallId);
+            writer.WriteString("kind", receipt.Kind);
+            writer.WriteString("request_hash", receipt.RequestSha256);
+            writer.WriteString("state", receipt.State);
+            writer.WritePropertyName("result");
+            if (receipt.Result is { } result) result.WriteTo(writer); else writer.WriteNullValue();
+            CodexNativeMailSampling.WriteReceipt(writer, receipt);
+            CodexInferenceRecovery.WriteReceipt(writer, receipt);
+            if ((receipt.CompactionAccounting ?? receipt.AbnormalAccounting) is { } accounting)
+                CodexInferenceAccounting.WriteBinding(writer, accounting);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+        writer.Flush();
     }
 
     internal static CodexActiveCompactionBoundary? CaptureActiveBoundary(CodexThreadDocument document, Guid turnId, string owner)
@@ -454,9 +467,11 @@ public static class CodexThreadCompaction
 
     private static string Hash(Action<Utf8JsonWriter> write)
     {
-        using var stream = new MemoryStream();
+        using var digest = SHA256.Create();
+        using var stream = new CryptoStream(Stream.Null, digest, CryptoStreamMode.Write);
         using (var writer = new Utf8JsonWriter(stream)) write(writer);
-        return Convert.ToHexStringLower(SHA256.HashData(stream.GetBuffer().AsSpan(0, checked((int)stream.Length))));
+        stream.FlushFinalBlock();
+        return Convert.ToHexStringLower(digest.Hash ?? throw new InvalidOperationException("Missing history digest."));
     }
     private static void WriteItems(Utf8JsonWriter writer, IReadOnlyList<JsonElement> items)
     {

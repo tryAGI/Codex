@@ -481,7 +481,11 @@ public sealed partial class CodexThreadStore
             throw new InvalidOperationException("Storage cannot verify project membership.");
         if (expected is not null && storage is ICodexThreadMutationStorage && snapshot is null)
             throw new CodexThreadConflictException();
-        var committed = snapshot is null
+        var committed = before is null && value.ForkedFromId is { } parent &&
+            value.ForkedFromRevision is { } parentRevision &&
+            storage is CodexSegmentedThreadStorage { SupportsAtomicFork: true } segmented
+            ? await segmented.CreateForkAsync(parent, parentRevision, value.Id, body, ct).ConfigureAwait(false)
+            : snapshot is null
             ? await storage.CompareExchangeAsync(value.Id, expected, body, ct).ConfigureAwait(false)
             : await snapshot.TryCommitAsync(body, ct).ConfigureAwait(false);
         if (!committed) throw new CodexThreadConflictException();
@@ -506,6 +510,26 @@ public sealed partial class CodexThreadStore
     /// <summary>Returns every tool call ID ever admitted on the thread.</summary>
     public static IReadOnlyCollection<string> DispatchedToolCallIds(CodexThreadDocument document)
         => document.Turns.SelectMany(t => t.Dispatches).Where(d => d.Kind == "tool").Select(d => d.CallId).ToArray();
+
+    /// <summary>All call IDs unavailable for reuse, including search calls observed before
+    /// an interruption or hidden by compaction. Search does not count as a tool dispatch.</summary>
+    public static IReadOnlyCollection<string> ReservedToolCallIds(CodexThreadDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var ids = DispatchedToolCallIds(document).ToHashSet(StringComparer.Ordinal);
+        foreach (var turn in document.Turns)
+        {
+            foreach (var item in turn.Output)
+            {
+                if (CodexRealtimeProtocol.Text(item, "type") is not ("tool_search_call" or "tool_search_output"))
+                    continue;
+                if (CodexRealtimeProtocol.Text(item, "call_id") is not { } id || string.IsNullOrWhiteSpace(id))
+                    throw new InvalidDataException("Missing tool discovery call identity.");
+                ids.Add(id);
+            }
+        }
+        return ids;
+    }
 
     private CodexThreadDocument Decode(JsonElement body)
     {

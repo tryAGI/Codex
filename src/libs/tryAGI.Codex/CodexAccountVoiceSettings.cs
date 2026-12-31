@@ -12,20 +12,43 @@ public sealed record CodexAccountVoiceSettings(string Selected, IReadOnlyList<Co
 /// <summary>One available account voice.</summary>
 /// <param name="Voice">Provider identifier; independent of the SDK's reviewed session catalog.</param>
 /// <param name="Name">Provider display name, or the identifier when no name was returned.</param>
-public sealed record CodexAccountVoiceOption(string Voice, string Name);
+public sealed record CodexAccountVoiceOption(string Voice, string Name)
+{
+    /// <summary>Localized description from the account endpoint.</summary>
+    public string? Description { get; init; }
+    /// <summary>Provider accent label.</summary>
+    public string? Accent { get; init; }
+    /// <summary>Optional provider URL. No preview is automatically fetched.</summary>
+    public string? PreviewUrl { get; init; }
+    /// <inheritdoc/>
+    public override string ToString() => "Voice option [redacted]";
+}
 
 public sealed partial class CodexClient
 {
     /// <summary>Read ChatGPT account voice settings without changing the account or a running session.
-    /// Mirrors Rust v0.174 account/voiceSettings/read; requires ChatGPT OAuth, not an API key.</summary>
-    public async Task<CodexAccountVoiceSettings> GetAccountVoiceSettingsAsync(CancellationToken cancellationToken = default)
+    /// Mirrors Rust v0.180 account/voiceSettings/read; requires ChatGPT OAuth, not an API key.</summary>
+    public Task<CodexAccountVoiceSettings> GetAccountVoiceSettingsAsync(CancellationToken cancellationToken = default)
+        => ReadAccountVoicesAsync(null, null, cancellationToken);
+
+    /// <summary>Request a localized voice catalog without changing account settings.</summary>
+    public Task<CodexAccountVoiceSettings> GetLocalizedAccountVoiceSettingsAsync(string spokenLanguage,
+        CancellationToken cancellationToken = default) => ReadAccountVoicesAsync(spokenLanguage, null, cancellationToken);
+
+    internal async Task<CodexAccountVoiceSettings> ReadAccountVoicesAsync(string? language, string? account,
+        CancellationToken cancellationToken)
     {
+        ValidateChatGptCallDestination(options.BackendBaseUri);
+        if (language is not null && (language.Length > 128 || language.Any(char.IsControl)))
+            throw new ArgumentException("Invalid spoken language.", nameof(language));
+        var suffix = language is null ? "" : "&spoken_language=" + Uri.EscapeDataString(language);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(options.RequestTimeout);
         var token = deadline.Token;
         var auth = await credentials.GetCredentialsAsync(token).ConfigureAwait(false);
+        if (account is not null && auth.AccountId != account) throw new UnauthorizedAccessException("Voice account changed.");
         using var request = new HttpRequestMessage(HttpMethod.Get,
-            new Uri(new Uri(options.BackendBaseUri.AbsoluteUri.TrimEnd('/') + "/"), "../settings/voices?voice_mode=wingman"));
+            new Uri(new Uri(options.BackendBaseUri.AbsoluteUri.TrimEnd('/') + "/"), "../settings/voices?voice_mode=wingman" + suffix));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         request.Headers.Add("ChatGPT-Account-Id", auth.AccountId);
         request.Headers.Add("originator", options.Originator);
@@ -49,7 +72,11 @@ public sealed partial class CodexClient
         if (!string.Equals(auth.AccountId, current.AccountId, StringComparison.Ordinal) ||
             !string.Equals(auth.ChatGptUserId, current.ChatGptUserId, StringComparison.Ordinal))
             throw new CodexProtocolException("Account changed while reading voice settings; result discarded.");
-        return new(wire.Selected, wire.Voices.Select(v => new CodexAccountVoiceOption(v.Voice, v.Name ?? v.Voice)).ToArray());
+        return new(wire.Selected, wire.Voices.Select(v => new CodexAccountVoiceOption(v.Voice, v.Name ?? v.Voice)
+        {
+            Description = v.Description, Accent = v.Accent,
+            PreviewUrl = string.IsNullOrEmpty(v.PreviewUrl) ? null : v.PreviewUrl,
+        }).ToArray());
     }
 }
 
@@ -63,6 +90,9 @@ internal sealed record AccountVoiceOptionWire
 {
     [JsonPropertyName("voice")] public required string Voice { get; init; }
     [JsonPropertyName("name")] public string? Name { get; init; }
+    [JsonPropertyName("description")] public string? Description { get; init; }
+    [JsonPropertyName("accent")] public string? Accent { get; init; }
+    [JsonPropertyName("preview_url")] public string? PreviewUrl { get; init; }
 }
 
 [JsonSerializable(typeof(AccountVoiceSettingsWire))]

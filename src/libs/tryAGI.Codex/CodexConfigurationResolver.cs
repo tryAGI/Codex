@@ -17,7 +17,7 @@ public sealed record CodexResolvedConfiguration(
     public bool? GetFeatureOverride(string name)
     {
         if (!Config.TryGetProperty("features", out var features) || features.ValueKind != JsonValueKind.Object ||
-            !features.TryGetProperty(name, out var value)) return null;
+            !features.TryGetProperty(CodexConfigurationResolver.FeatureName(name), out var value)) return null;
         if (value.ValueKind == JsonValueKind.Object && !value.TryGetProperty(CodexConfigurationResolver.Toggle(name), out value)) return null;
         return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;
     }
@@ -85,16 +85,68 @@ public static class CodexConfigurationResolver
             foreach (var item in value.EnumerateArray()) Validate(item, depth + 1);
     }
 
+    internal static bool ValidProviderConstraint(JsonProperty requirement)
+    {
+        static bool Valid(JsonElement value) => value.ValueKind == JsonValueKind.String &&
+            value.GetString() is { Length: > 0 and <= 256 } id && !string.IsNullOrWhiteSpace(id) && !id.Any(char.IsControl);
+        return requirement.Name switch
+        {
+            "required_model_provider" => Valid(requirement.Value),
+            "allowed_model_providers" => requirement.Value.ValueKind == JsonValueKind.Array &&
+                requirement.Value.GetArrayLength() <= 256 && requirement.Value.EnumerateArray().All(Valid),
+            _ => false,
+        };
+    }
+
     internal static string Toggle(string name) => name == "send_message_to_user_async" ? "root_agent" : "enabled";
     internal static bool SupportsTable(string name) => StructuredFeatures.Contains(name);
 
-    // Only the three root aliases in Rust config/src/key_aliases.rs apply here.
+    // features/src/legacy.rs at rust-v0.180.0. Apply only inside feature tables.
+    internal static string FeatureName(string key) => key switch
+    {
+        "connectors" => "apps",
+        "enable_experimental_windows_sandbox" => "experimental_windows_sandbox",
+        "experimental_use_unified_exec_tool" => "unified_exec",
+        "request_permissions" => "exec_permission_approvals",
+        "web_search" => "web_search_request",
+        "imagegenext" => "image_generation",
+        "collab" => "multi_agent",
+        "memory_tool" => "memories",
+        "telepathy" => "chronicle",
+        "codex_hooks" => "hooks",
+        _ => key,
+    };
+
+    internal static void NormalizeFeatures(JsonObject flags)
+    {
+        foreach (var (name, value) in flags.ToArray())
+        {
+            var key = FeatureName(name);
+            if (name == key) continue;
+            if (flags.TryGetPropertyValue(key, out var existing))
+            {
+                if (!JsonNode.DeepEquals(existing, value))
+                    throw Invalid("Conflicting feature names in one configuration layer.");
+                flags.Remove(name);
+                continue;
+            }
+            flags.Remove(name);
+            flags[key] = value;
+        }
+    }
+
     // Normalize before overlay so an upper alias can replace a lower canonical value.
     private static JsonElement CanonicalLayer(JsonElement layer)
     {
         if (!(layer.TryGetProperty("tui", out _) || layer.TryGetProperty("agents", out _) ||
-              layer.TryGetProperty("memories", out _))) return layer;
+              layer.TryGetProperty("memories", out _) || layer.TryGetProperty("features", out _) ||
+              layer.TryGetProperty("profiles", out _))) return layer;
         var root = JsonNode.Parse(layer.GetRawText())?.AsObject() ?? throw Invalid("Expected configuration.");
+        if (root["features"] is JsonObject flags) NormalizeFeatures(flags);
+        if (root["profiles"] is JsonObject profiles)
+            foreach (var profile in profiles)
+                if (profile.Value is JsonObject settings && settings["features"] is JsonObject overrides)
+                    NormalizeFeatures(overrides);
         Rename("agents", "max_threads", "max_concurrent_threads_per_session");
         Rename("memories", "no_memories_if_mcp_or_web_search", "disable_on_external_context");
         Rename("tui", "whimsy", "starfield", "effects");

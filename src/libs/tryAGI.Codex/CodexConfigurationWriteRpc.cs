@@ -72,6 +72,26 @@ public sealed class CodexConfigurationWriteRpc
     private readonly ICodexConfigurationWriteStorage storage;
     private sealed record Edit(string[] Path, JsonElement Value);
 
+    private static bool IsLocked(JsonElement requirements, string[] path, JsonElement candidate)
+    {
+        if (requirements.ValueKind != JsonValueKind.Object || path.Length == 0)
+            throw Reject(CodexConfigurationWriteFailure.ConfigValidationError);
+        if (requirements.TryGetProperty(path[0], out _)) return true;
+        if (path[0] == "model_provider")
+        {
+            if (requirements.TryGetProperty("required_model_provider", out _)) return true;
+            if (requirements.TryGetProperty("allowed_model_providers", out var providers))
+                return candidate.ValueKind != JsonValueKind.String || providers.ValueKind != JsonValueKind.Array ||
+                    !providers.EnumerateArray().Any(entry => entry.ValueKind == JsonValueKind.String &&
+                        entry.GetString() == candidate.GetString());
+        }
+        if (path[0] != "features" || !requirements.TryGetProperty("feature_requirements", out var flags)) return false;
+        if (!CodexRuntimeFeatureRegistry.ValidRequirements(flags))
+            throw Reject(CodexConfigurationWriteFailure.ConfigValidationError);
+        return path.Length < 2 || flags.EnumerateObject().Any(flag =>
+            CodexConfigurationResolver.FeatureName(flag.Name) == CodexConfigurationResolver.FeatureName(path[1]));
+    }
+
     /// <summary>Creates an authenticated user-config writer with a durable host CAS adapter.</summary>
     public CodexConfigurationWriteRpc(ICodexConfigurationWriteStorage storage)
     {
@@ -151,8 +171,7 @@ public sealed class CodexConfigurationWriteRpc
         foreach (var edit in edits)
         {
             ValidateEdit(edit, view.WritableFeatures);
-            if (requirements is { } managed && (managed.TryGetProperty(edit.Path[0], out _) ||
-                edit.Path[0] == "features" && managed.TryGetProperty("feature_requirements", out _)))
+            if (requirements is { } managed && IsLocked(managed, edit.Path, edit.Value))
                 throw Reject(CodexConfigurationWriteFailure.ConfigRequirementReadonly);
             var preserveBroker = edit.Path.Length >= 2 && edit.Path[0] == "features" &&
                 edit.Path[1] == "network_proxy" && edit.Value.ValueKind == JsonValueKind.Null &&
@@ -230,8 +249,7 @@ public sealed class CodexConfigurationWriteRpc
             using var document = JsonDocument.Parse(value?.ToJsonString() ?? "null");
             var edit = new Edit(path, document.RootElement);
             ValidateEdit(edit, writableFeatures);
-            if (requirements is { } managed && (managed.TryGetProperty(path[0], out _) ||
-                path[0] == "features" && managed.TryGetProperty("feature_requirements", out _)))
+            if (requirements is { } managed && IsLocked(managed, path, edit.Value))
                 throw Reject(CodexConfigurationWriteFailure.ConfigRequirementReadonly);
             var preserveBroker = path.Length >= 2 && path[0] == "features" && path[1] == "network_proxy" &&
                 edit.Value.ValueKind == JsonValueKind.Null && HasBrokerSettings(effective);
@@ -247,11 +265,14 @@ public sealed class CodexConfigurationWriteRpc
             if (oldValue is not null and not JsonObject || newValue is not JsonObject newFeatures)
                 throw Reject(CodexConfigurationWriteFailure.ConfigValidationError);
             var oldFeatures = oldValue as JsonObject ?? new JsonObject();
-            foreach (var name in oldFeatures.Select(item => item.Key).Concat(newFeatures.Select(item => item.Key)).Distinct(StringComparer.Ordinal))
+            var changed = oldFeatures.Select(item => item.Key).Concat(newFeatures.Select(item => item.Key))
+                .Where(keyName => !JsonNode.DeepEquals(oldFeatures[keyName], newFeatures[keyName]))
+                .Select(CodexConfigurationResolver.FeatureName).Distinct(StringComparer.Ordinal);
+            foreach (var name in changed)
             {
-                var oldFeature = oldFeatures[name];
+                // Reconstruct one canonical mutation even when the file diff contains
+                // both removal of an old spelling and addition of its replacement.
                 var newFeature = newFeatures[name];
-                if (JsonNode.DeepEquals(oldFeature, newFeature)) continue;
                 if (newFeature is JsonObject structured)
                 {
                     var toggle = CodexConfigurationResolver.Toggle(name);
@@ -273,6 +294,8 @@ public sealed class CodexConfigurationWriteRpc
         if (segments.Length is < 1 or > 3 || segments.Any(segment => segment.Length is < 1 or > 128 ||
             segment.Any(ch => !(char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-'))))
             throw Reject(CodexConfigurationWriteFailure.ConfigSchemaUnknownKey);
+        if (segments.Length >= 2 && segments[0] == "features")
+            segments[1] = CodexConfigurationResolver.FeatureName(segments[1]);
         // For scalar values, replace and upsert have the same semantics.
         return new(segments, value.Clone());
     }
@@ -327,6 +350,13 @@ public sealed class CodexConfigurationWriteRpc
             config["features"] = new JsonObject();
         }
         if (config["features"] is not JsonObject features) throw Reject(CodexConfigurationWriteFailure.ConfigValidationError);
+        // A delete must not uncover a legacy spelling of the same user override.
+        foreach (var entry in features.ToArray())
+        {
+            if (entry.Key == path[1] || CodexConfigurationResolver.FeatureName(entry.Key) != path[1]) continue;
+            features.Remove(entry.Key);
+            if (!features.ContainsKey(path[1])) features[path[1]] = entry.Value;
+        }
         var feature = path[1];
         var structured = CodexConfigurationResolver.SupportsTable(feature);
         var toggle = CodexConfigurationResolver.Toggle(feature);

@@ -22,6 +22,14 @@ public enum CodexThreadHistoryCollection
     RealtimeAdmissions,
     /// <summary>Saved realtime inputs inherited from a fork.</summary>
     InheritedRealtimeCarryover,
+    /// <summary>One turn's original input records. Keyed by the canonical turn GUID.</summary>
+    TurnInput,
+    /// <summary>One turn's output records in journal order.</summary>
+    TurnOutput,
+    /// <summary>One turn's dispatch receipts. Reading does not authorize replay.</summary>
+    TurnDispatches,
+    /// <summary>Initial agent context, including the distinction between absent and empty.</summary>
+    InheritedAgentHistory,
 }
 
 /// <summary>Continuation for one collection of one exact committed document.
@@ -51,6 +59,14 @@ public sealed partial class CodexSegmentedThreadStorage
         CodexThreadHistoryCollection collection, string? sessionId = null, int pageSize = 64,
         CodexThreadHistoryCursor? cursor = null, CancellationToken cancellationToken = default)
     {
+        return await ReadPageAsync(threadId, collection, sessionId, pageSize, cursor, null, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<CodexThreadHistoryPage> ReadPageAsync(Guid threadId, CodexThreadHistoryCollection collection,
+        string? sessionId, int pageSize, CodexThreadHistoryCursor? cursor, JsonElement? captured,
+        CancellationToken cancellationToken)
+    {
         RequireThreadId(threadId);
         if (!ValidCollection(collection, sessionId)) throw new ArgumentException("Invalid native history collection scope.");
         if (pageSize is < 1 or > 256) throw new ArgumentOutOfRangeException(nameof(pageSize));
@@ -59,20 +75,22 @@ public sealed partial class CodexSegmentedThreadStorage
             !ValidDigest(cursor.DocumentSha256)))
             throw new ArgumentException("Invalid native history cursor.", nameof(cursor));
         cancellationToken.ThrowIfCancellationRequested();
-        var root = await roots.ReadAsync(threadId, cancellationToken).ConfigureAwait(false)
+        var root = captured ?? await roots.ReadAsync(threadId, cancellationToken).ConfigureAwait(false)
             ?? throw new KeyNotFoundException("Native thread not found.");
         var (revision, manifest) = ReadRoot(threadId, root);
         var digest = manifest?.DocumentSha256 ?? Digest(Encoding.UTF8.GetBytes(root.GetRawText()));
         if (cursor is not null && (cursor.Revision != revision || cursor.DocumentSha256 != digest))
             throw new CodexThreadConflictException();
         var start = cursor?.NextOrdinal ?? 0;
-        if (manifest is { HistoryIndex: { } index })
+        var selectedIndex = IsTurnCollection(collection) ? manifest?.TurnItems : manifest?.HistoryIndex;
+        if (manifest is not null && selectedIndex is { } index &&
+            (manifest.Version >= 5 || collection != CodexThreadHistoryCollection.InheritedAgentHistory))
         {
             var entry = index.SingleOrDefault(e => e.Collection == collection && e.SessionId == sessionId);
             var total = entry?.Count ?? 0;
             if (start > total) throw new ArgumentException("Native history cursor exceeds its collection.", nameof(cursor));
             if (start == total) return Result(total, [], true);
-            var block = entry!.Blocks.Single(b => start >= b.FirstOrdinal && start < b.FirstOrdinal + b.Count);
+            var block = (entry ?? throw new InvalidDataException()).Blocks.Single(b => start >= b.FirstOrdinal && start < b.FirstOrdinal + b.Count);
             if (block.Length > MaximumHistoryReadBytes)
                 throw new InvalidOperationException("Native history record exceeds the selective read budget; use the full-document API.");
             var bytes = await ReadHistoryRangeAsync(threadId, manifest, block, cancellationToken).ConfigureAwait(false);
@@ -162,8 +180,9 @@ public sealed partial class CodexSegmentedThreadStorage
     }
 
     private static bool ValidCollection(CodexThreadHistoryCollection collection, string? sessionId)
-        => Enum.IsDefined(collection) && (collection is CodexThreadHistoryCollection.Turns or
-            CodexThreadHistoryCollection.InheritedRealtimeCarryover
+        => IsTurnCollection(collection) ? Guid.TryParseExact(sessionId, "D", out var turn) && turn != Guid.Empty &&
+            sessionId == turn.ToString("D") : Enum.IsDefined(collection) && (collection is CodexThreadHistoryCollection.Turns or
+            CodexThreadHistoryCollection.InheritedRealtimeCarryover or CodexThreadHistoryCollection.InheritedAgentHistory
             ? sessionId is null : sessionId is { Length: > 0 and <= 512 } &&
                 !string.IsNullOrWhiteSpace(sessionId) && !sessionId.Any(char.IsControl));
 
@@ -178,8 +197,20 @@ public sealed partial class CodexSegmentedThreadStorage
 
     private static JsonElement FindHistoryCollection(JsonElement document, CodexThreadHistoryCollection collection, string? sessionId)
     {
+        if (IsTurnCollection(collection))
+        {
+            if (!document.TryGetProperty("turns", out var turns) || turns.ValueKind != JsonValueKind.Array) return default;
+            var id = Guid.ParseExact(sessionId ?? throw new InvalidDataException(), "D");
+            var match = turns.EnumerateArray().SingleOrDefault(t => t.GetProperty("id").GetGuid() == id);
+            return match.ValueKind == JsonValueKind.Object ? match.GetProperty(TurnField(collection)) : default;
+        }
         if (sessionId is null)
-            return document.TryGetProperty(collection == CodexThreadHistoryCollection.Turns ? "turns" : "inheritedRealtimeCarryover", out var top)
+            return document.TryGetProperty(collection switch
+            {
+                CodexThreadHistoryCollection.Turns => "turns",
+                CodexThreadHistoryCollection.InheritedAgentHistory => "inheritedAgentHistory",
+                _ => "inheritedRealtimeCarryover",
+            }, out var top)
                 ? top : default;
         if (!document.TryGetProperty("realtimeSessions", out var sessions) || sessions.ValueKind != JsonValueKind.Array) return default;
         foreach (var session in sessions.EnumerateArray())
@@ -193,7 +224,7 @@ public sealed partial class CodexSegmentedThreadStorage
         return default;
     }
 
-    private static CodexThreadHistoryIndexEntry[]? BuildHistoryIndex(byte[] bytes)
+    private static CodexThreadHistoryIndexEntry[]? BuildHistoryIndex(byte[] bytes, bool compaction)
     {
         try
         {
@@ -206,6 +237,8 @@ public sealed partial class CodexSegmentedThreadStorage
                 switch (name)
                 {
                     case "turns": AddHistoryArray(ref reader, bytes, CodexThreadHistoryCollection.Turns, result); break;
+                    case "inheritedAgentHistory" when compaction:
+                        AddHistoryArray(ref reader, bytes, CodexThreadHistoryCollection.InheritedAgentHistory, result); break;
                     case "inheritedRealtimeCarryover":
                         AddHistoryArray(ref reader, bytes, CodexThreadHistoryCollection.InheritedRealtimeCarryover, result); break;
                     case "realtimeSessions": IndexRealtimeSessions(ref reader, bytes, result); break;
@@ -300,7 +333,7 @@ public sealed partial class CodexSegmentedThreadStorage
         }
         if (reader.TokenType != JsonTokenType.EndArray) throw new InvalidDataException("Incomplete native history collection.");
         Flush();
-        if (count != 0) result.Add(new(collection, null, count, blocks.ToArray()));
+        if (count != 0 || collection == CodexThreadHistoryCollection.InheritedAgentHistory) result.Add(new(collection, null, count, blocks.ToArray()));
 
         void Flush()
         {
@@ -310,15 +343,16 @@ public sealed partial class CodexSegmentedThreadStorage
         }
     }
 
-    private static void ValidateHistoryIndex(JsonElement raw, CodexThreadHistoryIndexEntry[] index, int documentLength)
+    private static void ValidateHistoryIndex(JsonElement raw, CodexThreadHistoryIndexEntry[] index, int documentLength, bool nested = false)
     {
         if (index.Length > MaximumIndexEntries) throw new InvalidDataException("Native history index exceeds its bound.");
         var keys = new HashSet<(CodexThreadHistoryCollection, string?)>();
         var ranges = new List<CodexThreadHistoryBlock>();
         foreach (var entry in index)
         {
-            if (entry is null || !ValidCollection(entry.Collection, entry.SessionId) || !keys.Add((entry.Collection, entry.SessionId)) ||
-                entry.Count <= 0 || entry.Blocks is not { Length: > 0 and <= MaximumIndexEntries })
+            if (entry is null || IsTurnCollection(entry.Collection) != nested || !ValidCollection(entry.Collection, entry.SessionId) || !keys.Add((entry.Collection, entry.SessionId)) ||
+                entry.Count < 0 || entry.Blocks is not { Length: <= MaximumIndexEntries } ||
+                (entry.Count == 0 && entry.Collection != CodexThreadHistoryCollection.InheritedAgentHistory))
                 throw new InvalidDataException("Invalid native history index entry.");
             var count = 0;
             var end = 0;

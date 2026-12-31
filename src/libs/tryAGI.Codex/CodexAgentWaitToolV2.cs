@@ -161,7 +161,8 @@ public sealed class CodexAgentWaitToolV2
     private static bool TryTimeout(string input, out long? requested)
     {
         requested = null;
-        using var args = JsonDocument.Parse(input);
+        using var args = CodexAgentToolArguments.Read(input);
+        if (args is null) return false;
         if (args.RootElement.ValueKind != JsonValueKind.Object) return false;
         var seen = false;
         foreach (var property in args.RootElement.EnumerateObject())

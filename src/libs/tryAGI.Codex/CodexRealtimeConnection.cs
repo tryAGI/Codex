@@ -106,7 +106,8 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
         => ConnectAsync(uri, auth.AccessToken, auth.AccountId, options, ct, protocol, chatGptCall);
 
     internal static async Task<CodexRealtimeConnection> ConnectAsync(Uri uri, string accessToken, string? accountId, CodexEndpointOptions options,
-        CancellationToken ct, string protocol = "v3", bool chatGptCall = true, CodexRealtimeSessionOptions? session = null)
+        CancellationToken ct, string protocol = "v3", bool chatGptCall = true, CodexRealtimeSessionOptions? session = null,
+        CodexProviderNetworkPolicy.PolicyHandler? policy = null)
     {
         var socket = new ClientWebSocket();
         socket.Options.CollectHttpResponseDetails = true;
@@ -122,6 +123,9 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
         try
         {
             using var activity = CodexClient.ActivitySource.StartActivity("codex.realtime.sideband.connect");
+            if (policy is not null)
+                return await ConnectBoundAsync(socket, uri, options.MaximumMessageBytes, protocol, chatGptCall,
+                    policy, deadline.Token).ConfigureAwait(false);
             await socket.ConnectAsync(uri, deadline.Token).ConfigureAwait(false);
             // V3 session configuration is already in the HTTP call creation. Do not reset it here.
             return new(socket, options.MaximumMessageBytes, protocol, chatGptCall);
@@ -134,6 +138,42 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
             throw HandshakeFailure(status, requestId, failure);
         }
         catch { socket.Dispose(); throw; }
+    }
+
+    private HttpMessageInvoker? ownedTransport;
+    private CancellationTokenRegistration networkRegistration;
+
+    internal static async Task<CodexRealtimeConnection> ConnectBoundAsync(ClientWebSocket socket, Uri uri,
+        int maximumBytes, string protocol, bool chatGptCall, CodexProviderNetworkPolicy.PolicyHandler policy,
+        CancellationToken ct)
+    {
+        var transport = policy.SocketTransport ?? throw new PlatformNotSupportedException("Policy has no socket transport.");
+        using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct, policy.Revocation);
+        opening.Token.ThrowIfCancellationRequested();
+        var invoker = new HttpMessageInvoker(transport());
+        CancellationTokenRegistration registration = default;
+        try
+        {
+            await socket.ConnectAsync(uri, invoker, opening.Token).ConfigureAwait(false);
+            registration = policy.Revocation.Register(static state =>
+            {
+                if (state is ClientWebSocket active) active.Abort();
+            }, socket);
+            opening.Token.ThrowIfCancellationRequested();
+            return new CodexRealtimeConnection(socket, maximumBytes, protocol, chatGptCall)
+            {
+                ownedTransport = invoker,
+                networkRegistration = registration,
+            };
+        }
+        catch
+        {
+            registration.Dispose();
+            invoker.Dispose();
+            if (policy.Revocation.IsCancellationRequested)
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.NetworkPolicyRevoked);
+            throw;
+        }
     }
 
     internal async Task InitializeDirectSessionAsync(CodexRealtimeSessionOptions session, TimeSpan timeout, bool legacyOAuthGa, CancellationToken ct)
@@ -781,9 +821,17 @@ public sealed class CodexRealtimeConnection : IAsyncDisposable
             Volatile.Write(ref disposed, 1);
         }
         // Do not hold the admission lock while cancellation runs user callbacks.
-        lifetime.Cancel();
-        socket.Abort();
-        socket.Dispose();
+        networkRegistration.Dispose();
+        try { lifetime.Cancel(); }
+        finally
+        {
+            try { socket.Abort(); }
+            finally
+            {
+                try { socket.Dispose(); }
+                finally { ownedTransport?.Dispose(); }
+            }
+        }
         // A pending reader/writer can still observe the cancelled token/gate. Do not dispose those under it.
         return ValueTask.CompletedTask;
     }

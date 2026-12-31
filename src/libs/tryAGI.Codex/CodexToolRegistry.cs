@@ -42,19 +42,25 @@ public sealed record CodexToolIdentity
 /// <summary>One function/custom tool definition and its host-selected exposure.</summary>
 public sealed record CodexRegisteredTool(
     CodexToolIdentity Identity, JsonElement Definition, CodexToolExposure Exposure,
-    string? NamespaceDescription = null, string? SearchText = null);
+    string? NamespaceDescription = null, string? SearchText = null)
+{
+    /// <summary>Host identity of an original namespace spec. Its members form one search document.
+    /// Leave null for individually indexed functions, including separate MCP registrations.</summary>
+    public string? SearchGroup { get; init; }
+}
 
 /// <summary>Immutable catalog of host-registered tools. Searching it never executes a tool,
 /// installs a plugin, or grants approval. Pass explicitly selected model specs to CodexAgent;
 /// the execution callback remains responsible for authorization.</summary>
-public sealed class CodexToolRegistry
+public sealed partial class CodexToolRegistry
 {
     /// <summary>Default result limit from the pinned Rust tool_search contract.</summary>
     public const int DefaultSearchLimit = 8;
 
     private readonly Dictionary<CodexToolIdentity, CodexRegisteredTool> tools = [];
 
-    private readonly Lazy<(CodexRegisteredTool Item, string[] Words)[]> searchIndex;
+    private readonly Lazy<SearchDocument[]> searchIndex;
+    private readonly bool modelOnly;
 
     private readonly ResolvedToolPrefixes? prefixes;
 
@@ -65,7 +71,14 @@ public sealed class CodexToolRegistry
     /// <summary>Snapshot host-selected indirect guidance alongside the immutable catalog.
     /// Guidance affects only search headers and flat Code Mode descriptions.</summary>
     public CodexToolRegistry(IEnumerable<CodexRegisteredTool> registrations, CodexIndirectToolPrefixes? guidance)
+        : this(registrations, guidance, false) { }
+
+    /// <summary>In Code Mode-only sessions, restrict top-level tools and discovery to
+    /// model-only registrations. Nested tools remain subject to their own admission policy.</summary>
+    public CodexToolRegistry(IEnumerable<CodexRegisteredTool> registrations, CodexIndirectToolPrefixes? guidance,
+        bool codeModeOnly)
     {
+        modelOnly = codeModeOnly;
         ArgumentNullException.ThrowIfNull(registrations);
         foreach (var item in registrations)
         {
@@ -82,8 +95,8 @@ public sealed class CodexToolRegistry
         prefixes = guidance is null ? null : new ResolvedToolPrefixes(guidance, tools);
         // Use one immutable corpus for model and nested searches. Visibility
         // affects selection, not term frequencies or average document length.
-        searchIndex = new(() => tools.Values.Where(item => IsDeferred(item.Exposure))
-            .Select(item => (item, Tokenize(item.SearchText ?? SearchText(item)).ToArray())).ToArray());
+        var documents = GroupDocuments();
+        searchIndex = new(() => documents.Select(CreateDocument).ToArray());
     }
 
     /// <summary>All registrations in host-supplied order, including hidden tools.</summary>
@@ -96,12 +109,13 @@ public sealed class CodexToolRegistry
         var selected = new HashSet<CodexToolIdentity>();
         foreach (var identity in selectedDeferred ?? [])
         {
-            if (!tools.TryGetValue(identity, out var item) || !IsDeferred(item.Exposure))
+            if (!tools.TryGetValue(identity, out var item) || !IsDeferred(item.Exposure) ||
+                (modelOnly && item.Exposure != CodexToolExposure.DeferredModelOnly))
                 throw new ArgumentException("Selected tool is not a registered deferred tool.", nameof(selectedDeferred));
             selected.Add(identity);
         }
         var result = BuildSpecs(tools.Values.Where(item =>
-            item.Exposure is CodexToolExposure.Direct or CodexToolExposure.DirectModelOnly ||
+            item.Exposure == CodexToolExposure.DirectModelOnly || (!modelOnly && item.Exposure == CodexToolExposure.Direct) ||
             selected.Contains(item.Identity)), search: false);
         // Reuse the exact local-call identity checks enforced by CodexAgent.
         _ = CodexToolCalls.Advertised(result, allowCustom: true);
@@ -112,38 +126,7 @@ public sealed class CodexToolRegistry
     /// entries when searching for nested Code Mode. Search results are not execution receipts.</summary>
     public IReadOnlyList<CodexRegisteredTool> Search(string query, int limit = DefaultSearchLimit, bool codeMode = false)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(query);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
-        // bm25 2.3.2 traverses every query index, including repeated tokens.
-        var terms = Tokenize(query).GroupBy(term => term, StringComparer.Ordinal)
-            .Select(group => (Word: group.Key, Count: group.Count())).ToArray();
-        var candidates = searchIndex.Value;
-        if (terms.Length == 0 || candidates.Length == 0) return [];
-        var averageLength = (float)candidates.Average(x => x.Words.Length);
-        if (averageLength == 0) return [];
-        var weights = terms.Select(term =>
-        {
-            var frequency = candidates.Count(x => x.Words.Contains(term.Word, StringComparer.Ordinal));
-            return MathF.Log(1f + (candidates.Length - frequency + 0.5f) / (frequency + 0.5f));
-        }).ToArray();
-        var ranked = candidates.Select(candidate =>
-        {
-            var score = 0f;
-            for (var i = 0; i < terms.Length; i++)
-            {
-                var frequency = candidate.Words.Count(word => word == terms[i].Word);
-                if (frequency == 0) continue;
-                var value = frequency * 2.2f /
-                    (frequency + 1.2f * (0.25f + 0.75f * (candidate.Words.Length / averageLength)));
-                score += weights[i] * value * terms[i].Count;
-            }
-            return (candidate.Item, Score: score);
-        }).Where(x => x.Score > 0 && (!codeMode || x.Item.Exposure == CodexToolExposure.Deferred))
-            .OrderByDescending(x => x.Score)
-            .ThenBy(x => x.Item.Identity.Namespace, StringComparer.Ordinal)
-            .ThenBy(x => x.Item.Identity.Name, StringComparer.Ordinal)
-            .Take(limit).Select(x => x.Item);
-        return codeMode && prefixes is not null ? ranked.Select(prefixes.Flat).ToArray() : ranked.ToArray();
+        return SearchCore(query, limit, codeMode, null);
     }
 
     /// <summary>Produces Rust-shaped loadable namespace specs with deferred loading and
@@ -161,7 +144,9 @@ public sealed class CodexToolRegistry
 
     // Rust tools/src/tool_search.rs builds text before wrapping top-level tools
     // in "functions". Do not index serialized flags, outputs or grammar bodies.
-    internal static string SearchText(CodexRegisteredTool item)
+    internal static string SearchText(CodexRegisteredTool item) => SearchText(item, true);
+
+    private static string SearchText(CodexRegisteredTool item, bool includeNamespace)
     {
         var parts = new List<string>();
         void Add(string? value)
@@ -188,7 +173,7 @@ public sealed class CodexToolRegistry
             }
         }
 
-        if (item.Identity.Namespace != "functions")
+        if (includeNamespace && item.Identity.Namespace != "functions")
         {
             Add(item.Identity.Namespace);
             Add(item.NamespaceDescription);
@@ -209,22 +194,7 @@ public sealed class CodexToolRegistry
         return string.Join(" ", parts);
     }
 
-    private static IEnumerable<string> Tokenize(string value)
-    {
-        var start = -1;
-        for (var i = 0; i <= value.Length; i++)
-        {
-            if (i < value.Length && char.IsLetterOrDigit(value[i]))
-            {
-                if (start < 0) start = i;
-            }
-            else if (start >= 0)
-            {
-                yield return value[start..i].ToLowerInvariant();
-                start = -1;
-            }
-        }
-    }
+    private static IEnumerable<string> Tokenize(string value) => CodexToolSearchEnglish.Tokenize(value);
 
     private IReadOnlyList<JsonElement> BuildSpecs(IEnumerable<CodexRegisteredTool> entries, bool search)
     {

@@ -7,6 +7,7 @@ on:
     branches:
       - main
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -32,3 +33,13 @@ jobs:
 
       - name: Run the native probe
         run: '"$RUNNER_TEMP/aot/tryAGI.Codex.AotTests"'
+
+      - name: Record the executed Linux NativeAOT probe
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > aot-revision.txt
+          sha256sum "$RUNNER_TEMP/aot/tryAGI.Codex.AotTests" >> aot-revision.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-native-aot-${{ github.run_attempt }}
+          path: aot-revision.txt
+          if-no-files-found: error

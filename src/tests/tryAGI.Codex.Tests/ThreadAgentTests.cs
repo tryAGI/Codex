@@ -1245,6 +1245,76 @@ public sealed class ThreadAgentTests
         finally { await deadline.CancelAsync(); }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RejectedVoicePromptLeavesNoAcceptedInputAndCarriesTailOnce(bool interrupt)
+    {
+        var (storage, store, thread, auth, budget, server) = await Setup();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var ct = deadline.Token;
+        var entered = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var runtime = new CodexHookRuntime((_, _) => ValueTask.FromResult(true), async (invocation, token) =>
+        {
+            Interlocked.Increment(ref calls);
+            entered.TrySetResult(invocation.Payload.GetProperty("prompt").GetString());
+            if (interrupt) await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return new CodexHookExecutionResult(0, Json("""{"continue":false}"""));
+        }, (_, _, _) => Task.CompletedTask);
+        var declaration = new CodexHookCandidate("reject", new("reject", "UserPromptSubmit", "command",
+            "/hooks/config.json", "project", "trusted", 0), "declaration", IsManaged: true);
+        await using var hooks = new CodexThreadHooks(runtime, CodexHookConfiguration.Resolve([declaration], []),
+            new("account", "connection", thread.Id.ToString(), "policy-1"), "/repo");
+        var agent = new CodexThreadAgent(store, auth, budget,
+            clientFactory: (credentials, observer) => new(credentials, handler: server.Handler(), usageObserver: observer))
+            { Hooks = _ => hooks };
+        thread = await store.CreateRealtimeSessionAsync(thread.Id, thread.Revision, "voice", "rtc_call", "v3", "voice-owner", ct);
+        using var client = new CodexClient(auth);
+        var incoming = Channel.CreateUnbounded<string>();
+        var outgoing = Channel.CreateUnbounded<string>();
+        var controller = new CodexRealtimeSessionController(store, thread.Id, "voice", "voice-owner",
+            (request, cancel) => client.AttachExistingRealtimeCallAsync(request.CallId,
+                new CodexRealtimeAttachmentStream(incoming.Reader, outgoing.Writer), request.Protocol, request.StartBefore, cancel));
+        var rpc = new CodexThreadRpc(store, _ => Task.FromResult<IReadOnlyList<CodexThreadDocument>>([]),
+            Json("{}"), (_, _, _) => throw new InvalidOperationException("Unexpected executor."), (_, _) => Task.CompletedTask);
+        await using var coordinator = new CodexRealtimeCoordinator(store, agent, rpc, controller,
+            thread.Id, "voice", "voice-owner", "account", _ => Options(thread.Id, Guid.NewGuid()), NoTools);
+        Assert.Equal(CodexRealtimeLifecycleStatus.Attached, await coordinator.AttachAsync(ct));
+        var pump = coordinator.RunAsync(ct: ct);
+        await incoming.Writer.WriteAsync("""{"type":"input_transcript.added","item":{"text":"text from realtime"}}""", ct);
+        await incoming.Writer.WriteAsync("""{"type":"delegation.created","item":{"id":"handoff_inbound","type":"delegation","target":"client","content":[{"type":"input_text","text":"text from realtime"}]}}""", ct);
+        var prompt = await entered.Task.WaitAsync(ct);
+        Assert.Contains("text from realtime", prompt);
+        if (interrupt) coordinator.InterruptReasoning();
+        while (true)
+        {
+            var latest = await store.ReadAsync(thread.Id, ct);
+            Assert.Empty(latest.Turns);
+            if (latest.RealtimeSessions?.Single().HandoffAdmissions is { Length: > 0 } decisions)
+            {
+                Assert.Equal("rejected", Assert.Single(decisions).State);
+                break;
+            }
+            if (pump.IsCompleted) throw new InvalidOperationException("Unexpected pump exit.", pump.Exception);
+            await Task.Delay(10, ct);
+        }
+        Assert.Equal(CodexRealtimeLifecycleStatus.Ended, await coordinator.EndAsync(Guid.NewGuid(), ct: ct));
+        await pump.WaitAsync(ct);
+        var reopened = await new CodexThreadStore(storage, "account").ReadAsync(thread.Id, ct);
+        Assert.Empty(reopened.Turns);
+        Assert.Empty(server.Requests);
+        Assert.Equal(1, calls);
+        var history = Assert.Single(reopened.RealtimeSessions ?? []).History;
+        Assert.NotNull(history);
+        Assert.Equal("rejected", Assert.Single(history.Handoffs).State);
+        var tail = Assert.Single(history.Carryover);
+        Assert.Equal("sessionEnd", tail.Reason);
+        Assert.Contains("user: text from realtime", tail.Input.GetProperty("content").GetString());
+        Assert.Single(CodexThreadStore.RealtimeCarryoverBeforeTurn(reopened, 0));
+    }
+
     [Fact]
     public async Task NativeCoordinatorKeepsAudioAndControlLiveDuringToolAndContinuesSameThread()
     {

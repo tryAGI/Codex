@@ -44,6 +44,59 @@ public sealed class CodexRuntimeFeatureRegistry
     private Dictionary<string, bool> runtime = new(StringComparer.Ordinal);
     private long generation;
 
+    internal static bool ValidRequirements(JsonElement flags)
+    {
+        if (flags.ValueKind != JsonValueKind.Object) return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in flags.EnumerateObject())
+            if (!seen.Add(CodexConfigurationResolver.FeatureName(item.Name)) || seen.Count > 512 || string.IsNullOrWhiteSpace(item.Name) ||
+                item.Name.Length > 128 || item.Name.Any(char.IsControl) ||
+                item.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+        return true;
+    }
+
+    internal bool RecognizesConfiguration(JsonElement flags, bool locked)
+    {
+        if (flags.ValueKind != JsonValueKind.Object) return false;
+        lock (gate)
+        {
+            foreach (var item in flags.EnumerateObject())
+            {
+                var key = CodexConfigurationResolver.FeatureName(item.Name);
+                if (key == "collaboration_modes" && item.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    continue;
+                if (!byName.ContainsKey(key)) return false;
+                var value = item.Value;
+                if (value.ValueKind == JsonValueKind.Object &&
+                    (value.EnumerateObject().Count() != 1 ||
+                        !value.TryGetProperty(CodexConfigurationResolver.Toggle(key), out value))) return false;
+                if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+                if (policy.Required.TryGetValue(key, out var required))
+                {
+                    if (locked && required != value.GetBoolean()) return false;
+                }
+                else if (locked || !policy.Configured.TryGetValue(key, out var configured) ||
+                    configured != value.GetBoolean()) return false;
+            }
+            return true;
+        }
+    }
+
+    internal bool Enforces(JsonElement flags)
+    {
+        if (!ValidRequirements(flags)) return false;
+        lock (gate)
+        {
+            foreach (var item in flags.EnumerateObject())
+            {
+                var key = CodexConfigurationResolver.FeatureName(item.Name);
+                if (!byName.ContainsKey(key) || !policy.Required.TryGetValue(key, out var required) ||
+                    required != item.Value.GetBoolean()) return false;
+            }
+            return true;
+        }
+    }
+
     /// <summary>Creates a process registry from host-registered native consumers and their initial verified policy.</summary>
     public CodexRuntimeFeatureRegistry(IEnumerable<CodexRuntimeFeatureRegistration> registrations, CodexRuntimeFeaturePolicy initialPolicy)
     {
@@ -88,17 +141,18 @@ public sealed class CodexRuntimeFeatureRegistry
             ReadConfiguredFeatures(CodexConfigurationResolver.Resolve(new(snapshot.Revision, legacy)).Config);
         if (snapshot.Requirements is { } requirements && requirements.TryGetProperty("feature_requirements", out var managed))
         {
-            if (managed.ValueKind != JsonValueKind.Object)
+            if (!ValidRequirements(managed))
                 throw new CodexConfigurationWriteException(CodexConfigurationWriteFailure.ConfigValidationError);
             foreach (var item in managed.EnumerateObject())
             {
-                if (!byName.ContainsKey(item.Name)) continue;
+                var key = CodexConfigurationResolver.FeatureName(item.Name);
+                if (!byName.ContainsKey(key)) continue;
                 if (item.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                     throw new CodexConfigurationWriteException(CodexConfigurationWriteFailure.ConfigValidationError);
                 var enabled = item.Value.GetBoolean();
-                if (required.TryGetValue(item.Name, out var prior) && prior != enabled)
+                if (required.TryGetValue(key, out var prior) && prior != enabled)
                     throw new CodexConfigurationWriteException(CodexConfigurationWriteFailure.ConfigRequirementReadonly);
-                required[item.Name] = enabled;
+                required[key] = enabled;
             }
         }
 

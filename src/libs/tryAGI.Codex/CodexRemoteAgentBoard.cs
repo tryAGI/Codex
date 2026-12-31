@@ -28,6 +28,16 @@ public sealed class CodexBoardCredential
 public sealed record CodexBoardAdmission(string AccountId, Guid Root, Guid Caller, string Path,
     string GraphRevision, string Operation, JsonElement Parameters)
 {
+    internal async ValueTask RequireCurrentAsync(CodexThreadStore store, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var tree = await store.ReadAgentIdentitiesAsync(Root, ct).ConfigureAwait(false);
+        if (tree.Graph.AccountId != AccountId || tree.Graph.Revision != GraphRevision ||
+            tree.GetActive(Caller).Path != Path)
+            throw new UnauthorizedAccessException("Board membership changed during the operation.");
+        ct.ThrowIfCancellationRequested();
+    }
+
     /// <inheritdoc />
     public override string ToString() => "Board admission [redacted]";
 }
@@ -78,7 +88,7 @@ public sealed class CodexRemoteAgentBoard : IDisposable
         lifetime = shutdown.Token;
     }
 
-    private async Task AdmitAsync(string operation, JsonElement parameters, bool admin, CancellationToken ct,
+    private async Task<CodexBoardAdmission> AdmitAsync(string operation, JsonElement parameters, bool admin, CancellationToken ct,
         CodexAgentIdentityDirectory? snapshot = null)
     {
         ct.ThrowIfCancellationRequested();
@@ -88,7 +98,8 @@ public sealed class CodexRemoteAgentBoard : IDisposable
         var admission = new CodexBoardAdmission(directory.Graph.AccountId, root, caller, actor.Path,
             directory.Graph.Revision, operation, parameters);
         if (!await authorize(admission, ct).ConfigureAwait(false)) throw new UnauthorizedAccessException();
-        ct.ThrowIfCancellationRequested();
+        await admission.RequireCurrentAsync(store, ct).ConfigureAwait(false);
+        return admission;
     }
 
     /// <summary>Send one typed service operation with host-prepared wire parameters.
@@ -130,9 +141,11 @@ public sealed class CodexRemoteAgentBoard : IDisposable
         using var deadline = Deadline(cancellationToken);
         using var request = Request(HttpMethod.Post, "call", body);
         using var snapshot = JsonDocument.Parse(args.ToJsonString());
-        await AdmitAsync(method, snapshot.RootElement.Clone(), false, deadline.Token).ConfigureAwait(false);
+        var admission = await AdmitAsync(method, snapshot.RootElement.Clone(), false, deadline.Token).ConfigureAwait(false);
         using var response = await SendAsync(request, deadline.Token).ConfigureAwait(false);
-        return await DecodeAsync(response, deadline.Token).ConfigureAwait(false);
+        var result = await DecodeAsync(response, deadline.Token).ConfigureAwait(false);
+        await admission.RequireCurrentAsync(store, deadline.Token).ConfigureAwait(false);
+        return result;
     }
 
     /// <summary>Create the board for this root and reject a foreign service identity.</summary>
@@ -173,9 +186,10 @@ public sealed class CodexRemoteAgentBoard : IDisposable
         var body = new JsonObject { ["members"] = paths };
         using var request = Request(HttpMethod.Post, "members", body);
         using var snapshot = JsonDocument.Parse(body.ToJsonString());
-        await AdmitAsync("register_members", snapshot.RootElement.Clone(), true, deadline.Token, tree).ConfigureAwait(false);
+        var admission = await AdmitAsync("register_members", snapshot.RootElement.Clone(), true, deadline.Token, tree).ConfigureAwait(false);
         using var response = await SendAsync(request, deadline.Token).ConfigureAwait(false);
         var token = await DecodeAsync(response, deadline.Token).ConfigureAwait(false);
+        await admission.RequireCurrentAsync(store, deadline.Token).ConfigureAwait(false);
         return token.ValueKind == JsonValueKind.String && token.GetString() is { } value
             ? new CodexBoardCredential(value) : throw new CodexProtocolException("Missing board credential.");
     }

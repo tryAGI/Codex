@@ -635,6 +635,7 @@ public sealed partial class CodexThreadRpc
     private static JsonObject[] Items(CodexStoredTurn turn, List<long>? revisions = null)
     {
         var result = new List<JsonObject>(); var index = 0; var userIndex = 0;
+        var review = turn.TurnTrigger?.StartsWith(CodexInlineReviewAdapter.Prefix, StringComparison.Ordinal) == true;
         var native = turn.NativeBackingArtifacts ?? [];
         var separate = native.Where(a => !CodexThreadStore.IsNativeMcpArtifact(a)).ToArray();
         var overrides = native.Where(CodexThreadStore.IsNativeMcpArtifact).ToDictionary(a => a.ItemId, StringComparer.Ordinal);
@@ -686,7 +687,10 @@ public sealed partial class CodexThreadRpc
                     content.Add((JsonNode)new JsonObject { ["type"] = "text", ["text"] = c.GetString(), ["text_elements"] = new JsonArray() });
                 var clientId = turn.ClientUserMessageIds is { } clients && userIndex < clients.Length ? clients[userIndex] : null;
                 userIndex++;
-                result.Add(new JsonObject { ["id"] = id, ["type"] = "userMessage", ["content"] = content, ["clientId"] = clientId });
+                if (review && userIndex == 1)
+                    result.Add(new JsonObject { ["id"] = id, ["type"] = "enteredReviewMode",
+                        ["review"] = CodexReviewPresentation.Hint((string?)content.FirstOrDefault()?["text"]) });
+                else result.Add(new JsonObject { ["id"] = id, ["type"] = "userMessage", ["content"] = content, ["clientId"] = clientId });
             }
             else if (type is "message" or null && role == "assistant")
             {
@@ -727,6 +731,13 @@ public sealed partial class CodexThreadRpc
             }
         }
         while (nativeIndex < separate.Length) AddArtifact(separate[nativeIndex++]);
+        if (review && turn.Status != "inProgress")
+        {
+            var answer = result.LastOrDefault(item => (string?)item["type"] == "agentMessage");
+            result.Add(new JsonObject { ["id"] = turn.Id + ":review-end", ["type"] = "exitedReviewMode",
+                ["review"] = turn.Status == "completed" ? CodexReviewPresentation.Render((string?)answer?["text"]) : turn.Status });
+            revisions?.Add(stamps?.End ?? 0);
+        }
         return result.ToArray();
     }
 

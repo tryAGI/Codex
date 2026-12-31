@@ -44,6 +44,8 @@ public sealed partial class CodexMcpClient
         RequireUniqueObject(arguments, "Board arguments");
         var request = Named(name, arguments);
         request["_meta"] = new JsonObject { ["threadId"] = caller, ["sessionId"] = root };
+        if (System.Text.Encoding.UTF8.GetByteCount(request.ToJsonString()) > 512 * 1024)
+            throw new CodexProtocolException("Board request exceeds the size limit.");
         return InvokeAsync("tools/call", "tools", request, cancellationToken);
     }
 }
@@ -83,13 +85,16 @@ public sealed class CodexAgentBoardMcp : IAsyncDisposable
     private static bool Discussion(string? name) => name is "create_channel" or "get_channels" or
         "list_threads" or "search_posts" or "read_thread" or "read_post" or "subscribe" or "unsubscribe" or "post";
 
-    private async ValueTask AdmitAsync(Guid caller, string operation, JsonElement args, CancellationToken ct)
+    private async ValueTask<CodexBoardAdmission> AdmitAsync(Guid caller, string operation, JsonElement args, CancellationToken ct)
     {
         var tree = await store.ReadAgentIdentitiesAsync(root, ct).ConfigureAwait(false);
         var identity = tree.GetActive(caller);
-        if (!await allow(new(tree.Graph.AccountId, root, caller, identity.Path, tree.Graph.Revision, operation, args), ct)
-            .ConfigureAwait(false)) throw new UnauthorizedAccessException("Board operation denied.");
-        ct.ThrowIfCancellationRequested();
+        var admission = new CodexBoardAdmission(tree.Graph.AccountId, root, caller, identity.Path,
+            tree.Graph.Revision, operation, args);
+        if (!await allow(admission, ct).ConfigureAwait(false))
+            throw new UnauthorizedAccessException("Board operation denied.");
+        await admission.RequireCurrentAsync(store, ct).ConfigureAwait(false);
+        return admission;
     }
 
     /// <summary>Bind a host-authenticated caller. The first step refresh is pending even on an existing connection.</summary>
@@ -101,11 +106,12 @@ public sealed class CodexAgentBoardMcp : IAsyncDisposable
         try
         {
             if (members.ContainsKey(caller)) throw new InvalidOperationException("Caller already bound.");
-            await AdmitAsync(caller, "bind", default, ct).ConfigureAwait(false);
+            var admission = await AdmitAsync(caller, "bind", default, ct).ConfigureAwait(false);
             if (client.State == CodexMcpState.Created)
                 await client.InitializeAsync("tryAGI.Codex", "1", ct).ConfigureAwait(false);
             if (client.State != CodexMcpState.Ready) throw new InvalidOperationException("Board connection unavailable.");
             ct.ThrowIfCancellationRequested();
+            await admission.RequireCurrentAsync(store, ct).ConfigureAwait(false);
             var binding = new Binding(this, caller);
             members.Add(caller, binding);
             return binding;
@@ -143,9 +149,12 @@ public sealed class CodexAgentBoardMcp : IAsyncDisposable
             await owner.serial.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                await owner.AdmitAsync(caller, "tools/list", default, ct).ConfigureAwait(false);
+                var admission = await owner.AdmitAsync(caller, "tools/list", default, ct).ConfigureAwait(false);
                 if (catalog is { } current && !RefreshPending) return current;
                 var all = await owner.client.RefreshToolsAsync(cancellationToken: ct).ConfigureAwait(false);
+                await admission.RequireCurrentAsync(owner.store, ct).ConfigureAwait(false);
+                if (all.Revision != owner.client.ToolListRevision || !owner.client.IsToolCatalogCurrent)
+                    throw new CodexProtocolException("Board catalog changed during discovery.");
                 var tools = all.Tools.Where(t => Discussion(CodexRealtimeProtocol.Text(t, "name"))).ToArray();
                 ct.ThrowIfCancellationRequested();
                 var result = all with { Tools = Array.AsReadOnly(tools) };
@@ -155,8 +164,57 @@ public sealed class CodexAgentBoardMcp : IAsyncDisposable
             finally { owner.serial.Release(); }
         }
 
+        internal async Task<(CodexResponseOptions Options, CodexMcpToolCatalog Catalog)> AttachAsync(
+            CodexThreadAgent agent, Guid thread, CodexResponseOptions options, CancellationToken ct)
+        {
+            if (!agent.IsBoundTo(owner.store) || thread != caller)
+                throw new UnauthorizedAccessException("Board binding belongs to another thread or store.");
+            if (CodexToolCalls.Advertised(options.Tools, true).Keys.Any(key => key.Namespace == ServerName))
+                throw new ArgumentException("The board namespace is already in use.", nameof(options));
+            var snapshot = await CatalogForStepAsync(ct).ConfigureAwait(false);
+            if (snapshot.Tools.Count == 0) return (options, snapshot);
+            var definitions = snapshot.Tools.Select(tool => new JsonObject
+            {
+                ["type"] = "function",
+                ["name"] = tool.GetProperty("name").GetString(),
+                ["description"] = CodexRealtimeProtocol.Text(tool, "description") ?? "",
+                ["parameters"] = JsonNode.Parse(tool.GetProperty("inputSchema").GetRawText()),
+            });
+            var group = CodexAgentMessageToolsV2.Wrap(definitions, ServerName);
+            var effective = options with { Tools = [.. options.Tools, .. group] };
+            CodexToolCalls.Advertised(effective.Tools, true);
+            return (effective, snapshot);
+        }
+
+        internal async Task<CodexToolOutput> ExecuteAsync(CodexMcpToolCatalog snapshot, CodexToolCall call,
+            CancellationToken ct)
+        {
+            if (call.Kind != CodexToolCallKind.Function || call.Namespace != ServerName ||
+                System.Text.Encoding.UTF8.GetByteCount(call.Input) > 512 * 1024)
+                throw new CodexProtocolException("Invalid board call.");
+            using var args = JsonDocument.Parse(call.Input);
+            var result = await CallCoreAsync(call.Name, args.RootElement, snapshot, ct).ConfigureAwait(false);
+            if (result.ValueKind != JsonValueKind.Object ||
+                !result.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array ||
+                result.TryGetProperty("isError", out var error) && error.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new CodexProtocolException("Malformed board result.");
+            // Transport metadata may contain private host fields. Only model-facing content leaves this binding.
+            var failed = result.TryGetProperty("isError", out var flag) && flag.GetBoolean();
+            var visible = new JsonObject { ["content"] = JsonNode.Parse(content.GetRawText()), ["isError"] = failed };
+            if (result.TryGetProperty("structuredContent", out var data) && data.ValueKind == JsonValueKind.Object)
+                visible["structuredContent"] = JsonNode.Parse(data.GetRawText());
+            return new CodexToolOutput(visible.ToJsonString())
+            {
+                Outcome = failed ? CodexToolOutcome.CompletedUnsuccessful : CodexToolOutcome.CompletedSuccess,
+            };
+        }
+
         /// <summary>Call only an advertised discussion tool. Identity comes from this binding, never from model input.</summary>
-        public async Task<JsonElement> CallAsync(string name, JsonElement arguments, CancellationToken cancellationToken = default)
+        public Task<JsonElement> CallAsync(string name, JsonElement arguments, CancellationToken cancellationToken = default)
+            => CallCoreAsync(name, arguments, null, cancellationToken);
+
+        private async Task<JsonElement> CallCoreAsync(string name, JsonElement arguments,
+            CodexMcpToolCatalog? expected, CancellationToken cancellationToken)
         {
             if (!Discussion(name) || arguments.ValueKind != JsonValueKind.Object ||
                 arguments.TryGetProperty("_meta", out _) || arguments.TryGetProperty("threadId", out _) ||
@@ -167,13 +225,17 @@ public sealed class CodexAgentBoardMcp : IAsyncDisposable
             await owner.serial.WaitAsync(ct).ConfigureAwait(false);
             try
             {
-                if (RefreshPending || catalog is not { } current ||
+                if (RefreshPending || catalog is not { } current || expected is not null && !ReferenceEquals(expected, current) ||
                     !current.Tools.Any(t => CodexRealtimeProtocol.Text(t, "name") == name))
                     throw new CodexProtocolException("Board tool unavailable for this step.");
                 var snapshot = arguments.Clone();
-                await owner.AdmitAsync(caller, name, snapshot, ct).ConfigureAwait(false);
+                var admission = await owner.AdmitAsync(caller, name, snapshot, ct).ConfigureAwait(false);
                 if (RefreshPending) throw new CodexProtocolException("Board catalog changed during admission.");
-                return await owner.client.CallDiscussionAsync(name, snapshot, owner.root, caller, ct).ConfigureAwait(false);
+                var result = await owner.client.CallDiscussionAsync(name, snapshot, owner.root, caller, ct).ConfigureAwait(false);
+                if (System.Text.Encoding.UTF8.GetByteCount(result.GetRawText()) > 1024 * 1024)
+                    throw new CodexProtocolException("Board response exceeds the size limit.");
+                await admission.RequireCurrentAsync(owner.store, ct).ConfigureAwait(false);
+                return result;
             }
             finally { owner.serial.Release(); }
         }

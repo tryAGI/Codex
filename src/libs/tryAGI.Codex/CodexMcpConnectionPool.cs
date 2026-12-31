@@ -106,6 +106,8 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
         {
             EnsureUsable();
             cancellationToken.ThrowIfCancellationRequested();
+            if (snapshots.ContainsKey((registration.Scope.AccountId, registration.Scope.ConnectionId)))
+                throw new InvalidOperationException("This MCP partition is managed by complete snapshots.");
             if (entries.TryGetValue(registration.Scope, out var previous))
             {
                 if (registration.Revision < previous.Registration.Revision ||
@@ -215,13 +217,56 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
         }
     }
 
+    private long missedStartupNotifications;
+
+    /// <summary>Optional nonblocking enqueue on the host's serialized notification writer.
+    /// Route only to the registration's authenticated account, connection and revision.
+    /// The callback must not wait for startup or invoke pool management synchronously.
+    /// Return false if the recipient retired or its queue is full.</summary>
+    public Func<CodexMcpRegistration, string, System.Text.Json.JsonElement, bool>? SendStartupStatus { get; init; }
+
+    /// <summary>Configured notifications rejected by the host or failed during delivery admission.</summary>
+    public long MissedStartupNotifications => Interlocked.Read(ref missedStartupNotifications);
+
+    private void NotifyStartup(Entry entry, string status, long? start, bool reauthenticate = false)
+    {
+        if (SendStartupStatus is not { } send) return;
+        var scope = entry.Registration.Scope;
+        try
+        {
+            var notification = new CodexAppServerMcpServerStatusUpdatedNotification
+            {
+                ThreadId = scope.ThreadId,
+                EnvironmentId = scope.EnvironmentId,
+                Name = scope.ServerName,
+                Status = status,
+                DurationMs = start is { } timestamp
+                    ? (ulong)System.Diagnostics.Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds : null,
+                Error = status != "failed" ? null : reauthenticate
+                    ? "MCP authentication required." : "MCP startup failed.",
+                FailureReason = reauthenticate ? "reauthenticationRequired" : null,
+            };
+            var payload = System.Text.Json.JsonSerializer.SerializeToElement(notification,
+                CodexAppServerContractsJson.Default.CodexAppServerMcpServerStatusUpdatedNotification);
+            if (send(entry.Registration, "mcpServer/startupStatus/updated", payload)) return;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // Delivery failure cannot change whether the server actually connected.
+        }
+        Interlocked.Increment(ref missedStartupNotifications);
+    }
+
     private async Task StartAsync(Entry entry, TaskCompletionSource<CodexMcpClient> completion)
     {
         CodexMcpClient? client = null;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             if (!await entry.Predecessor.WaitAsync(entry.Token).ConfigureAwait(false))
                 throw new IOException("Previous MCP connection cleanup was not confirmed.");
+            entry.Token.ThrowIfCancellationRequested();
+            NotifyStartup(entry, "starting", null);
             entry.Token.ThrowIfCancellationRequested();
             client = await factory(entry.Registration, entry.Token).ConfigureAwait(false);
             if (client is null)
@@ -240,9 +285,9 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
                     throw new OperationCanceledException("MCP registration retired during startup.", entry.Token);
                 entry.Client = client;
                 entry.RuntimeStatus = CodexMcpRuntimeStatus.Connected;
-                completion.TrySetResult(client);
-                return;
             }
+            NotifyStartup(entry, "ready", started);
+            completion.TrySetResult(client);
         }
         catch (Exception error)
         {
@@ -260,15 +305,17 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
                 entry.RuntimeStatus = error switch
                 {
                     OperationCanceledException => CodexMcpRuntimeStatus.Cancelled,
-                    CodexMcpHttpException { StatusCode: HttpStatusCode.Unauthorized } =>
+                    CodexMcpLoginRequiredException or CodexMcpHttpException { StatusCode: HttpStatusCode.Unauthorized } =>
                         CodexMcpRuntimeStatus.AuthenticationRequired,
                     _ => CodexMcpRuntimeStatus.Failed,
                 };
-                if (error is OperationCanceledException)
-                    completion.TrySetCanceled(entry.Token);
-                else
-                    completion.TrySetException(error);
             }
+            var auth = entry.RuntimeStatus == CodexMcpRuntimeStatus.AuthenticationRequired;
+            NotifyStartup(entry, error is OperationCanceledException ? "cancelled" : "failed", started, auth);
+            if (error is OperationCanceledException)
+                completion.TrySetCanceled(entry.Token);
+            else
+                completion.TrySetException(error);
         }
     }
 
@@ -282,7 +329,9 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
     {
         try
         {
-            entry.Retirement.Cancel();
+            Exception? cancellationFailure = null;
+            try { await entry.Retirement.CancelAsync().ConfigureAwait(false); }
+            catch (AggregateException error) { cancellationFailure = error; }
             // Chain replacements: C cannot open before A closes even when B never opened.
             var predecessorClosed = await entry.Predecessor.ConfigureAwait(false);
             if (entry.Opening is { } opening)
@@ -292,6 +341,10 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
             }
             if (entry.Client is { } client)
                 await CloseOwnedAsync(client).ConfigureAwait(false);
+            if (entry.CatalogStartup is { } discovery)
+                await discovery.ConfigureAwait(false);
+            if (cancellationFailure is not null)
+                throw new IOException("MCP retirement callback failed.", cancellationFailure);
             if (!predecessorClosed || entry.CleanupFailed)
                 throw new IOException("Previous MCP connection cleanup was not confirmed.");
         }
@@ -343,25 +396,30 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
     public ValueTask DisposeAsync()
     {
         Entry[] retiring;
+        Task<bool>[] pending;
         TaskCompletionSource<bool> completion;
         lock (gate)
         {
             if (disposeTask is not null) return new ValueTask(disposeTask);
             disposed = true;
             retiring = entries.Values.ToArray();
+            pending = snapshots.Values.Select(p => p.Retired).ToArray();
+            snapshots.Clear();
             entries.Clear();
             completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
             disposeTask = completion.Task;
         }
-        _ = DisposeCoreAsync(retiring, completion);
+        _ = DisposeCoreAsync(retiring, pending, completion);
         return new ValueTask(completion.Task);
     }
 
-    private async Task DisposeCoreAsync(Entry[] retiring, TaskCompletionSource<bool> completion)
+    private async Task DisposeCoreAsync(Entry[] retiring, Task<bool>[] pending, TaskCompletionSource<bool> completion)
     {
         try
         {
-            await Task.WhenAll(retiring.Select(RetireAsync)).ConfigureAwait(false);
+            var retirement = Task.WhenAll(retiring.Select(RetireAsync));
+            await Task.WhenAll(retirement, Task.WhenAll(pending)).ConfigureAwait(false);
+            if (pending.Any(task => !task.Result)) throw new IOException("MCP refresh cleanup was not confirmed.");
             completion.TrySetResult(true);
         }
         catch (Exception error) { completion.TrySetException(error); }
@@ -375,6 +433,8 @@ public sealed partial class CodexMcpConnectionPool : IAsyncDisposable
         internal CancellationToken Token => Retirement.Token;
         internal Task<CodexMcpClient>? Opening { get; set; }
         internal CodexMcpClient? Client { get; set; }
+        internal long? OptionalStartupAt { get; set; }
+        internal Task<CodexMcpStartupResult>? CatalogStartup { get; set; }
         internal bool CleanupFailed { get; set; }
         internal CodexMcpRuntimeStatus RuntimeStatus { get; set; } = registration.Enabled
             ? CodexMcpRuntimeStatus.NotStarted : CodexMcpRuntimeStatus.Disabled;

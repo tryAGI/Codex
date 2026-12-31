@@ -254,9 +254,9 @@ certify real host persistence, actual reviewer execution or live delivery. Stric
 dispatch fencing, warning notifications and uncertain-publication reconciliation remain #142;
 review runner and real history integration remain #129/#130/#113.
 
-## Descriptor-relative rooted reads (#103)
+## Descriptor-relative filesystem access (#103 and #144)
 
-`CodexMacOsRootedFileSystem` is an opt-in macOS arm64 (12+) read-only RPC capability.
+`CodexMacOsRootedFileSystem` offers a read-only HandleAsync entry point on macOS arm64 (12+).
 The host chooses and authorizes the absolute root, pins its directory descriptor, and
 authorizes each disclosure. The root name is checked against the pinned device/inode
 before admission; caller paths are resolved relative to the anchor in one openat with
@@ -273,8 +273,36 @@ devices/mount/alias topology and authorize the pinned object semantics. This doe
 certify continuous namespace containment after arbitrary renames or concurrent creation
 of hard links. The ordinary CodexFileSystem implementation remains unchanged; hosts
 must explicitly select the rooted capability for that authorization scope. Darwin
-arm64 is the only validated ABI. Rooted mutations, atomic replacement, recursive
-copy/remove and watch registration remain #144; cross-platform and full parity remain #103.
+arm64 read-only results below predate the additional routes.
+
+### Host selection and authority
+
+Choose exactly one filesystem authority per CodexNativeAppServerSession. The connection
+owns its root and registrations. Register only the routes the host is prepared to enforce.
+
+| Host | Opt-in | Required guarantees |
+| --- | --- | --- |
+| Darwin arm64 | RootedFiles | DirectoryLease, RemovalLease, UniqueDirectoryLease and WriteLease separately enable mutations. For writes the host supplies a private empty clone template on the same filesystem. |
+| Linux x64 or arm64 | HandleRootedFiles | openat2 with no symlinks and no mount crossing beneath the pinned root, statx mount IDs, getdents64 and renameat2. No fallback for missing kernel or libc support. |
+| Windows x64 or arm64 | HandleRootedFiles | Local fixed NTFS drive, canonical drive-letter path, private inherited ACLs and protected drive mapping. Handle-relative NT opens reject reparses. No UNC, device paths, short-name aliases or alternate data streams. |
+
+For the latter two hosts, open CodexHandleRootedFileSystem with a connection-bound
+authorizer and exclusive grant provider. EnableHandleMutations defaults to false.
+Keep the selected workspace private throughout each grant. Exclude alias creation,
+external writers, parent renames, policy changes and mount changes. An in-process
+lock alone cannot enforce this against other processes. Refuse the grant if the host
+cannot guarantee these constraints. Allow only the required final paths and private
+staging files. Copy and remove plan the bounded tree before execution. File replacement
+is atomic per file. Cancellation or I/O failure can leave earlier operations committed.
+Inspect uncertain outcomes before retrying.
+
+SendFileChange enables connection-scoped watch and unwatch routes. Feed host
+invalidations into RefreshWatchesAsync. Delivery compares immediate child snapshots,
+coalesces intermediate changes and reauthorizes changed paths. It provides no durable
+event log. A delivery failure removes that registration.
+
+The new mutation routes and Windows and Linux ABIs await platform validation.
+No previous read-only result certifies them.
 
 Actual macOS arm64 / .NET 10 validation: 9 focused rooted filesystem tests passed,
 0 failed, 1 unsupported-platform test skipped. Combined filesystem/watch/search/rooted

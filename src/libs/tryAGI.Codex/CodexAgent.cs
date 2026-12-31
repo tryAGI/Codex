@@ -20,6 +20,8 @@ public sealed record CodexFunctionCall(string Id, string Name, string ArgumentsJ
 /// <param name="ToolCalls">Tool calls executed.</param>
 public sealed record CodexAgentResult(string Text, IReadOnlyList<JsonElement> History, int Requests, int ToolCalls)
 {
+    /// <summary>Untrusted reference metadata separated from the final assistant text.</summary>
+    public CodexMemoryCitation? MemoryCitation { get; init; }
     /// <summary>The run ended from a known tool result or native terminal policy without a final model request.</summary>
     public bool CompletedDirectly { get; init; }
     internal string? DirectNarrationCallId { get; init; }
@@ -32,6 +34,9 @@ public sealed record CodexAgentResult(string Text, IReadOnlyList<JsonElement> Hi
 /// <summary>Bounded native reasoning/tool loop. The host retains responsibility for tool authorization and durable action deduplication.</summary>
 public sealed class CodexAgent(CodexClient client)
 {
+    internal CodexToolDiscovery? NativeDiscovery { get; init; }
+    internal CodexThreadHooks.Turn? TurnHooks { get; init; }
+
     // The native journal may project compacted history and append newly captured
     // world-state fragments; it must never rewrite the original history or call fence.
     internal Func<CodexResponseOptions, List<JsonElement>, CancellationToken, Task<IReadOnlyList<JsonElement>>>? PrepareNativeHistory { get; init; }
@@ -149,6 +154,10 @@ public sealed class CodexAgent(CodexClient client)
         if (maximumRequests is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(maximumRequests));
         if (options.MaximumConcurrentTools is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(options.MaximumConcurrentTools));
         var input = history.Select(x => x.Clone()).ToList();
+        discovery ??= NativeDiscovery;
+        if (discovery is null && input.Any(item => CodexRealtimeProtocol.Text(item, "type") is
+            "tool_search_call" or "tool_search_output"))
+            throw new CodexProtocolException("Tool discovery history requires a matching receipt journal.");
         var seen = ExecutedIds(history, previouslyExecutedCallIds);
         var calls = 0;
         if (discovery is not null)
@@ -163,6 +172,7 @@ public sealed class CodexAgent(CodexClient client)
         for (var request = 1; request <= maximumRequests; request++)
         {
             if (control is not null) options = await control.CaptureAsync(options, input, cancellationToken).ConfigureAwait(false);
+            var requestOrigin = control?.CapturedOrigin ?? CodexNativeRealtimeOrigin.Unknown;
             var requestOptions = request == 1 ? options : options with { RequiredFirstFunction = null };
             var terminalRequest = false;
             if (PrepareNativeRequest is not null)
@@ -178,11 +188,14 @@ public sealed class CodexAgent(CodexClient client)
                 requestOptions = plan.Options;
                 terminalRequest = plan.TerminalRequest;
             }
+            if (TurnHooks is not null)
+                requestOptions = await TurnHooks.BeforeAsync(requestOptions, cancellationToken).ConfigureAwait(false);
             IReadOnlyList<JsonElement>? completedOutput = null;
             bool? endTurn = null;
             CodexResponseDiagnostic? requestDiagnostic = null;
             var wireHistory = PrepareNativeHistory is null ? input :
                 await PrepareNativeHistory(requestOptions, input, cancellationToken).ConfigureAwait(false);
+            if (control is not null) wireHistory = control.TakeVideoInput(requestOptions, wireHistory);
             await foreach (var item in client.StreamResponseAsync(requestOptions, wireHistory, cancellationToken,
                 observeDiagnostics is null ? null : point =>
                 {
@@ -201,9 +214,13 @@ public sealed class CodexAgent(CodexClient client)
             }
             cancellationToken.ThrowIfCancellationRequested();
             var items = completedOutput ?? throw new CodexProtocolException("Completed response has no validated output.");
+            if (TurnHooks is not null)
+                await TurnHooks.AfterAsync(requestOptions.Model, cancellationToken).ConfigureAwait(false);
             var functions = items.Where(x => CodexRealtimeProtocol.Text(x, "type") is "function_call" or "custom_tool_call").ToArray();
             var searches = items.Where(x => CodexRealtimeProtocol.Text(x, "type") == "tool_search_call").ToArray();
-            if (searches.Length != 0 && (discovery is null || terminalRequest || requestOptions.RequiredFirstFunction is not null))
+            if (searches.Length != 0 && (discovery is null || terminalRequest || requestOptions.RequiredFirstFunction is not null ||
+                !requestOptions.Tools.Any(tool => CodexRealtimeProtocol.Text(tool, "type") == "tool_search" &&
+                    CodexRealtimeProtocol.Text(tool, "execution") == "client")))
                 throw new CodexProtocolException("Tool search is unavailable for this request.");
             if (requestOptions.RequiredFirstFunction is { } required &&
                 (functions.Length != 1 || CodexRealtimeProtocol.Text(functions[0], "type") != "function_call" ||
@@ -213,11 +230,20 @@ public sealed class CodexAgent(CodexClient client)
                 throw new CodexProtocolException("Response omitted the exclusive required first function; no action was executed.");
             // Streamed previews are observations. Completion is released only after the whole
             // terminal output reconciles with streamed items; a conflict never completes a preview.
+            if (functions.Length + searches.Length > 16) throw new CodexProtocolException("Response exceeded the tool call limit.");
+            if (searches.Length != 0)
+            {
+                var batchIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var item in searches.Concat(functions))
+                {
+                    if (CodexRealtimeProtocol.Text(item, "call_id") is not { } id || seen.Contains(id) || !batchIds.Add(id))
+                        throw new CodexProtocolException("Repeated discovery or tool identity in response.");
+                }
+            }
             if (observeValidatedItem is not null)
                 foreach (var item in items) await observeValidatedItem(item, cancellationToken).ConfigureAwait(false);
             // Preserve reasoning encrypted_content and complete message/tool items for the next request.
             input.AddRange(items);
-            if (functions.Length + searches.Length > 16) throw new CodexProtocolException("Response exceeded the tool call limit.");
             if (functions.Length == 0)
             {
                 if (searches.Length != 0 && request == maximumRequests)
@@ -235,15 +261,30 @@ public sealed class CodexAgent(CodexClient client)
                     if (request == maximumRequests) throw new CodexAgentRequestLimitException(maximumRequests, calls);
                     continue;
                 }
+                if (TurnHooks is not null && await TurnHooks.ContinueAsync(items, cancellationToken).ConfigureAwait(false))
+                {
+                    if (request == maximumRequests || terminalRequest)
+                        throw new CodexAgentRequestLimitException(maximumRequests, calls);
+                    continue;
+                }
                 if (control is not null && !await control.TryFinishAsync(cancellationToken).ConfigureAwait(false))
                 {
                     if (request == maximumRequests) throw new CodexAgentRequestLimitException(maximumRequests, calls);
                     continue;
                 }
                 var text = new List<string>();
+                var citations = new List<CodexMemoryCitation>();
                 foreach (var item in items.Where(x => CodexRealtimeProtocol.Text(x, "type") == "message"))
-                    if (item.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array)
-                        text.AddRange(content.EnumerateArray().Where(x => CodexRealtimeProtocol.Text(x, "type") == "output_text").Select(x => CodexRealtimeProtocol.Text(x, "text") ?? ""));
+                {
+                    if (!item.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
+                        continue;
+                    var message = string.Concat(content.EnumerateArray()
+                        .Where(x => CodexRealtimeProtocol.Text(x, "type") == "output_text")
+                        .Select(x => CodexRealtimeProtocol.Text(x, "text") ?? ""));
+                    if (CodexMemoryCitation.Extract(message, out var visible) is { } citation)
+                        citations.Add(citation);
+                    text.Add(visible);
+                }
                 var answer = string.Concat(text);
                 // A live host may accept model-decided silence after a validated terminal response.
                 // Stream, item and tool validation above still applies; no incomplete reply is accepted.
@@ -251,7 +292,13 @@ public sealed class CodexAgent(CodexClient client)
                     return FinishLocally(NativeTerminalSummary!(), request);
                 if (string.IsNullOrWhiteSpace(answer) && !allowSilentCompletion)
                     throw new CodexProtocolException("Completed agent response has no text or tool calls.");
-                return new(answer, input, request, calls) { ExecutedCallIds = seen.Order(StringComparer.Ordinal).ToArray() };
+                return new(answer, input, request, calls)
+                {
+                    ExecutedCallIds = seen.Order(StringComparer.Ordinal).ToArray(),
+                    MemoryCitation = citations.Count == 0 ? null : new(
+                        citations.SelectMany(c => c.Entries).ToArray(),
+                        citations.SelectMany(c => c.RolloutIds).Distinct(StringComparer.Ordinal).ToArray()),
+                };
             }
             var terminalBatch = request == maximumRequests && BeginNativeTerminalToolBatch?.Invoke() == true;
             if (request == maximumRequests && !terminalBatch)
@@ -265,7 +312,7 @@ public sealed class CodexAgent(CodexClient client)
                     throw new CodexProtocolException("Tool was not advertised for this exact request.");
                 if (!seen.Add(call.Id)) throw new CodexProtocolException("Repeated tool call ID; refusing to replay an action.");
                 if (seen.Count > 65536) throw new CodexProtocolException("Executed call IDs exceeded the bound.");
-                validated.Add(call);
+                validated.Add(call with { NativeOrigin = requestOrigin });
             }
             // Validate every call against the old visibility before committing the next step.
             List<JsonElement>? searchOutputs = null;

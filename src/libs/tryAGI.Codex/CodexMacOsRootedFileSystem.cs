@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace tryAGI.Codex;
 
-/// <summary>Opt-in, connection-bound read-only filesystem RPC host for macOS arm64.
+/// <summary>Opt-in, connection-bound filesystem RPC host for macOS arm64.
 /// The host chooses and authorizes a stable absolute root, and its directory descriptor
 /// remains pinned for the lifetime of this instance. Each request resolves relative to
 /// that descriptor in one kernel openat with O_NOFOLLOW_ANY; it never reopens a caller
@@ -14,9 +14,9 @@ namespace tryAGI.Codex;
 /// boundary. A replaced root is refused at admission. The host still owns root topology,
 /// mount/alias policy, special-device exclusion, and authorization of each disclosure.
 /// This handler does not certify continuous namespace containment under arbitrary renames
-/// or concurrent hard-link creation. Writes, removes, copies, recursive operations, watches
-/// and other platforms are unsupported; never route them to the unrestricted path handler
-/// as a fallback for a request in this capability.</summary>
+/// or concurrent hard-link creation. HandleAsync is read-only. Separate mutation routes
+/// require exclusive grants. Watches require a host invalidation source. Never fall
+/// back to an unrestricted filesystem handler for a request in this capability.</summary>
 public sealed partial class CodexMacOsRootedFileSystem : IAsyncDisposable
 {
     private const int NoFollowAny = 0x20000000;
@@ -189,7 +189,11 @@ public sealed partial class CodexMacOsRootedFileSystem : IAsyncDisposable
             CodexFileSystemJson.Default.CodexFsReadFile);
     }
 
-    private JsonElement ReadDirectory(SafeFileHandle opened, CancellationToken ct)
+    private JsonElement ReadDirectory(SafeFileHandle opened, CancellationToken ct) =>
+        JsonSerializer.SerializeToElement(new CodexFsDirectory(DirectoryEntries(opened, ct, false)),
+            CodexFileSystemJson.Default.CodexFsDirectory);
+
+    private CodexFsDirectoryEntry[] DirectoryEntries(SafeFileHandle opened, CancellationToken ct, bool strict)
     {
         // fdopendir takes ownership of its descriptor. Use a new directory descriptor,
         // never transfer ownership of the anchor or re-open an absolute path.
@@ -222,20 +226,28 @@ public sealed partial class CodexMacOsRootedFileSystem : IAsyncDisposable
                 Marshal.Copy(IntPtr.Add(pointer, 21), nameBytes, 0, length);
                 string name;
                 try { name = StrictUtf8.GetString(nameBytes); }
-                catch (DecoderFallbackException) { continue; }
-                if (name is "." or ".." || name.Contains('/') || name.Any(char.IsControl)) continue;
+                catch (DecoderFallbackException) when (!strict) { continue; }
+                if (name is "." or "..") continue;
+                if (name.Contains('/') || name.Any(char.IsControl))
+                {
+                    if (strict) throw new IOException("Unsupported rooted entry name.");
+                    continue;
+                }
 
                 // A single-component no-follow fstatat supplies metadata without opening a
                 // potentially special node or resolving a link target. Missing entries may
                 // have been removed since enumeration. No external inode is listed as a file.
                 var stat = StatRelative(descriptor, name);
-                if (stat is not { } value || !Allowed(value)) continue;
+                if (stat is not { } value || !Allowed(value))
+                {
+                    if (strict) throw new UnauthorizedAccessException("Unapproved entry in rooted operation.");
+                    continue;
+                }
                 entries.Add(new(name, value.Kind == CodexFileSystemNative.DirectoryKind,
                     value.Kind == CodexFileSystemNative.Regular));
             }
             ct.ThrowIfCancellationRequested();
-            return JsonSerializer.SerializeToElement(new CodexFsDirectory(entries.ToArray()),
-                CodexFileSystemJson.Default.CodexFsDirectory);
+            return entries.ToArray();
         }
         finally
         {

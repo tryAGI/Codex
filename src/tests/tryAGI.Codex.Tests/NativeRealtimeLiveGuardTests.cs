@@ -8,10 +8,24 @@ internal static class LiveRealtimeLimits
 {
     internal const int MaxPcmBytes = 48_000 * 8;
 
-    internal static void ValidateRouteOptIn(bool direct, bool webRtc)
+    internal static void ValidateRouteOptIn(bool direct, bool webRtc, bool apiMedia = false, bool interrupt = false)
     {
-        if (direct && webRtc)
+        if (direct && webRtc || apiMedia && (direct || webRtc) || interrupt && (direct || webRtc || apiMedia))
             throw new InvalidOperationException("Select exactly one authorized provider probe.");
+    }
+
+    internal static int FirstSpeechFrame(byte[] pcm)
+    {
+        // Find a complete 20 ms block with sustained non-silent input in the authorized fixture.
+        for (var offset = 0; offset <= pcm.Length - 960; offset += 960)
+        {
+            var voiced = 0;
+            for (var i = offset; i < offset + 960; i += 2)
+                if (Math.Abs((int)System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(i, 2))) >= 512)
+                    voiced++;
+            if (voiced >= 48) return offset;
+        }
+        throw new InvalidDataException("No complete voiced PCM block for interruption.");
     }
 
     // A signaling receipt may be lost after dispatch. Only a known call that has not
@@ -113,6 +127,32 @@ internal static class LiveRealtimeLimits
 
 public sealed class NativeRealtimeLiveGuardTests
 {
+    [Fact]
+    public void InterruptionRequiresIndependentAdmissionAndVoicedPcm()
+    {
+        Assert.Throws<InvalidOperationException>(() => LiveRealtimeLimits.ValidateRouteOptIn(true, false, false, true));
+        Assert.Throws<InvalidOperationException>(() => LiveRealtimeLimits.ValidateRouteOptIn(false, true, false, true));
+        Assert.Throws<InvalidOperationException>(() => LiveRealtimeLimits.ValidateRouteOptIn(false, false, true, true));
+        LiveRealtimeLimits.ValidateRouteOptIn(false, false, false, true);
+        var pcm = new byte[1920];
+        Assert.Throws<InvalidDataException>(() => LiveRealtimeLimits.FirstSpeechFrame(pcm));
+        pcm.AsSpan(960).Fill(10);
+        Assert.Equal(960, LiveRealtimeLimits.FirstSpeechFrame(pcm));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ApiMediaCannotShareSubscriptionProbeFlags(bool direct, bool webRtc)
+    {
+        Assert.Throws<InvalidOperationException>(() => LiveRealtimeLimits.ValidateRouteOptIn(direct, webRtc, true));
+    }
+
+    [Fact]
+    public void ApiMediaHasAnIndependentRoute()
+        => LiveRealtimeLimits.ValidateRouteOptIn(false, false, true);
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -33,8 +32,8 @@ public enum CodexCommandStream
 /// <param name="Size">Initial terminal size, if specified.</param>
 /// <param name="SandboxPolicy">Requested sandbox policy, if specified.</param>
 /// <param name="PermissionProfile">Requested permission profile, if specified.</param>
-/// <param name="OutputBytesCap">Maximum bytes retained per stream.</param>
-/// <param name="Timeout">Maximum operation duration.</param>
+/// <param name="OutputBytesCap">Maximum bytes retained per stream. An opted-in process adapter may receive -1 for uncapped streaming.</param>
+/// <param name="Timeout">Maximum operation duration. An opted-in process adapter may receive Timeout.InfiniteTimeSpan.</param>
 public sealed record CodexCommandRequest(Guid ExecutionId, string? ProcessId, string ConnectionId, IReadOnlyList<string> Command,
     string? Cwd, IReadOnlyDictionary<string, string?> Environment, bool Tty, bool StreamStdin,
     bool StreamStdoutStderr, CodexCommandTerminalSize? Size, JsonElement? SandboxPolicy,
@@ -76,6 +75,9 @@ public sealed class CodexCommandExecution : IAsyncDisposable
     private readonly ICodexCommandAdapter adapter;
     private readonly Func<string, JsonElement, CancellationToken, ValueTask> notify;
     private readonly int maximumConcurrentCommands;
+    /// <summary>Static launch constraints only. No authority is granted by discovery.</summary>
+    public CodexSandboxCapabilities SandboxCapabilities => CodexSandboxCapabilities.Describe(adapter, true);
+
     private readonly object gate = new();
     private readonly Dictionary<string, Running> running = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource lifetime = new();
@@ -85,6 +87,7 @@ public sealed class CodexCommandExecution : IAsyncDisposable
     private sealed class Running(CodexCommandRequest request)
     {
         internal CodexCommandRequest Request { get; } = request;
+        internal CodexExecutionControls Controls { get; } = new();
         internal TaskCompletionSource<ICodexCommandSession> Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -125,27 +128,30 @@ public sealed class CodexCommandExecution : IAsyncDisposable
             if (!running.TryGetValue("client:" + control.ProcessId, out entry!)) throw Invalid("Unknown active processId.");
         }
 
-        if (method == "command/exec/write")
+        using (var controlLease = entry.Controls.Enter(cancellationToken))
         {
-            if (!entry.Request.StreamStdin || control.Size is not null) throw Invalid("Stdin streaming is not enabled or fields are invalid.");
-            var data = Decode(control.DeltaBase64);
-            if (data.Length == 0 && !control.CloseStdin) throw Invalid("No stdin data or close requested.");
-            var session = await entry.Ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            await session.WriteAsync(data, control.CloseStdin, cancellationToken).ConfigureAwait(false);
-        }
-        else if (method == "command/exec/resize")
-        {
-            if (!entry.Request.Tty || control.DeltaBase64 is not null || control.CloseStdin || !ValidSize(control.Size))
-                throw Invalid("Resize requires a PTY and valid size.");
-            var session = await entry.Ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            await session.ResizeAsync(control.Size!, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            if (control.Size is not null || control.DeltaBase64 is not null || control.CloseStdin)
-                throw Invalid("Invalid terminate fields.");
-            var session = await entry.Ready.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-            await session.TerminateAsync(cancellationToken).ConfigureAwait(false);
+            if (method == "command/exec/write")
+            {
+                if (!entry.Request.StreamStdin || control.Size is not null) throw Invalid("Stdin streaming is not enabled or fields are invalid.");
+                var data = Decode(control.DeltaBase64);
+                if (data.Length == 0 && !control.CloseStdin) throw Invalid("No stdin data or close requested.");
+                var session = await entry.Ready.Task.WaitAsync(controlLease.Token).ConfigureAwait(false);
+                await session.WriteAsync(data, control.CloseStdin, controlLease.Token).ConfigureAwait(false);
+            }
+            else if (method == "command/exec/resize")
+            {
+                if (!entry.Request.Tty || control.DeltaBase64 is not null || control.CloseStdin || !ValidSize(control.Size))
+                    throw Invalid("Resize requires a PTY and valid size.");
+                var session = await entry.Ready.Task.WaitAsync(controlLease.Token).ConfigureAwait(false);
+                await session.ResizeAsync(control.Size!, controlLease.Token).ConfigureAwait(false);
+            }
+            else
+            {
+                if (control.Size is not null || control.DeltaBase64 is not null || control.CloseStdin)
+                    throw Invalid("Invalid terminate fields.");
+                var session = await entry.Ready.Task.WaitAsync(controlLease.Token).ConfigureAwait(false);
+                await session.TerminateAsync(controlLease.Token).ConfigureAwait(false);
+            }
         }
         return JsonSerializer.SerializeToElement(new CommandEmpty(), CodexCommandJson.Default.CommandEmpty);
     }
@@ -187,7 +193,8 @@ public sealed class CodexCommandExecution : IAsyncDisposable
             {
                 try
                 {
-                    if (session is not null) await session.DisposeAsync().ConfigureAwait(false);
+                    entry.Ready.TrySetCanceled();
+                    await entry.Controls.FinishAsync(session).ConfigureAwait(false);
                 }
                 catch (Exception error)
                 {
@@ -204,7 +211,8 @@ public sealed class CodexCommandExecution : IAsyncDisposable
         }
     }
 
-    internal static CodexCommandRequest Validate(string connectionId, CommandParams input)
+    internal static CodexCommandRequest Validate(string connectionId, CommandParams input,
+        bool allowImmediateExpiration = false)
     {
         if (input.Command is not { Length: > 0 and <= 1024 } || string.IsNullOrWhiteSpace(input.Command[0]) ||
             input.Command.Any(x => x is null || x.Contains('\0')) || input.Command.Sum(x => (long)x.Length) > 131072)
@@ -225,7 +233,8 @@ public sealed class CodexCommandExecution : IAsyncDisposable
             throw Invalid("Conflicting execution bounds.");
         if (input.DisableOutputCap || input.DisableTimeout)
             throw new CodexThreadRpcException(-32010, "Unbounded native execution is not supported by this host.");
-        if (input.OutputBytesCap is < 0 or > 8388608 || input.TimeoutMs is <= 0 or > 300000)
+        if (input.OutputBytesCap is < 0 or > 8388608 || input.TimeoutMs is < 0 or > 300000 ||
+            (!allowImmediateExpiration && input.TimeoutMs == 0))
             throw Invalid("Execution bounds exceed host limits.");
         var env = input.Env ?? new Dictionary<string, string?>();
         if (env.Count > 256 || env.Any(x => string.IsNullOrEmpty(x.Key) || x.Key.Contains('=') ||
@@ -233,7 +242,7 @@ public sealed class CodexCommandExecution : IAsyncDisposable
             env.Sum(x => (long)x.Key.Length + (x.Value?.Length ?? 0)) > 131072)
             throw Invalid("Invalid or oversized environment.");
         return new(Guid.NewGuid(), input.ProcessId, connectionId, Array.AsReadOnly(input.Command), input.Cwd,
-            new ReadOnlyDictionary<string, string?>(env), input.Tty, input.Tty || input.StreamStdin,
+            CodexProcessEnvironment.Capture(env, windows: false), input.Tty, input.Tty || input.StreamStdin,
             input.Tty || input.StreamStdoutStderr, input.Size, input.SandboxPolicy?.Clone(), input.PermissionProfile,
             input.OutputBytesCap ?? 1048576, TimeSpan.FromMilliseconds(input.TimeoutMs ?? 60000));
     }

@@ -405,6 +405,7 @@ public sealed partial class CodexCodeModeSession : IDisposable
         left.Length == right.Length && left.Zip(right).All(pair =>
             pair.First.Identity == pair.Second.Identity && pair.First.Exposure == pair.Second.Exposure &&
             pair.First.NamespaceDescription == pair.Second.NamespaceDescription &&
+            pair.First.SearchGroup == pair.Second.SearchGroup &&
             pair.First.SearchText == pair.Second.SearchText &&
             JsonElement.DeepEquals(pair.First.Definition, pair.Second.Definition));
 

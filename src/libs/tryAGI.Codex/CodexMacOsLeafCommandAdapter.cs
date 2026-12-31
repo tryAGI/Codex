@@ -8,9 +8,13 @@ namespace tryAGI.Codex;
 /// The adapter does not grant arbitrary model-selected paths or claim race-safe external filesystem I/O.</summary>
 /// <param name="WorkspaceRoot">Absolute, canonical, host-approved directory.</param>
 /// <param name="AllowWrites">Whether the exact admitted action may write within the workspace.</param>
-public sealed record CodexMacOsLeafPolicy(string WorkspaceRoot, bool AllowWrites);
+public sealed record CodexMacOsLeafPolicy(string WorkspaceRoot, bool AllowWrites)
+{
+    /// <summary>Approve an isolated terminal for this exact action. Disabled by default.</summary>
+    public bool AllowTerminal { get; init; }
+}
 
-/// <summary>Explicit macOS Seatbelt command adapter for single-process, non-PTY commands.
+/// <summary>Explicit macOS Seatbelt command adapter for single-process commands with optional terminal access.
 /// It launches a fixed system sandbox-exec with a deny-default policy, a cleared environment,
 /// one approved workspace, minimal system runtime access, no direct network, and no fork.
 /// It supports neither unrestricted execution nor general process trees; it is not registered
@@ -105,8 +109,8 @@ public sealed class CodexMacOsLeafCommandAdapter : ICodexCommandAdapter
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsMacOS() || !File.Exists(Launcher))
             throw new PlatformNotSupportedException("The macOS Seatbelt launcher is unavailable.");
-        if (request.Tty || request.Size is not null)
-            throw new PlatformNotSupportedException("The restricted leaf adapter does not support PTY sessions.");
+        if (!request.Tty && request.Size is not null)
+            throw new PlatformNotSupportedException("Terminal dimensions require a PTY session.");
         if (request.SandboxPolicy is not null ||
             request.PermissionProfile is not (null or ReadOnlyProfile or WorkspaceProfile) ||
             request.Environment.Count != 0)
@@ -129,6 +133,9 @@ public sealed class CodexMacOsLeafCommandAdapter : ICodexCommandAdapter
         var cwd = exact.Cwd is null ? root : CanonicalDirectory(exact.Cwd);
         if (!CodexFileSystem.IsWithin(cwd, root))
             throw new UnauthorizedAccessException("Working directory is outside the authorized leaf workspace.");
+
+        if (exact.Tty && (!policy.AllowTerminal || !OperatingSystem.IsMacOSVersionAtLeast(10, 15)))
+            throw new PlatformNotSupportedException("Terminal access requires host admission and macOS 10.15 or newer.");
 
         var start = new ProcessStartInfo
         {
@@ -154,6 +161,9 @@ public sealed class CodexMacOsLeafCommandAdapter : ICodexCommandAdapter
         start.ArgumentList.Add(executable);
         foreach (var argument in exact.Command.Skip(1)) start.ArgumentList.Add(argument);
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (exact.Tty)
+            return CodexMacOsLeafTerminal.Start(start, exact, output, cancellationToken);
 
         // The fixed system launcher applies Seatbelt before exec. A launcher failure is a
         // non-successful command exit; there is never a direct Process.Start of the target.

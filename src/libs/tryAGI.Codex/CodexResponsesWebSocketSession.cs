@@ -58,6 +58,31 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Func<HttpRequestMessage, CancellationToken, Task<Connection?>> connect;
     private WebSocket? socket;
+    private readonly CodexProviderNetworkPolicy.PolicyHandler? policy;
+    private readonly HttpMessageInvoker? socketInvoker;
+    private CancellationTokenRegistration revocation;
+
+    internal CodexResponsesWebSocketSession(CodexProviderNetworkPolicy.PolicyHandler policy)
+    {
+        this.policy = policy;
+        var transport = policy.SocketTransport ?? throw new PlatformNotSupportedException("No policy-bound socket transport.");
+        socketInvoker = new HttpMessageInvoker(transport());
+        clock = TimeProvider.System;
+        connect = (request, ct) => ConnectNativeAsync(request, ct, socketInvoker);
+    }
+
+    internal void RequirePolicy(CodexProviderNetworkPolicy.PolicyHandler? expected)
+    {
+        if (!ReferenceEquals(expected, policy))
+            throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+        CheckRevocation();
+    }
+
+    private void CheckRevocation()
+    {
+        if (policy?.Revocation.IsCancellationRequested == true)
+            throw new CodexProviderRouteException(CodexProviderRouteFailure.NetworkPolicyRevoked);
+    }
     private object? scope;
     private readonly TimeProvider clock;
     private string? fasterModel;
@@ -99,6 +124,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            policy?.CheckResponses(request.RequestUri ?? throw new InvalidOperationException("Missing Responses endpoint."));
             using var handshake = IndependentRequests ? IndependentHandshake(request) : null;
             object nextScope = handshake is null ? generation : Compatibility(handshake, model);
             if (!Equals(scope, nextScope))
@@ -127,10 +153,17 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                     request.Headers.Add(metadataHeader, CodexResponsesIdentity.WithRequestKind(metadata, "prewarm"));
                 }
                 Connection? connection;
-                try { connection = await connect(handshake ?? request, ct).ConfigureAwait(false); }
+                using var opening = policy is null ? null :
+                    CancellationTokenSource.CreateLinkedTokenSource(ct, policy.Revocation);
+                try { connection = await connect(handshake ?? request, opening?.Token ?? ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (policy?.Revocation.IsCancellationRequested == true)
+                {
+                    throw new CodexProviderRouteException(CodexProviderRouteFailure.NetworkPolicyRevoked);
+                }
                 catch (HandshakeFallback failure)
                 {
                     ct.ThrowIfCancellationRequested();
+                    CheckRevocation();
                     upgradeRejected = failure.Permanent;
                     if (!upgradeRejected)
                         fallback = (clock.GetTimestamp(), failure.RetryAfter is { } delay && delay > MinimumFallback
@@ -151,10 +184,19 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                     return null;
                 }
                 socket = connection.Socket;
+                if (policy is not null)
+                {
+                    revocation = policy.Revocation.Register(static state =>
+                    {
+                        if (state is WebSocket active) active.Abort();
+                    }, connection.Socket);
+                    CheckRevocation();
+                }
                 quotas = connection.Quotas;
                 fasterModel = connection.FasterModel;
                 if (!IndependentRequests && connection.TurnState is { } state) routing.Capture(state, generation);
             }
+            CheckRevocation();
             var lease = new Lease(this, routing, generation, maximumBytes) { Reused = reuse, Quotas = quotas, FasterModel = fasterModel };
             handedOff = true;
             return lease;
@@ -165,7 +207,11 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         }
     }
 
-    private static async Task<Connection?> ConnectNativeAsync(HttpRequestMessage request, CancellationToken ct)
+    private static Task<Connection?> ConnectNativeAsync(HttpRequestMessage request, CancellationToken ct) =>
+        ConnectNativeAsync(request, ct, null);
+
+    private static async Task<Connection?> ConnectNativeAsync(HttpRequestMessage request, CancellationToken ct,
+        HttpMessageInvoker? invoker)
     {
         var socket = new ClientWebSocket();
         socket.Options.CollectHttpResponseDetails = true;
@@ -178,7 +224,8 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
                 if (!header.Key.Equals("Accept", StringComparison.OrdinalIgnoreCase))
                     socket.Options.SetRequestHeader(header.Key, string.Join(", ", header.Value));
             socket.Options.SetRequestHeader("OpenAI-Beta", "responses_websockets=2026-02-06");
-            await socket.ConnectAsync(uri.Uri, ct).ConfigureAwait(false);
+            if (invoker is null) await socket.ConnectAsync(uri.Uri, ct).ConfigureAwait(false);
+            else await socket.ConnectAsync(uri.Uri, invoker, ct).ConfigureAwait(false);
             var turnState = socket.HttpResponseHeaders?.FirstOrDefault(header =>
                 header.Key.Equals("x-codex-turn-state", StringComparison.OrdinalIgnoreCase)).Value;
             return new(socket, turnState, socket.HttpResponseHeaders is { } headers ? CodexObservedUsage.ReadHeaders(headers) : null,
@@ -276,6 +323,8 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
 
     private void Reset()
     {
+        revocation.Dispose();
+        revocation = default;
         socket?.Dispose();
         socket = null;
         previous = null;
@@ -289,7 +338,7 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await gate.WaitAsync().ConfigureAwait(false);
-        try { disposed = true; Reset(); }
+        try { disposed = true; Reset(); socketInvoker?.Dispose(); }
         finally { gate.Release(); }
     }
 
@@ -314,7 +363,14 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
         internal async Task SendFrameAsync(JsonObject frame, CancellationToken ct)
         {
             var bytes = Encoding.UTF8.GetBytes(frame.ToJsonString());
-            await owner.socket!.SendAsync(bytes.AsMemory(), WebSocketMessageType.Text, true, ct).ConfigureAwait(false);
+            owner.CheckRevocation();
+            var active = owner.socket ?? throw new InvalidOperationException("No Responses connection.");
+            try { await active.SendAsync(bytes.AsMemory(), WebSocketMessageType.Text, true, ct).ConfigureAwait(false); }
+            catch (Exception) when (owner.policy?.Revocation.IsCancellationRequested == true)
+            {
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.NetworkPolicyRevoked);
+            }
+            owner.CheckRevocation();
         }
 
         // Only a proven unused lease or a fully consumed terminal handshake is reusable.
@@ -336,7 +392,15 @@ public sealed class CodexResponsesWebSocketSession : IAsyncDisposable
             using var message = new MemoryStream();
             while (true)
             {
-                var result = await owner.socket!.ReceiveAsync(buffer.AsMemory(), ct).ConfigureAwait(false);
+                owner.CheckRevocation();
+                var active = owner.socket ?? throw new InvalidOperationException("No Responses connection.");
+                ValueWebSocketReceiveResult result;
+                try { result = await active.ReceiveAsync(buffer.AsMemory(), ct).ConfigureAwait(false); }
+                catch (Exception) when (owner.policy?.Revocation.IsCancellationRequested == true)
+                {
+                    throw new CodexProviderRouteException(CodexProviderRouteFailure.NetworkPolicyRevoked);
+                }
+                owner.CheckRevocation();
                 if (result.MessageType == WebSocketMessageType.Close) yield break;
                 if (result.MessageType != WebSocketMessageType.Text)
                     throw new CodexProtocolException("Responses WebSocket received a non-text message.");

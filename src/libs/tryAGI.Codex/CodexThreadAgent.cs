@@ -29,6 +29,26 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
     /// supplies a budget observer and client factory that support concurrent requests.</summary>
     public CodexThreadCompactionScheduler? BackgroundCompactions { get; init; }
 
+    /// <summary>Optional host resolver for a trusted thread-scoped hook binding. Return the same
+    /// binding for the session lifetime. No hook command is selected from model or thread input.</summary>
+    public Func<Guid, CodexThreadHooks?>? Hooks { get; init; }
+
+    /// <summary>Resolve a trusted per-thread registry and journal before admission. Return null
+    /// to disable discovery. Other direct tools remain visible and must have distinct identities.</summary>
+    public Func<string, Guid, CancellationToken, ValueTask<CodexThreadToolDiscovery?>>? ResolveToolDiscovery { get; init; }
+
+    /// <summary>Optional trusted resolver for the caller's native delegation protocol.</summary>
+    public Func<Guid, CodexThreadAgentTools?>? AgentTools { get; init; }
+
+    /// <summary>Optional exclusive SSE provider resolution. The host authorizes exporting this
+    /// thread to the selected provider and supplies its independent funding policy. Return null
+    /// to deny the turn. The route must match the persisted modelProvider. No subscription fallback.</summary>
+    public Func<Guid, string, string, CancellationToken, ValueTask<CodexResponsesProvider?>>? ResolveProvider { get; init; }
+
+    /// <summary>Optional durable exact-action approval for final function and custom calls,
+    /// including native agent tools. Do not consume the same grant again in the host callback.</summary>
+    public CodexThreadToolApprovals? ToolApprovals { get; init; }
+
     /// <summary>Starts a turn on a stored thread, runs it, and records every dispatch and output in the journal.</summary>
     /// <param name="threadId">Thread ID.</param>
     /// <param name="expectedRevision">Revision the caller last read.</param>
@@ -108,6 +128,9 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
         identity.Validate();
         var before = await store.ReadAsync(threadId, cancellationToken).ConfigureAwait(false);
         if (before.Revision != expectedRevision) throw new CodexThreadConflictException();
+        var delegation = AgentTools?.Invoke(threadId);
+        if (delegation is not null)
+            options = options with { Tools = delegation.Attach(store, threadId, options.Tools) };
         if (control?.GoalTools is not null)
         {
             if (journalProjection is not null || !CodexThreadStore.ReadStateEligible(before))
@@ -116,6 +139,16 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
         }
         if (control?.GoalSteeringEnabled == true && (journalProjection is not null || historyTurnLimit is not null || !CodexThreadStore.ReadStateEligible(before)))
             throw new InvalidOperationException("Goal steering requires complete, unredacted persistent user history.");
+        CodexToolDiscovery? discovery = null;
+        if (ResolveToolDiscovery is { } resolveDiscovery &&
+            await resolveDiscovery(before.AccountId, threadId, cancellationToken).ConfigureAwait(false) is { } binding)
+        {
+            if (journalProjection is not null ||
+                (before.Settings.TryGetProperty("ephemeral", out var ephemeral) &&
+                 ephemeral.ValueKind is not (JsonValueKind.False or JsonValueKind.Null)))
+                throw new InvalidOperationException("Discovery receipts require a persistent unprojected journal.");
+            discovery = binding.Bind(before.AccountId, threadId, options.Tools);
+        }
         var descendantGoal = control?.CapturedDescendantGoal;
         if (control?.DescendantGoalRootThreadId is { } goalRoot)
         {
@@ -131,6 +164,30 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             await guard.GetCredentialsAsync(cancellationToken).ConfigureAwait(false));
         // Observed context is funding-owner scoped, including during ordinary foreground turns.
         guard = new AccountCredentials(credentials, before.AccountId, authOwner);
+        CodexResponsesProvider? selectedProvider = null;
+        if (ResolveProvider is { } resolveProvider)
+        {
+            if (clientFactory is not null || handoff is not null || options.WebSocketSession is not null ||
+                options.PrewarmWebSocket)
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.UnsupportedOperation);
+            if (before.Settings.ValueKind != JsonValueKind.Object ||
+                !before.Settings.TryGetProperty("modelProvider", out var providerName) ||
+                providerName.ValueKind != JsonValueKind.String || providerName.GetString() is not { Length: > 0 } id)
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+            selectedProvider = await resolveProvider(threadId, before.AccountId, id, cancellationToken).ConfigureAwait(false);
+            if (selectedProvider is null || !string.Equals(selectedProvider.Route.Id, id, StringComparison.Ordinal))
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+        }
+        if (selectedProvider is not null)
+        {
+            if (options.AutomaticCompaction is not null && selectedProvider.Route.AuthMode is not
+                (CodexProviderAuthMode.AmazonBedrock or CodexProviderAuthMode.GoogleCloud))
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.UnsupportedOperation);
+            options = options with { NativeProviderRoute = selectedProvider.Route };
+            selectedProvider.CheckCloudRequest(options, input);
+        }
+        else if (options.NativeProviderRoute is not null)
+            throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
         if (store.HasRuntimeObservationSubscriber(threadId))
         {
             var hostDiagnostics = observeDiagnostics;
@@ -140,76 +197,114 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 hostDiagnostics?.Invoke(diagnostic);
             };
         }
-        if (historyTurnLimit is null && options.AutomaticCompaction is { } compaction && before.Turns.Length != 0 &&
-            before.Turns.All(turn => turn.Status != "inProgress"))
+        using var hooks = Hooks?.Invoke(threadId)?.Bind(before, turnId);
+        // A rejected or interrupted realtime prompt must never acquire a durable receiving
+        // turn or reach a model (including a foreground compaction request).
+        var preflight = handoff is not null && hooks?.HasPromptHooks == true;
+        if (preflight && hooks is not null)
         {
-            var candidate = CodexThreadStore.CaptureCompaction(before, options, descendantGoal);
-            var upcoming = CodexThreadStore.RealtimeCarryoverBeforeTurn(before, before.Turns.Length).Concat(input).ToArray();
-            var hardThresholdReached = candidate.History.Count != 0 && CodexContextWindow.Evaluate(options,
-                [.. candidate.History, .. upcoming], CodexContextWindow.ReadObservation(before.Turns[^1], before),
-                before.CompactionCheckpoint, authOwner).TokenLimitReached;
-            var adopted = false;
-            if (compaction.BackgroundTokenThreshold is not null && BackgroundCompactions is { } scheduler)
+            try
             {
-                var ready = await scheduler.TakeAsync(store, budget, authOwner, before, options,
-                    hardThresholdReached, cancellationToken).ConfigureAwait(false);
-                if (ready is not null)
+                await hooks.BeginAsync(input, cancellationToken, realtime: true).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            catch (CodexPromptDeniedException) { throw new CodexRealtimePromptRefusedException(); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                await hooks.InterruptAsync().ConfigureAwait(false);
+                throw new CodexRealtimePromptRefusedException();
+            }
+        }
+        var compactHooks = hooks?.HasCompactionHooks == true ? hooks : null;
+        // An automatic hook must run on the active lifecycle, never on a speculative worker.
+        var schedulerForTurn = compactHooks is null ? BackgroundCompactions : null;
+        try
+        {
+            if (historyTurnLimit is null && options.AutomaticCompaction is { } compaction && before.Turns.Length != 0 &&
+                before.Turns.All(turn => turn.Status != "inProgress"))
+            {
+                var candidate = CodexThreadStore.CaptureCompaction(before, options, descendantGoal);
+                var upcoming = CodexThreadStore.RealtimeCarryoverBeforeTurn(before, before.Turns.Length).Concat(input).ToArray();
+                var hardThresholdReached = candidate.History.Count != 0 && CodexContextWindow.Evaluate(options,
+                    [.. candidate.History, .. upcoming], CodexContextWindow.ReadObservation(before.Turns[^1], before),
+                    before.CompactionCheckpoint, authOwner).TokenLimitReached;
+                var adopted = false;
+                if (compaction.BackgroundTokenThreshold is not null && schedulerForTurn is { } scheduler)
                 {
-                    if (CodexThreadCompactionScheduler.AuthOwner.From(await guard.GetCredentialsAsync(cancellationToken)
-                        .ConfigureAwait(false)) != authOwner)
-                        throw new CodexProtocolException("Background compaction auth owner changed; adoption refused.");
-                    var latest = await store.ReadAsync(before.Id, cancellationToken).ConfigureAwait(false);
-                    if (latest.Revision != before.Revision)
+                    var ready = await scheduler.TakeAsync(store, budget, authOwner, before, options,
+                        hardThresholdReached, cancellationToken).ConfigureAwait(false);
+                    if (ready is not null)
                     {
-                        if (!CodexDetachedCompactionAccounting.OnlyReceiptsAppended(before, latest))
-                            throw new CodexThreadConflictException();
-                        before = latest;
+                        if (CodexThreadCompactionScheduler.AuthOwner.From(await guard.GetCredentialsAsync(cancellationToken)
+                            .ConfigureAwait(false)) != authOwner)
+                            throw new CodexProtocolException("Background compaction auth owner changed; adoption refused.");
+                        var latest = await store.ReadAsync(before.Id, cancellationToken).ConfigureAwait(false);
+                        if (latest.Revision != before.Revision)
+                        {
+                            if (!CodexDetachedCompactionAccounting.OnlyReceiptsAppended(before, latest))
+                                throw new CodexThreadConflictException();
+                            before = latest;
+                        }
+                        before = await store.InstallBackgroundCompactionAsync(ready.Candidate, ready.Result, options,
+                            before.Revision, compaction.Retention, cancellationToken).ConfigureAwait(false);
+                        expectedRevision = before.Revision;
+                        adopted = true;
                     }
-                    before = await store.InstallBackgroundCompactionAsync(ready.Candidate, ready.Result, options,
-                        before.Revision, compaction.Retention, cancellationToken).ConfigureAwait(false);
+                }
+                if (!adopted && hardThresholdReached)
+                {
+                    if (compactHooks is not null)
+                    {
+                        await compactHooks.StartAsync(cancellationToken).ConfigureAwait(false);
+                        await compactHooks.CompactAsync(options.Model, true, cancellationToken).ConfigureAwait(false);
+                    }
+                    // Account and budget admission remain mandatory even for discarded compaction attempts.
+                    var accounting = new CodexDetachedCompactionObserver(store, budget, candidate, authOwner);
+                    using var compactor = BoundClient(guard, accounting, selectedProvider);
+                    CodexCompactionResult result;
+                    try
+                    {
+                        result = await compactor.CompactAsync(options with { RequiredFirstFunction = null,
+                            CompactionAudioAvailability = candidate.AudioAvailability }, candidate.History,
+                            cancellationToken, observeDiagnostics, candidate.ExecutedCallIds).ConfigureAwait(false);
+                    }
+                    catch (CodexProtocolException failure) when (candidate.DescendantGoal is null &&
+                        candidate.CapturedGoalId is not null && !cancellationToken.IsCancellationRequested &&
+                        (failure is CodexUsageLimitException || accounting.RecordedTerminal))
+                    {
+                        // No new turn exists yet. A failed foreground prerequisite must not wake
+                        // the same generation again. Never infer a stop from admission or transport loss.
+                        await store.StopGoalAfterCompactionAsync(before, failure is CodexUsageLimitException,
+                            cancellationToken).ConfigureAwait(false);
+                        throw;
+                    }
+                    await guard.GetCredentialsAsync(cancellationToken).ConfigureAwait(false);
+                    var latest = await store.ReadAsync(before.Id, cancellationToken).ConfigureAwait(false);
+                    if (latest.Revision != before.Revision &&
+                        !CodexDetachedCompactionAccounting.OnlyReceiptsAppended(before, latest))
+                        throw new CodexThreadConflictException();
+                    before = await store.InstallBackgroundCompactionAsync(candidate, result, options,
+                        latest.Revision, compaction.Retention, cancellationToken).ConfigureAwait(false);
                     expectedRevision = before.Revision;
-                    adopted = true;
+                    if (compactHooks is not null)
+                        await compactHooks.CompactAsync(options.Model, false, cancellationToken).ConfigureAwait(false);
                 }
             }
-            if (!adopted && hardThresholdReached)
-            {
-                // Account and budget admission remain mandatory even for discarded compaction attempts.
-                var accounting = new CodexDetachedCompactionObserver(store, budget, candidate, authOwner);
-                using var compactor = clientFactory is null ? new CodexClient(guard, endpoints, usageObserver: accounting)
-                    : clientFactory(guard, accounting);
-                if (!compactor.IsBoundTo(guard, accounting)) throw new InvalidOperationException("Compaction client must retain account and budget guards.");
-                CodexCompactionResult result;
-                try
-                {
-                    result = await compactor.CompactAsync(options with { RequiredFirstFunction = null,
-                        CompactionAudioAvailability = candidate.AudioAvailability }, candidate.History,
-                        cancellationToken, observeDiagnostics, candidate.ExecutedCallIds).ConfigureAwait(false);
-                }
-                catch (CodexProtocolException failure) when (candidate.DescendantGoal is null &&
-                    candidate.CapturedGoalId is not null && !cancellationToken.IsCancellationRequested &&
-                    (failure is CodexUsageLimitException || accounting.RecordedTerminal))
-                {
-                    // No new turn exists yet. A failed foreground prerequisite must not wake
-                    // the same generation again. Never infer a stop from admission or transport loss.
-                    await store.StopGoalAfterCompactionAsync(before, failure is CodexUsageLimitException,
-                        cancellationToken).ConfigureAwait(false);
-                    throw;
-                }
-                await guard.GetCredentialsAsync(cancellationToken).ConfigureAwait(false);
-                var latest = await store.ReadAsync(before.Id, cancellationToken).ConfigureAwait(false);
-                if (latest.Revision != before.Revision &&
-                    !CodexDetachedCompactionAccounting.OnlyReceiptsAppended(before, latest))
-                    throw new CodexThreadConflictException();
-                before = await store.InstallBackgroundCompactionAsync(candidate, result, options,
-                    latest.Revision, compaction.Retention, cancellationToken).ConfigureAwait(false);
-                expectedRevision = before.Revision;
-            }
+        }
+        catch (CodexThreadConflictException) when (preflight)
+        {
+            throw new CodexProtocolException("Realtime hook already ran before compaction conflict; refusing replay.");
         }
         using var ownedControl = control is null && (before.RealtimeSessions is { Length: > 0 } ||
             before.Turns.Any(t => t.RealtimeModeTransitions is { Length: > 0 })) ? new CodexAgentControl() : null;
         control ??= ownedControl;
+        var promptInput = input;
+        var capturePrompt = hooks is not null && handoff is null && journalProjection is null &&
+            control?.GoalContinuationId is null && input.Any(item => CodexRealtimeProtocol.Text(item, "role") == "user");
+        var prefix = capturePrompt ? hooks?.CapturePromptContext() ?? [] : Array.Empty<JsonElement>();
+        if (prefix.Length != 0) input = [.. prefix, .. input];
         var persistedInput = journalProjection is null ? input : input.Select(journalProjection).ToArray();
-        control?.InitializeInput(input, handoff?.SubmissionId.ToString(), handoff is null ? null : "realtime");
+        control?.InitializeInput(promptInput, handoff?.SubmissionId.ToString(), handoff is null ? null : "realtime", realtimeHandoff: handoff is not null);
         CodexThreadDocument started;
         if (handoff is null)
             started = await store.StartTurnWithGoalAttributionAsync(threadId, expectedRevision, turnId, ownerId, persistedInput,
@@ -217,13 +312,48 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 control?.ClientIds, control?.TurnTrigger, control?.GoalContinuationId, descendantGoal).ConfigureAwait(false);
         else
         {
-            var accepted = await store.AdmitRealtimeHandoffAsync(threadId, expectedRevision, handoff.SessionId,
-                handoff.OwnerId, handoff.AttachmentId, handoff.HandoffId, handoff.SubmissionId, null,
-                ownerId, handoff.ContextualInput, cancellationToken).ConfigureAwait(false);
+            CodexRealtimeHandoffAdmission accepted;
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    accepted = await store.AdmitRealtimeHandoffAsync(threadId, expectedRevision, handoff.SessionId,
+                        handoff.OwnerId, handoff.AttachmentId, handoff.HandoffId, handoff.SubmissionId, null,
+                        ownerId, handoff.ContextualInput, cancellationToken).ConfigureAwait(false);
+                    break;
+                }
+                catch (CodexThreadConflictException) when (preflight)
+                {
+                    // Retry the CAS only, never execute the hook twice. Other changes
+                    // invalidate the binding. Admission rechecks the exact attachment,
+                    // canonical input, delegation identity and open session on every retry.
+                    var latest = await store.ReadAsync(threadId, cancellationToken).ConfigureAwait(false);
+                    var comparable = latest with { Revision = before.Revision, UpdatedAt = before.UpdatedAt,
+                        RealtimeSessions = before.RealtimeSessions };
+                    if (attempt >= 3 || !JsonElement.DeepEquals(CodexThreadStore.Encode(before), CodexThreadStore.Encode(comparable)))
+                        throw new CodexProtocolException("Thread changed during realtime prompt authorization.");
+                    expectedRevision = latest.Revision;
+                }
+            }
             if (!accepted.Admitted) throw new InvalidOperationException("Realtime handoff already committed; runner replay refused.");
             started = accepted.Thread;
         }
-        using var execution = new Execution(store, started, turnId, ownerId, budget, input, journalProjection, historyTurnLimit, control, options, authOwner);
+        if (capturePrompt) hooks?.AdmitPromptContext();
+        if (prefix.Length != 0) control?.PrependHookContext(prefix.Length);
+        using var execution = new Execution(store, started, turnId, ownerId, budget, input, journalProjection, historyTurnLimit, control, options, authOwner) { CompactHooks = compactHooks };
+        if (handoff is not null) control?.BindRealtimeTurn(handoff);
+        if (control is not null)
+        {
+            var boundary = started.Turns.Length - 1;
+            if (started.InheritedRealtimeCarryover?.Any(c => c.BeforeTurnCount == boundary) == true)
+                control.RecordTranscript(CodexNativeRealtimeOrigin.Unknown);
+            foreach (var source in started.RealtimeSessions ?? [])
+            {
+                if (source.History?.Carryover.Any(c => c.BeforeTurnCount == boundary) != true) continue;
+                control.RecordTranscript(handoff is not null && source.SessionId == handoff.SessionId &&
+                    source.AttachmentId == handoff.AttachmentId ? handoff.Origin : CodexNativeRealtimeOrigin.Unknown);
+            }
+        }
         control?.BindRealtimeAdmission(execution.AdmitRealtimeSteerAsync);
         control?.BindRealtimeMode(execution.CaptureRealtimeModeAsync);
         try
@@ -232,24 +362,32 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             // provider admission. Give it an owned snapshot, never the live runner state.
             if (turnStarted is not null)
                 await turnStarted(store.ValidateSnapshot(CodexThreadStore.Encode(started)), cancellationToken).ConfigureAwait(false);
-            using var client = clientFactory is null ? new CodexClient(guard, endpoints, usageObserver: execution)
-                : clientFactory(guard, execution);
-            if (!client.IsBoundTo(guard, execution))
-                throw new InvalidOperationException("Thread client factory must retain account and journal admission guards.");
+            using var client = BoundClient(guard, execution, selectedProvider);
             async Task Validated(JsonElement item, CancellationToken ct)
             {
                 await execution.ValidatedAsync(item, ct).ConfigureAwait(false);
                 control?.ObserveRealtimeValidated(item);
                 if (validatedItem is not null) await validatedItem(item, ct).ConfigureAwait(false);
             }
+            if (hooks is not null && !preflight)
+                await hooks.BeginAsync(promptInput, cancellationToken).ConfigureAwait(false);
+            Task<CodexToolOutput> ExecuteResolved(CodexToolCall call, CancellationToken ct) =>
+                delegation is not null && delegation.Handles(call) ? delegation.Execute(call, ct) : execute(call, ct);
+            var approvals = ToolApprovals?.Bind(threadId, turnId, ExecuteResolved);
+            Func<CodexToolCall, CancellationToken, Task<CodexToolOutput>> admitted =
+                approvals is null ? ExecuteResolved : approvals.ExecuteAsync;
+            Task<CodexToolOutput> Dispatch(CodexToolCall call, CancellationToken ct) =>
+                execution.ExecuteAsync(call, admitted, ct, control, hooks);
             var runner = new CodexAgent(client)
             {
+                NativeDiscovery = discovery,
+                TurnHooks = hooks,
                 PrepareNativeHistory = historyTurnLimit is null && journalProjection is null && (options.AutomaticCompaction is not null || control?.GoalSteeringEnabled == true)
                     ? (settings, history, ct) => execution.PrepareWireHistoryAsync(client, settings, history, observeDiagnostics, ct,
-                        BackgroundCompactions, authOwner, guard,
+                        schedulerForTurn, authOwner, guard,
                         (candidate, effective, context) =>
                         {
-                            if (BackgroundCompactions is { } scheduler)
+                            if (schedulerForTurn is { } scheduler)
                                 ScheduleBackground(scheduler, candidate, effective, authOwner, context);
                         })
                     : null,
@@ -260,16 +398,17 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                     ? execution.ObserveNativeCompletion : null,
             };
             var result = await runner.RunWithToolsAsync(options, execution.Seed,
-                (call, ct) => execution.ExecuteAsync(call, execute, ct, control), Validated,
+                (call, ct) => hooks is null ? Dispatch(call, ct) : hooks.ExecuteAsync(call, Dispatch, ct), Validated,
                 maximumRequests, item =>
                 {
                     control?.ObserveRealtimeProvider(item);
                     observe?.Invoke(item);
                 }, cancellationToken, observeDiagnostics,
                 completeAfterSingleTool: control?.GoalTools is null ? null : execution.CompleteAfterGoalTool,
-                canExecuteConcurrently: call => !(control?.GoalTools is not null && CodexNativeGoalTools.IsGoalCall(call))
-                    && canExecuteConcurrently?.Invoke(call) == true,
-                previouslyExecutedCallIds: CodexThreadStore.DispatchedToolCallIds(started), control: control,
+                // A hook may rewrite the input after classification. Keep hook-bound effects serial.
+                canExecuteConcurrently: call => hooks is null && approvals is null && !(control?.GoalTools is not null && CodexNativeGoalTools.IsGoalCall(call))
+                    && delegation?.Handles(call) != true && canExecuteConcurrently?.Invoke(call) == true,
+                previouslyExecutedCallIds: CodexThreadStore.ReservedToolCallIds(started), control: control,
                 allowSilentCompletion: control?.GoalSteeringEnabled == true && control.GoalContinuationId is not null,
                 observeAsync: async (item, ct) =>
                 {
@@ -278,7 +417,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 }).ConfigureAwait(false);
             await execution.FinishAsync(result, cancellationToken).ConfigureAwait(false);
             if (!cancellationToken.IsCancellationRequested && historyTurnLimit is null && journalProjection is null &&
-                BackgroundCompactions is { } background &&
+                schedulerForTurn is { } background &&
                 (execution.LastEffectiveSettings ?? options).AutomaticCompaction?.BackgroundTokenThreshold is not null)
             {
                 try { ScheduleBackground(background, execution.Current, execution.LastEffectiveSettings ?? options, authOwner, execution.ContextWindow); }
@@ -293,6 +432,15 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            if (hooks is not null && cancellationToken.IsCancellationRequested)
+            {
+                try { await hooks.InterruptAsync().ConfigureAwait(false); }
+                catch (Exception interrupted) when (interrupted is not OutOfMemoryException)
+                {
+                    // Hook failure cannot prevent settlement of the original interrupted turn.
+                    error.Data["InterruptHookFailure"] = interrupted.GetType().Name;
+                }
+            }
             try { await execution.FailAsync(error).ConfigureAwait(false); }
             catch (Exception cleanup) when (cleanup is not OutOfMemoryException)
             { throw new AggregateException("Native turn failed and its terminal journal state is unconfirmed; inspect the same turn, never replay.", error, cleanup); }
@@ -326,15 +474,36 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             var guard = new AccountCredentials(credentials, candidate.AccountId, owner);
             await guard.GetCredentialsAsync(ct).ConfigureAwait(false);
             var accounting = new CodexDetachedCompactionObserver(store, budget, candidate, owner);
-            using var compactor = clientFactory is null ? new CodexClient(guard, endpoints, usageObserver: accounting)
-                : clientFactory(guard, accounting);
-            if (!compactor.IsBoundTo(guard, accounting))
-                throw new InvalidOperationException("Background compaction must retain account and budget guards.");
+            CodexResponsesProvider? selected = null;
+            if (snapshot.NativeProviderRoute is { } route)
+            {
+                if (ResolveProvider is not { } resolve)
+                    throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+                selected = await resolve(candidate.ThreadId, candidate.AccountId, route.Id, ct).ConfigureAwait(false);
+                if (selected is null || selected.Route != route)
+                    throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+            }
+            else if (ResolveProvider is not null)
+                throw new CodexProviderRouteException(CodexProviderRouteFailure.DestinationDenied);
+            using var compactor = BoundClient(guard, accounting, selected);
             var result = await compactor.CompactAsync(snapshot with { CompactionAudioAvailability = candidate.AudioAvailability }, candidate.History, ct,
                 previouslyExecutedCallIds: candidate.ExecutedCallIds).ConfigureAwait(false);
             await guard.GetCredentialsAsync(ct).ConfigureAwait(false);
             return result;
         });
+    }
+
+    private CodexClient BoundClient(ICodexCredentialProvider guard, ICodexUsageObserver observer,
+        CodexResponsesProvider? provider)
+    {
+        var client = provider is not null
+            ? CodexClient.ForThreadProvider(provider, guard, observer, endpoints)
+            : clientFactory is null ? new CodexClient(guard, endpoints, usageObserver: observer)
+            : clientFactory(guard, observer);
+        if (provider is null ? client.IsBoundTo(guard, observer) : client.IsBoundToProvider(provider, guard, observer))
+            return client;
+        client.Dispose();
+        throw new InvalidOperationException("Thread client factory must retain account and journal admission guards.");
     }
 
     private sealed class AccountCredentials(ICodexCredentialProvider source, string account,
@@ -352,6 +521,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
 
     private sealed class Execution : ICodexUsageObserver, ICodexValidatedResponseObserver, ICodexAbnormalResponseObserver, IDisposable
     {
+        internal CodexThreadHooks.Turn? CompactHooks { get; init; }
         private readonly CodexThreadStore store;
         private readonly Guid turnId;
         private readonly string owner;
@@ -780,6 +950,9 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
             finally { gate.Release(); }
             try
             {
+                if (CompactHooks is { } beforeHook)
+                    await beforeHook.CompactAsync(settings.Model, true, ct).ConfigureAwait(false);
+                var installed = false;
                 var result = await client.CompactAsync(settings with
                 {
                     RequiredFirstFunction = null,
@@ -794,6 +967,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                         Current = await store.InstallActiveCompactionAsync(candidate, result,
                             inlineCallId ?? throw new CodexProtocolException("Missing compaction inference receipt."),
                             owner, settings.AutomaticCompaction!.Retention, ct).ConfigureAwait(false);
+                        installed = true;
                         changedWireProjection = true;
                         contextObservation = null;
                         preparedWireHistory = Array.AsReadOnly(Current.CompactionCheckpoint!.Projection
@@ -806,6 +980,8 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                     }
                 }
                 finally { gate.Release(); }
+                if (installed && CompactHooks is { } afterHook)
+                    await afterHook.CompactAsync(settings.Model, false, ct).ConfigureAwait(false);
             }
             finally
             {
@@ -1000,7 +1176,7 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
 
         internal async Task<CodexToolOutput> ExecuteAsync(CodexToolCall call,
             Func<CodexToolCall, CancellationToken, Task<CodexToolOutput>> execute, CancellationToken ct,
-            CodexAgentControl? control = null)
+            CodexAgentControl? control, CodexThreadHooks.Turn? hooks)
         {
             var request = Json(new JsonObject { ["kind"] = call.Kind.ToString(), ["name"] = call.Name,
                 ["namespace"] = call.Namespace, ["input"] = call.Input });
@@ -1037,6 +1213,9 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                                         turnId, owner, call.Id, stage, item, token), result => result.Thread, token).ConfigureAwait(false);
                                 }
                                 finally { gate.Release(); }
+                                if (CodexRealtimeProtocol.Text(item, "type") == "commandExecution" &&
+                                    control?.PublishNativeCommand is { } publish)
+                                    await publish(token).ConfigureAwait(false);
                             }) { SourceStore = store, SourceCall = call, SourceControl = control };
                 }
             }
@@ -1050,15 +1229,36 @@ public sealed class CodexThreadAgent(CodexThreadStore store, ICodexCredentialPro
                 {
                     var local = await InvokeGoalToolAsync(call, goalPolicy!, token).ConfigureAwait(false);
                     output = local.Output;
-                    if (local.Committed) return output;
+                    if (local.Committed)
+                    {
+                        // The atomic goal transition already owns the recorded result.
+                        if (hooks is not null)
+                            await hooks.AfterToolAsync(call, output, false, token).ConfigureAwait(false);
+                        return output;
+                    }
                 }
                 else
                 {
                     try { output = await execute(artifacts is null ? call : call with { NativeArtifacts = artifacts }, token).ConfigureAwait(false); }
                     finally { if (artifacts is not null) await artifacts.CloseAsync().ConfigureAwait(false); }
                 }
-                var receipt = Json(new JsonObject { ["type"] = call.Kind == CodexToolCallKind.Custom ? "custom_tool_call_output" : "function_call_output",
-                    ["call_id"] = call.Id, ["output"] = output.Content() });
+                if (hooks is not null)
+                {
+                    try
+                    {
+                        output = await hooks.AfterToolAsync(call, output, !nativeGoal, token).ConfigureAwait(false);
+                    }
+                    catch (Exception error) when (error is not OutOfMemoryException)
+                    {
+                        // The handler ran. Preserve that fact for recovery without exposing
+                        // output that did not pass host post-processing.
+                        Remember(call.Id, ToolReceipt(new CodexToolOutput("Tool executed, but post-processing did not complete.")));
+                        throw;
+                    }
+                }
+                JsonElement ToolReceipt(CodexToolOutput value) => Json(new JsonObject { ["type"] = call.Kind == CodexToolCallKind.Custom ? "custom_tool_call_output" : "function_call_output",
+                    ["call_id"] = call.Id, ["output"] = value.Content() });
+                var receipt = ToolReceipt(output);
                 if (output.Outcome is { } outcome)
                 {
                     if (!Enum.IsDefined(outcome)) throw new ArgumentException("Unknown host tool outcome.");

@@ -35,6 +35,13 @@ public interface ICodexRemoteControlSession
 /// <summary>Native remote control request processor. The host owns transport and preference storage.</summary>
 public sealed class CodexRemoteControlRpc(ICodexRemoteControlSession? session)
 {
+    /// <summary>Optional account-bound ChatGPT transport for paired clients. Session authorization
+    /// still supplies the exact environment. No fallback to host dispatch on transport failure.</summary>
+    public CodexRemoteControlClients? Clients { get; init; }
+
+    /// <summary>Optional host-owned, server-token-scoped pairing transport.</summary>
+    public CodexRemoteControlPairing? Pairing { get; init; }
+
     /// <summary>Whether the processor recognizes this method, independently of authorization.</summary>
     public static bool Handles(string method) => method is "remoteControl/enable" or "remoteControl/disable"
         or "remoteControl/status/read" or "remoteControl/pairing/start" or "remoteControl/pairing/status"
@@ -68,26 +75,35 @@ public sealed class CodexRemoteControlRpc(ICodexRemoteControlSession? session)
                     return Status(await session.ReadStatusAsync(cancellationToken).ConfigureAwait(false));
                 case "remoteControl/pairing/start":
                     var manual = Read(json.CodexRemoteControlPairingStartParams).ManualCode;
-                    var started = await session.StartPairingAsync(manual, cancellationToken).ConfigureAwait(false);
+                    var started = Pairing is { } issuer
+                        ? await issuer.StartAsync(environment, manual, cancellationToken).ConfigureAwait(false)
+                        : await session.StartPairingAsync(manual, cancellationToken).ConfigureAwait(false);
                     CheckEnvironment(started.EnvironmentId);
                     return JsonSerializer.SerializeToElement(started, json.CodexRemoteControlPairingStartResponse);
                 case "remoteControl/pairing/status" when pairing is not null:
                     var code = pairing.PairingCode ?? pairing.ManualPairingCode ?? throw Invalid();
-                    var claimed = await session.IsClaimedAsync(code, pairing.ManualPairingCode is not null,
-                        cancellationToken).ConfigureAwait(false);
+                    var claimed = Pairing is { } check
+                        ? await check.ClaimedAsync(environment, code, pairing.ManualPairingCode is not null, cancellationToken).ConfigureAwait(false)
+                        : await session.IsClaimedAsync(code, pairing.ManualPairingCode is not null, cancellationToken).ConfigureAwait(false);
                     return JsonSerializer.SerializeToElement(new CodexRemoteControlPairingStatusResponse(claimed),
                         json.CodexRemoteControlPairingStatusResponse);
                 case "remoteControl/client/list":
                     var page = Read(json.CodexRemoteControlClientsListParams);
                     CheckEnvironment(page.EnvironmentId);
-                    var clients = await session.ListClientsAsync(page with { AdditionalProperties = null },
-                        cancellationToken).ConfigureAwait(false);
+                    if (page.Limit is < 1 or > 100) throw Invalid();
+                    page = page with { AdditionalProperties = null };
+                    var clients = Clients is { } reader
+                        ? await reader.ListAsync(page, cancellationToken).ConfigureAwait(false)
+                        : await session.ListClientsAsync(page, cancellationToken).ConfigureAwait(false);
                     return JsonSerializer.SerializeToElement(clients, json.CodexRemoteControlClientsListResponse);
                 case "remoteControl/client/revoke":
                     var revoke = Read(json.CodexRemoteControlClientsRevokeParams);
                     CheckEnvironment(revoke.EnvironmentId);
                     if (string.IsNullOrWhiteSpace(revoke.ClientId)) throw Invalid();
-                    await session.RevokeAsync(environment, revoke.ClientId, cancellationToken).ConfigureAwait(false);
+                    if (Clients is { } writer)
+                        await writer.RevokeAsync(environment, revoke.ClientId, cancellationToken).ConfigureAwait(false);
+                    else
+                        await session.RevokeAsync(environment, revoke.ClientId, cancellationToken).ConfigureAwait(false);
                     return JsonSerializer.SerializeToElement(new CodexAppServerEmpty(), json.CodexAppServerEmpty);
                 default:
                     throw Invalid();

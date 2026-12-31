@@ -97,12 +97,11 @@ public static class CodexApprovalLaunchIdentity
         if (value is not null) writer.Write(value);
     }
 
-    internal static CodexCommandRequest Freeze(CodexCommandRequest request)
+    internal static CodexCommandRequest Freeze(CodexCommandRequest request, bool allowInteractive = false)
     {
         ArgumentNullException.ThrowIfNull(request);
         // Interactive input is a distinct action, not authorized by a launch approval.
-        // Until a separate writeStdin gate exists, refuse all interactive launches.
-        if (request.Tty || request.StreamStdin || request.Size is not null)
+        if (!allowInteractive && (request.Tty || request.StreamStdin || request.Size is not null))
             throw new PlatformNotSupportedException("Approval-gated launch does not authorize interactive stdin or PTY.");
         return request with
         {
@@ -111,6 +110,28 @@ public static class CodexApprovalLaunchIdentity
                 new Dictionary<string, string?>(request.Environment, StringComparer.Ordinal)),
             SandboxPolicy = request.SandboxPolicy?.Clone(),
         };
+    }
+
+    internal static async Task<TSession> StartInteractiveAsync<TSession>(string method,
+        CodexApprovalDispatcher dispatcher,
+        Func<CodexCommandRequest, CancellationToken, ValueTask<CodexApprovedLaunch<TSession>>> prepare,
+        CodexCommandRequest request, Func<CodexCommandStream, ReadOnlyMemory<byte>, CancellationToken, ValueTask> output,
+        Func<TSession, CodexApprovalDispatcher, CodexCommandRequest, CodexApprovalAction, CodexApprovalLaunchScope, TSession> bind,
+        CancellationToken cancellationToken) where TSession : class
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!request.StreamStdin || (!request.Tty && request.Size is not null))
+            throw new ArgumentException("Inconsistent interactive process request.", nameof(request));
+        var exact = CodexApprovalLaunchIdentity.Freeze(request, allowInteractive: true);
+        var plan = await prepare(exact, cancellationToken).ConfigureAwait(false)
+            ?? throw new UnauthorizedAccessException("Missing process launch plan.");
+        if (plan.ApprovalId == Guid.Empty || plan.StartAsync is null || plan.Scope is null)
+            throw new UnauthorizedAccessException("Invalid interactive launch plan.");
+        var launch = CodexApprovalLaunchIdentity.CreateAction(method, exact, plan.Scope);
+        var session = await dispatcher.DispatchAsync(plan.ApprovalId, launch,
+            (receipt, token) => plan.StartAsync(exact, receipt, output, token), cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Approved process launch returned no session.");
+        return bind(session, dispatcher, exact, launch, plan.Scope);
     }
 
     internal static async Task<TSession> StartAsync<TSession>(string method, CodexApprovalDispatcher dispatcher,
@@ -151,11 +172,22 @@ public sealed class CodexApprovalCommandAdapter : ICodexCommandAdapter
         this.prepare = prepare ?? throw new ArgumentNullException(nameof(prepare));
     }
 
+    /// <summary>Explicit per-effect authorization for interactive commands. Absent by default.</summary>
+    public CodexApprovalProcessControls? Controls { get; init; }
+
     /// <inheritdoc />
-    public Task<ICodexCommandSession> StartAsync(CodexCommandRequest request,
+    public async Task<ICodexCommandSession> StartAsync(CodexCommandRequest request,
         Func<CodexCommandStream, ReadOnlyMemory<byte>, CancellationToken, ValueTask> output,
-        CancellationToken cancellationToken) =>
-        CodexApprovalLaunchIdentity.StartAsync("command/exec", dispatcher, prepare, request, output, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(output);
+        if (Controls is not { } controls || (!request.StreamStdin && !request.Tty && request.Size is null))
+            return await CodexApprovalLaunchIdentity.StartAsync("command/exec", dispatcher, prepare, request,
+                output, cancellationToken).ConfigureAwait(false);
+        return await CodexApprovalLaunchIdentity.StartInteractiveAsync("command/exec", dispatcher, prepare,
+            request, output, controls.BindCommand, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 /// <summary>Opt-in process/spawn adapter integrating exact-action approval at the existing
@@ -174,9 +206,21 @@ public sealed class CodexApprovalProcessAdapter : ICodexProcessAdapter
         this.prepare = prepare ?? throw new ArgumentNullException(nameof(prepare));
     }
 
+    /// <summary>Explicit per-effect authorization for interactive sessions. Absent by default.</summary>
+    public CodexApprovalProcessControls? Controls { get; init; }
+
     /// <inheritdoc />
-    public Task<ICodexProcessSession> StartAsync(CodexCommandRequest request,
+    public async Task<ICodexProcessSession> StartAsync(CodexCommandRequest request,
         Func<CodexCommandStream, ReadOnlyMemory<byte>, CancellationToken, ValueTask> output,
-        CancellationToken cancellationToken) =>
-        CodexApprovalLaunchIdentity.StartAsync("process/spawn", dispatcher, prepare, request, output, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(output);
+        if (Controls is not { } controls || (!request.StreamStdin && !request.Tty && request.Size is null))
+            return await CodexApprovalLaunchIdentity.StartAsync("process/spawn", dispatcher, prepare, request,
+                output, cancellationToken).ConfigureAwait(false);
+
+        return await CodexApprovalLaunchIdentity.StartInteractiveAsync("process/spawn", dispatcher, prepare,
+            request, output, controls.Bind, cancellationToken).ConfigureAwait(false);
+    }
 }
