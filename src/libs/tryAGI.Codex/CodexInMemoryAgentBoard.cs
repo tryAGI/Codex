@@ -46,7 +46,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
     private bool disposed;
     private int retainedBytes;
 
-    private sealed record Entry(CodexBoardPost Metadata, string Text, string[] Notify, bool CreatedChannel, int Characters);
+    private sealed record Entry(CodexBoardPost Metadata, string Text, string[] Notify, bool CreatedChannel, bool Silent, int Characters);
     private sealed record Watch(string TurnId, Channel<CodexBoardPreview> Queue);
 
     /// <summary>Use the store's validated identity directory. The rights callback must be synchronous and side-effect free.</summary>
@@ -98,7 +98,8 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
         lock (gate)
         {
             Check(cancellationToken);
-            if (!rights(actor, name).CreateChannel) throw new UnauthorizedAccessException();
+            var grant = rights(actor, name);
+            if (!grant.CreateChannel || subscribe && !grant.Read) throw new UnauthorizedAccessException();
             Create(name, description, new(actor.Path, clock.GetUtcNow()));
             if (subscribe) Subscribers(name, null).Add(caller, true);
         }
@@ -115,6 +116,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
     public async Task SetSubscriptionAsync(Guid caller, string name, Guid? thread, bool enabled,
         Guid? target = null, CancellationToken cancellationToken = default)
     {
+        ValidateName(name);
         var directory = await store.ReadAgentIdentitiesAsync(root, cancellationToken).ConfigureAwait(false);
         var actor = directory.GetActive(caller);
         var recipient = directory.GetActive(target ?? caller);
@@ -131,9 +133,18 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
 
     /// <summary>Commit once per caller and host dispatch ID. Replies must name a root post.
     /// Local limits are 65,536 posts and 64 MiB of retained request data per board.</summary>
-    public async Task<CodexBoardPost> PostAsync(Guid caller, string dispatchId, string name, string text,
+    public Task<CodexBoardPost> PostAsync(Guid caller, string dispatchId, string name, string text,
         Guid? thread = null, bool createChannel = false, IReadOnlyList<string>? notify = null,
         CancellationToken cancellationToken = default)
+        => WriteAsync(caller, dispatchId, name, text, thread, createChannel, notify, false, cancellationToken);
+
+    /// <summary>Record a post without notifying subscribers or subscribing the writer.</summary>
+    public Task<CodexBoardPost> AppendAsync(Guid caller, string dispatchId, string name, string text,
+        Guid? thread = null, bool createChannel = false, CancellationToken cancellationToken = default)
+        => WriteAsync(caller, dispatchId, name, text, thread, createChannel, null, true, cancellationToken);
+
+    private async Task<CodexBoardPost> WriteAsync(Guid caller, string dispatchId, string name, string text,
+        Guid? thread, bool createChannel, IReadOnlyList<string>? notify, bool silent, CancellationToken cancellationToken)
     {
         ValidateName(name);
         if (string.IsNullOrEmpty(text) || Encoding.UTF8.GetByteCount(text) > 65536 ||
@@ -151,7 +162,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
                 throw new UnauthorizedAccessException();
             if (requests.TryGetValue((caller, dispatchId), out var old))
             {
-                if (old.Metadata.ChannelName != name || old.Text != text || old.CreatedChannel != createChannel ||
+                if (old.Silent != silent || old.Metadata.ChannelName != name || old.Text != text || old.CreatedChannel != createChannel ||
                     old.Metadata.ThreadId != (thread ?? old.Metadata.MessageId) ||
                     thread.HasValue && thread == old.Metadata.MessageId || !old.Notify.SequenceEqual(paths))
                     throw new InvalidOperationException("Conflicting board dispatch.");
@@ -167,7 +178,7 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
             if (posts.Count >= 65536 || bytes > 64 * 1024 * 1024 - retainedBytes)
                 throw new InvalidOperationException("Board capacity exhausted.");
             if (!createChannel) RequireTarget(name, thread);
-            if (subscriptions.TryGetValue((name, thread), out var subscribers))
+            if (!silent && subscriptions.TryGetValue((name, thread), out var subscribers))
                 foreach (var (recipient, enabled) in subscribers)
                     if (enabled) recipients.Add(recipient);
             recipients.Remove(caller);
@@ -183,17 +194,17 @@ public sealed partial class CodexInMemoryAgentBoard : IDisposable
             var now = clock.GetUtcNow();
             var id = Guid.CreateVersion7(now);
             var metadata = new CodexBoardPost(id, thread ?? id, name, actor.Path, now);
-            var entry = new Entry(metadata, text, paths, createChannel, text.EnumerateRunes().Count());
+            var entry = new Entry(metadata, text, paths, createChannel, silent, text.EnumerateRunes().Count());
             Check(cancellationToken);
             if (createChannel)
             {
                 Create(name, null, new(actor.Path, now));
-                Subscribers(name, null).TryAdd(caller, true);
+                if (!silent && grant.Read) Subscribers(name, null).TryAdd(caller, true);
             }
             posts.Add(id, entry);
             requests.Add((caller, dispatchId), entry);
             retainedBytes += bytes;
-            Subscribers(name, metadata.ThreadId).TryAdd(caller, true);
+            if (!silent && grant.Read) Subscribers(name, metadata.ThreadId).TryAdd(caller, true);
             if (deliveries.Count != 0)
             {
                 var preview = Slice(entry, 0, 150);

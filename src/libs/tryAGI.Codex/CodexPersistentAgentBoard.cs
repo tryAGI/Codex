@@ -6,7 +6,8 @@ using Sql = tryAGI.Codex.CodexMacOsAgentSqlite.Connection;
 namespace tryAGI.Codex;
 
 internal sealed record BoardRow(CodexBoardPost Metadata, Guid? Caller, string? Dispatch,
-    string Text, string[] Notify, bool Created);
+    string Text, string[] Notify, bool Created,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Silent = false);
 internal sealed record BoardSubscription(string Name, Guid? Thread, Guid Recipient, bool Enabled);
 internal sealed record BoardSnapshot(Guid Root, Dictionary<string, string?> Channels, BoardRow[] Posts,
     BoardSubscription[] Subscriptions, Dictionary<string, BoardOrigin>? Origins = null)
@@ -51,7 +52,7 @@ public sealed partial class CodexInMemoryAgentBoard
             {
                 var registered = byMessage.TryGetValue(entry.Metadata.MessageId, out var key);
                 return new BoardRow(entry.Metadata, registered ? key.Item1 : null, registered ? key.Item2 : null,
-                    entry.Text, entry.Notify, entry.CreatedChannel);
+                    entry.Text, entry.Notify, entry.CreatedChannel, entry.Silent);
             }).ToArray();
             var subscriptionsCopy = subscriptions.SelectMany(pair => pair.Value.Select(member =>
                 new BoardSubscription(pair.Key.Item1, pair.Key.Item2, member.Key, member.Value))).ToArray();
@@ -73,10 +74,11 @@ public sealed partial class CodexInMemoryAgentBoard
             var meta = row.Metadata;
             if (!channels.ContainsKey(meta.ChannelName) || meta.MessageId == Guid.Empty || meta.ThreadId == Guid.Empty ||
                 string.IsNullOrEmpty(row.Text) || Encoding.UTF8.GetByteCount(row.Text) > 65536 ||
-                row.Notify is not { Length: <= 256 } || (row.Caller is null) != (row.Dispatch is null))
+                row.Notify is not { Length: <= 256 } || row.Silent && row.Notify.Length != 0 ||
+                (row.Caller is null) != (row.Dispatch is null))
                 throw new InvalidDataException("Invalid board post.");
             _ = CodexAgentPath.Parse(meta.Author);
-            var entry = new Entry(meta, row.Text, row.Notify, row.Created, row.Text.EnumerateRunes().Count());
+            var entry = new Entry(meta, row.Text, row.Notify, row.Created, row.Silent, row.Text.EnumerateRunes().Count());
             posts.Add(meta.MessageId, entry);
             if (row.Caller is { } caller && row.Dispatch is { } dispatch)
             {
@@ -216,6 +218,12 @@ public sealed partial class CodexPersistentAgentBoard
         => RunAsync(board => board.PostAsync(caller, dispatchId, name, text, thread, createChannel,
             cancellationToken: cancellationToken), true, cancellationToken);
 
+    /// <summary>Persist a post without creating implicit subscriptions or notifications.</summary>
+    public Task<CodexBoardPost> AppendAsync(string dispatchId, string name, string text, Guid? thread = null,
+        bool createChannel = false, CancellationToken cancellationToken = default)
+        => RunAsync(board => board.AppendAsync(caller, dispatchId, name, text, thread, createChannel,
+            cancellationToken), true, cancellationToken);
+
     /// <summary>Read one post by scalar offsets.</summary>
     public Task<CodexBoardContent> ReadPostAsync(Guid message, int offset, int limit,
         CancellationToken cancellationToken = default)
@@ -223,9 +231,14 @@ public sealed partial class CodexPersistentAgentBoard
 
     /// <summary>Change the caller's subscription to a channel or thread.</summary>
     public Task SetSubscriptionAsync(string name, Guid? thread, bool enabled, CancellationToken cancellationToken = default)
+        => SetMemberSubscriptionAsync(name, thread, enabled, caller, cancellationToken);
+
+    /// <summary>Change an active member's subscription with board permission management rights.</summary>
+    public Task SetMemberSubscriptionAsync(string name, Guid? thread, bool enabled, Guid recipient,
+        CancellationToken cancellationToken = default)
         => RunAsync(async board =>
         {
-            await board.SetSubscriptionAsync(caller, name, thread, enabled, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await board.SetSubscriptionAsync(caller, name, thread, enabled, recipient, cancellationToken).ConfigureAwait(false);
             return true;
         }, true, cancellationToken);
 }

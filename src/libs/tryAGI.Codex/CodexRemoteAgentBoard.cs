@@ -110,6 +110,7 @@ public sealed class CodexRemoteAgentBoard : IDisposable
     {
         var method = operation switch
         {
+            CodexBoardOperation.Append => throw new NotSupportedException("Remote boards do not support silent append."),
             CodexBoardOperation.CreateChannel => "create_channel",
             CodexBoardOperation.ListChannels => "list_channels",
             CodexBoardOperation.Post => "post",
@@ -231,9 +232,10 @@ public sealed class CodexRemoteAgentBoard : IDisposable
                 !Guid.TryParseExact(CodexRealtimeProtocol.Text(item, "recipient"), "D", out var recipient) ||
                 recipient != caller || CodexRealtimeProtocol.Text(item, "turn_id") != turn ||
                 !item.TryGetProperty("post", out var post) || post.ValueKind != JsonValueKind.Object ||
-                !Guid.TryParseExact(CodexRealtimeProtocol.Text(post, "message_id"), "D", out _) ||
-                !Guid.TryParseExact(CodexRealtimeProtocol.Text(post, "thread_id"), "D", out _) ||
-                CodexRealtimeProtocol.Text(post, "channel_name") is null ||
+                !Guid.TryParseExact(CodexRealtimeProtocol.Text(post, "message_id"), "D", out var message) || message == Guid.Empty ||
+                !Guid.TryParseExact(CodexRealtimeProtocol.Text(post, "thread_id"), "D", out var thread) || thread == Guid.Empty ||
+                CodexRealtimeProtocol.Text(post, "channel_name") is not { Length: > 0 } channel ||
+                channel.Trim() != channel || channel.Any(char.IsControl) || Encoding.UTF8.GetByteCount(channel) > 512 ||
                 CodexRealtimeProtocol.Text(post, "author") is not { } author ||
                 !post.TryGetProperty("created_at", out var time) || time.ValueKind != JsonValueKind.String ||
                 !time.TryGetDateTimeOffset(out _) ||
@@ -390,4 +392,6 @@ public enum CodexBoardOperation
     ReadPost,
     /// <summary>Change a subscription.</summary>
     SetSubscription,
+    /// <summary>Silent writes are supported only by local boards.</summary>
+    Append,
 }

@@ -56,3 +56,35 @@ Remaining differences include V1 structured spawn, active subtree shutdown, live
 residency, exact Rust status and notification metadata, optional agent model
 lookup and end-to-end error equivalence. The initial V1 send receipt omits
 unobserved agent states. Never interpret it as a completed child turn.
+
+## Agent message board (#157)
+
+Rust 0.180.0 references at `cc8ab2ea5654c15673ca3095fee461c88429a0c3` include
+`agent-message-board-client`, `agent-message-board-host` and `ext/agent-message-board`.
+The board stores a shared discussion separately from the per-agent mailbox.
+
+* `CodexAgentBoardOptions.Select` prefers connected boards. Otherwise V2 and either
+  the board flag or MCP are required. MCP precedes remote, then memory, then
+  persistent local storage. Ephemeral sessions cannot fall back to disk.
+* The local host supplies channel rights for an active identity in the account's
+  root graph. Read, post, reply, channel creation, metadata editing and managing
+  subscriptions are separate grants. A delegated subscription needs management
+  rights and enabling it also requires recipient read access.
+* `PostAsync` publishes discussion. `AppendAsync` records a silent entry without
+  implicit subscriptions or delivery. Mode participates in dispatch replay
+  checks, including after restoring SQLite snapshots. Older rows default to
+  discussion. Root deletion removes the board. Member removal drops subscriptions
+  and dispatch authority while preserving the discussion.
+* The in-memory watch binds one turn per actor. Previews are best effort in commit
+  order, with read access checked again at delivery. SQLite persists subscriptions
+  and posts but does not run an independent notification service.
+* Remote calls use a bearer credential and a root-scoped endpoint. Host admission
+  checks caller identity and graph revision. Root administration covers create,
+  register and delete. Calls support `create_channel`, `list_channels`, `post`,
+  `list_threads`, `search_posts`, `read_thread`, `read_post` and `set_subscription`.
+  Silent append is unsupported remotely. Requests are bounded at 512 KiB and
+  responses at 1 MiB. The notification stream requires readiness and filters
+  frames by actor and turn before submitting to the active-turn callback.
+* `CodexAgentBoardMcp` binds a scoped catalog per caller, refreshes at step
+  boundaries and releases bindings on disposal. Host admission remains required.
+  Offline coverage lives in `SqliteAgentStorageTests` and `AgentIdentityTests`.

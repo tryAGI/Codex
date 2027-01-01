@@ -562,6 +562,163 @@ public sealed class SqliteAgentStorageTests
         }
     }
 
+    private static CodexThreadStore FamilyStore() => new(new BoardStorage
+    {
+        Snapshot = new(new("account", Root, "revision", [new(Root, Child, CodexThreadSpawnEdgeStatus.Open)]),
+            [new(Child, Root, Root, "/root/left")])
+    }, "account");
+
+    [Fact]
+    public async Task SilentWritesKeepDispatchModeAcrossRestore()
+    {
+        using var board = WorkingBoard();
+        var post = await board.AppendAsync(Root, "a", "room", "🧭", createChannel: true, cancellationToken: Ct);
+        var reply = await board.AppendAsync(Root, "b", "room", "ok", post.ThreadId, cancellationToken: Ct);
+        var snapshot = BoardSnapshot.Decode(board.Capture().Encode(), Root);
+        Assert.Empty(snapshot.Subscriptions);
+        using var restored = WorkingBoard();
+        restored.Restore(snapshot);
+        Assert.Equal(reply, await restored.AppendAsync(Root, "b", "room", "ok", post.ThreadId, cancellationToken: Ct));
+        Assert.Equal("🧭", (await restored.ReadPostAsync(Root, post.MessageId, 0, 1, Ct)).Text);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            restored.PostAsync(Root, "b", "room", "ok", post.ThreadId, cancellationToken: Ct));
+        Assert.Equal(2, restored.Capture().Posts.Length);
+        using var invalid = WorkingBoard();
+        var row = snapshot.Posts[0] with { Notify = ["/root"] };
+        Assert.Throws<InvalidDataException>(() => invalid.Restore(snapshot with { Posts = [row] }));
+    }
+
+    [Fact]
+    public async Task BoardChecksScopeAndDelegatedSubscriptions()
+    {
+        var store = FamilyStore();
+        using var foreign = new CodexInMemoryAgentBoard(store, Child, (_, _) => new(true, true, true, true));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            foreign.AppendAsync(Child, "a", "room", "x", createChannel: true, cancellationToken: Ct));
+        var readable = false;
+        using var board = new CodexInMemoryAgentBoard(store, Root,
+            (actor, _) => new(actor.ThreadId == Root || readable, false, false, true, actor.ThreadId == Root));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            board.CreateChannelAsync(Child, "room", subscribe: true, cancellationToken: Ct));
+        await board.CreateChannelAsync(Root, "room", cancellationToken: Ct);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            board.SetSubscriptionAsync(Root, "room", null, true, Child, Ct));
+        readable = true;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            board.SetSubscriptionAsync(Child, "room", null, true, Root, Ct));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            board.AppendAsync(Child, "a", "room", "x", cancellationToken: Ct));
+        await board.SetSubscriptionAsync(Root, "room", null, true, Child, Ct);
+        Assert.Equal(Child, Assert.Single(board.Capture().Subscriptions).Recipient);
+    }
+
+    [Fact]
+    public async Task BoardWatchOrdersDiscussionAndExcludesReplayAndSilentWrites()
+    {
+        using var board = new CodexInMemoryAgentBoard(FamilyStore(), Root, (_, _) => new(true, true, true, true));
+        await board.CreateChannelAsync(Root, "room", cancellationToken: Ct);
+        await board.SetSubscriptionAsync(Child, "room", null, true, cancellationToken: Ct);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        foreach (var turn in new[] { "first", "second" })
+        {
+            await using var watch = board.WatchAsync(Child, turn, timeout.Token).GetAsyncEnumerator(timeout.Token);
+            var pending = watch.MoveNextAsync().AsTask();
+            await using var other = board.WatchAsync(Child, "duplicate", timeout.Token).GetAsyncEnumerator(timeout.Token);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => other.MoveNextAsync().AsTask());
+            await board.AppendAsync(Root, turn + "log", "room", "log", cancellationToken: Ct);
+            var first = await board.PostAsync(Root, turn, "room", "one", notify: ["/root/left"], cancellationToken: Ct);
+            Assert.True(await pending);
+            Assert.Equal(first, watch.Current.Content.Post);
+            Assert.Equal(turn, watch.Current.TurnId);
+            Assert.Equal(Child, watch.Current.Recipient);
+            await board.PostAsync(Root, turn, "room", "one", notify: ["/root/left"], cancellationToken: Ct);
+            var second = await board.PostAsync(Root, turn + "2", "room", "two", cancellationToken: Ct);
+            Assert.True(await watch.MoveNextAsync());
+            Assert.Equal(second, watch.Current.Content.Post);
+        }
+    }
+
+    [Fact]
+    public async Task PersistentSilentAppendSurvivesReopen()
+    {
+        RequireMac();
+        using var fixture = new Fixture();
+        await using var db = await CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(fixture.Path, "account", true, Ct);
+        await Store(db).CreateAsync(Root, Json("{}"), Ct);
+        var board = db.OpenBoard(Root, Root, (_, _) => new(true, true, true, true));
+        var post = await board.AppendAsync("d", "room", "x", createChannel: true, cancellationToken: Ct);
+        await using var other = await CodexMacOsSqliteAgentStorage.OpenWithBoardsAsync(fixture.Path, "account", false, Ct);
+        var reopened = other.OpenBoard(Root, Root, (_, _) => new(true, true, true, true));
+        Assert.Equal(post, await reopened.AppendAsync("d", "room", "x", createChannel: true, cancellationToken: Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            reopened.PostAsync("d", "room", "x", createChannel: true, cancellationToken: Ct));
+    }
+
+    private sealed class BoardHandler(HttpContent response) : HttpMessageHandler
+    {
+        public int Sends { get; private set; }
+        public string? Path { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Sends++;
+            Path = request.RequestUri?.AbsolutePath;
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = response });
+        }
+    }
+
+    private static CodexRemoteAgentBoard RemoteBoard(BoardHandler handler, bool allow = true) =>
+        new(new Uri("https://board.invalid"), FamilyStore(), Root, Child, new CodexBoardCredential(new string('x', 32)),
+            (_, _) => ValueTask.FromResult(allow), handler);
+
+    [Fact]
+    public async Task RemoteBoardRejectsUnsupportedAndUnauthorizedCallsBeforeSendAndBoundsBothDirections()
+    {
+        using var response = new ByteArrayContent(new byte[1024 * 1024 + 1]);
+        using var handler = new BoardHandler(response);
+        using var denied = RemoteBoard(handler, false);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            denied.CallAsync(CodexBoardOperation.ListChannels, Json("{}"), cancellationToken: Ct));
+        using var board = RemoteBoard(handler);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => board.DeleteAsync(Ct));
+        await Assert.ThrowsAsync<NotSupportedException>(() =>
+            board.CallAsync(CodexBoardOperation.Append, Json("{}"), cancellationToken: Ct));
+        var large = Json("{\"text\":\"" + new string('a', 512 * 1024) + "\"}");
+        await Assert.ThrowsAsync<CodexProtocolException>(() =>
+            board.CallAsync(CodexBoardOperation.Post, large, dispatchId: "d", cancellationToken: Ct));
+        Assert.Equal(0, handler.Sends);
+        await Assert.ThrowsAsync<CodexProtocolException>(() =>
+            board.CallAsync(CodexBoardOperation.ListChannels, Json("{}"), cancellationToken: Ct));
+        Assert.Equal(1, handler.Sends);
+        Assert.Equal($"/v1/boards/{Root:D}/call", handler.Path);
+    }
+
+    [Fact]
+    public async Task RemoteBoardDeliversOnlyValidCurrentTurnNoticesAfterReady()
+    {
+        static string Frame(Guid recipient, string turn, Guid message, string channel) =>
+            "event: notification\ndata: " + $$$"""
+            {"recipient":"{{{recipient}}}","turn_id":"{{{turn}}}","post":{"message_id":"{{{message}}}","thread_id":"{{{Root}}}","channel_name":"{{{channel}}}","author":"/root","created_at":"2026-01-01T00:00:00Z","n_chars":1,"truncated":false,"text_preview":"x"}}
+            """ + "\n\n";
+        using var response = new StringContent("event: ready\ndata: {}\n\n" +
+            Frame(Root, "t", Id(3), "room") + Frame(Child, "old", Id(4), "room") +
+            Frame(Child, "t", Guid.Empty, "room") + Frame(Child, "t", Id(5), " ") +
+            Frame(Child, "t", Id(6), "room") + Frame(Child, "t", Id(7), "room"));
+        using var handler = new BoardHandler(response);
+        using var board = RemoteBoard(handler);
+        var received = new List<Guid>();
+        await board.WatchAsync("t", (notice, _) =>
+        {
+            received.Add(notice.Post.GetProperty("message_id").GetGuid());
+            return ValueTask.CompletedTask;
+        }, Ct);
+        Assert.Equal(new[] { Id(6), Id(7) }, received);
+        Assert.Equal($"/v1/boards/{Root:D}/notifications", handler.Path);
+    }
+
     private static BoardSnapshot SampleBoard() => new(Root, new(StringComparer.Ordinal) { ["room"] = null },
         [new(new(Id(111), Id(111), "room", "/root/left", DateTimeOffset.UnixEpoch), Child,
             "dispatch", "hello 😀", ["/root"], true)],
