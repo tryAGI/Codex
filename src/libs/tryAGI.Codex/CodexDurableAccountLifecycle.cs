@@ -19,11 +19,11 @@ public sealed class CodexDurableAccountLifecycleAuthority : ICodexBrowserLoginAu
     internal string? CommittedEpoch(CodexAccountLifecycleTarget target) =>
         grants.TryGetValue(target, out var grant) ? Volatile.Read(ref grant.Epoch) : null;
 
-    private Admission Consume(CodexAccountLifecycleTarget target, CodexAccountLifecycleOperation operation)
+    private Admission? TryConsume(CodexAccountLifecycleTarget target, CodexAccountLifecycleOperation operation)
     {
         if (!grants.TryGetValue(target, out var grant) || grant.Operation != operation ||
             Interlocked.Exchange(ref grant.Consumed, 1) != 0)
-            throw new CodexProtocolException("Missing or expired account authorization.");
+            return null;
         return grant;
     }
 
@@ -78,7 +78,7 @@ public sealed class CodexDurableAccountLifecycleAuthority : ICodexBrowserLoginAu
     private async Task<bool> CommitAsync(CodexAccountLifecycleOperation operation, CodexAccountLifecycleTarget target,
         Guid loginId, CodexOAuthTokens tokens, CancellationToken ct)
     {
-        var grant = Consume(target, operation);
+        if (TryConsume(target, operation) is not { } grant) return false;
         var epoch = await directory.CommitNewLoginAsync(target, loginId, tokens, acquirePolicy, ct, operation).ConfigureAwait(false);
         Volatile.Write(ref grant.Epoch, epoch);
         return epoch is not null;
@@ -87,7 +87,7 @@ public sealed class CodexDurableAccountLifecycleAuthority : ICodexBrowserLoginAu
     /// <inheritdoc />
     public async Task<bool> TryLogoutAsync(CodexAccountLifecycleTarget target, CancellationToken cancellationToken)
     {
-        var grant = Consume(target, CodexAccountLifecycleOperation.Logout);
+        if (TryConsume(target, CodexAccountLifecycleOperation.Logout) is not { } grant) return false;
         var epoch = await directory.CommitLocalLogoutAsync(target, acquirePolicy, cancellationToken).ConfigureAwait(false);
         Volatile.Write(ref grant.Epoch, epoch);
         return epoch is not null;

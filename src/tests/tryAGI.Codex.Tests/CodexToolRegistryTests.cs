@@ -10,10 +10,19 @@ public sealed class CodexToolRegistryTests
         return doc.RootElement.Clone();
     }
 
+    [Fact]
+    public void StopWordsInBothDescriptionAndQueryDoNotProduceHits()
+    {
+        var tool = Tool(null, "lookup", CodexToolExposure.Deferred, searchText: "example second inventory");
+        var registry = new CodexToolRegistry([tool]);
+        Assert.Empty(registry.Search("example second"));
+        Assert.Equal(tool.Identity, Assert.Single(registry.Search("example second inventory")).Identity);
+    }
+
     private static CodexRegisteredTool Tool(string? ns, string name, CodexToolExposure exposure,
         string kind = "function", string? searchText = null) =>
         new(new CodexToolIdentity(ns, name),
-            Json($$"""{"type":"{{kind}}","name":"{{name}}","description":"example","parameters":{"type":"object"} }"""),
+            Json($$"""{"type":"{{kind}}","name":"{{name}}","description":"inventory","parameters":{"type":"object"} }"""),
             exposure, SearchText: searchText);
 
     // Rust 0.180.0 tools/src/tool_search_tests.rs
@@ -60,18 +69,18 @@ public sealed class CodexToolRegistryTests
     {
         var function = new CodexRegisteredTool(new(null, "add_row"), Json("""
             {"type":"function","name":"add_row","parameters":{"items":{"anyOf":[
-              {"description":" first "},{"properties":{"second":{"description":"value"}}}]}}}
+              {"description":" first "},{"properties":{"quantity":{"description":"value"}}}]}}}
             """), CodexToolExposure.Deferred);
         var custom = new CodexRegisteredTool(new(null, "apply_patch"), Json("""
             {"type":"custom","name":"apply_patch","description":"Apply a patch",
              "format":{"type":"grammar","syntax":"lark","definition":"hiddenGrammar"}}
             """), CodexToolExposure.Deferred);
-        Assert.Equal("add_row add row first second value", CodexToolRegistry.SearchText(function));
+        Assert.Equal("add_row add row first quantity value", CodexToolRegistry.SearchText(function));
         Assert.Equal("apply_patch Apply a patch lark", CodexToolRegistry.SearchText(custom));
         var registry = new CodexToolRegistry([function, custom]);
         Assert.Empty(registry.Search("functions hiddenGrammar anyOf grammar"));
         Assert.Equal(custom.Identity, Assert.Single(registry.Search("lark")).Identity);
-        Assert.Equal(function.Identity, Assert.Single(registry.Search("second")).Identity);
+        Assert.Equal(function.Identity, Assert.Single(registry.Search("quantity")).Identity);
         var overridden = new CodexToolRegistry([custom with { SearchText = "override" }]);
         Assert.Empty(overridden.Search("lark"));
         Assert.Single(overridden.Search("override"));
@@ -259,15 +268,15 @@ public sealed class CodexToolRegistryTests
         Assert.Empty(registry.Search("hint"));
         for (var i = 0; i < 2; i++)
         {
-            var ns = Assert.Single(registry.SearchModelTools("example"));
+            var ns = Assert.Single(registry.SearchModelTools("inventory"));
             Assert.Equal("hint\n\nTools in the desk namespace.", ns.GetProperty("description").GetString());
             Assert.Equal(2, ns.GetProperty("tools").GetArrayLength());
             Assert.All(ns.GetProperty("tools").EnumerateArray(),
-                child => Assert.Equal("example", child.GetProperty("description").GetString()));
+                child => Assert.Equal("inventory", child.GetProperty("description").GetString()));
         }
         Assert.DoesNotContain("hint", options.ToString());
         Assert.DoesNotContain("hint", Assert.Single(registry.CreateModelTools([a.Identity])).GetRawText());
-        Assert.All(registry.Registrations, tool => Assert.Equal("example", tool.Definition.GetProperty("description").GetString()));
+        Assert.All(registry.Registrations, tool => Assert.Equal("inventory", tool.Definition.GetProperty("description").GetString()));
     }
 
     [Theory]
@@ -305,11 +314,11 @@ public sealed class CodexToolRegistryTests
         var options = new CodexIndirectToolPrefixes(BuiltinToolNamespaces: Guidance("functions", " hint "),
             BuiltinTools: [tool.Identity]);
         var registry = new CodexToolRegistry([tool], options);
-        Assert.Equal("hint", Assert.Single(registry.SearchModelTools("example")).GetProperty("description").GetString());
-        Assert.Equal("example", Assert.Single(registry.CodeModeTools()).Definition.GetProperty("description").GetString());
-        Assert.Equal("example", Assert.Single(registry.Search("example", codeMode: true)).Definition.GetProperty("description").GetString());
+        Assert.Equal("hint", Assert.Single(registry.SearchModelTools("inventory")).GetProperty("description").GetString());
+        Assert.Equal("inventory", Assert.Single(registry.CodeModeTools()).Definition.GetProperty("description").GetString());
+        Assert.Equal("inventory", Assert.Single(registry.Search("inventory", codeMode: true)).Definition.GetProperty("description").GetString());
         var other = new CodexToolRegistry([tool], options with { BuiltinTools = [new(null, "unknown")] });
-        Assert.Equal("", Assert.Single(other.SearchModelTools("example")).GetProperty("description").GetString());
+        Assert.Equal("", Assert.Single(other.SearchModelTools("inventory")).GetProperty("description").GetString());
     }
 
     [Fact]
@@ -323,13 +332,13 @@ public sealed class CodexToolRegistryTests
             Tool(null, "hidden", CodexToolExposure.Hidden)], new(prefixes));
         prefixes.Clear();
         Assert.Empty(registry.Search("rules", codeMode: true));
-        Assert.Equal("example", Assert.Single(registry.CreateModelTools()).GetProperty("description").GetString());
+        Assert.Equal("inventory", Assert.Single(registry.CreateModelTools()).GetProperty("description").GetString());
         Assert.Equal(2, registry.CodeModeTools().Count);
         Assert.All(registry.CodeModeTools(),
-            tool => Assert.Equal("rules\n\nexample", tool.Definition.GetProperty("description").GetString()));
-        var nested = Assert.Single(registry.Search("example", codeMode: true));
+            tool => Assert.Equal("rules\n\ninventory", tool.Definition.GetProperty("description").GetString()));
+        var nested = Assert.Single(registry.Search("inventory", codeMode: true));
         Assert.Equal("nested", nested.Identity.Name);
-        Assert.Equal("rules\n\nexample", nested.Definition.GetProperty("description").GetString());
+        Assert.Equal("rules\n\ninventory", nested.Definition.GetProperty("description").GetString());
     }
 
     [Fact]
@@ -352,6 +361,6 @@ public sealed class CodexToolRegistryTests
                 [tool.Identity] = "desk", [new("desk", "unknown")] = "Desk"
             });
         var registry = new CodexToolRegistry([tool], options);
-        Assert.DoesNotContain("hint", Assert.Single(registry.SearchModelTools("example")).GetRawText());
+        Assert.DoesNotContain("hint", Assert.Single(registry.SearchModelTools("inventory")).GetRawText());
     }
 }

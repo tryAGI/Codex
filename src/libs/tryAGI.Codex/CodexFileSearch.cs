@@ -272,8 +272,10 @@ public sealed class CodexFileSearch : IAsyncDisposable
     {
         await AuthorizeAsync(roots, ct).ConfigureAwait(false);
         if (query.Length == 0) return [];
-        var pattern = new CodexFileSearchMatcher(query);
-        if (previous is not null && !pattern.Narrows(new CodexFileSearchMatcher(previous.Query)))
+        static CodexFileSearchMatcher Pattern(string value) =>
+            new(value.Replace('/', Path.DirectorySeparatorChar).Normalize(NormalizationForm.FormC));
+        var pattern = Pattern(query);
+        if (previous is not null && !pattern.Narrows(Pattern(previous.Query)))
             previous = null;
         Candidate? exactFolder = null;
         uint[] originalHighlights = [];
@@ -300,8 +302,23 @@ public sealed class CodexFileSearch : IAsyncDisposable
                     string.Equals(full, path, CodexFileSystem.PathComparison));
                 if (string.Equals(full, owner, CodexFileSystem.PathComparison)) continue;
                 var relative = owner == root ? entry : entry with { Path = Path.GetRelativePath(owner, full) };
-                var match = previous?.Contains(relative.Path) == true
-                    ? null : pattern.Rank(owner, relative, scanned, ct);
+                Candidate? match = null;
+                if (previous?.Contains(relative.Path) != true)
+                {
+                    match = pattern.Rank(owner, relative, scanned, ct);
+                    // Retry canonically equivalent graphemes only on a miss. Keep the
+                    // authorized spelling for identity, display and subsequent reads.
+                    if (match is null && !relative.Path.IsNormalized(NormalizationForm.FormC))
+                    {
+                        var composed = relative with { Path = relative.Path.Normalize(NormalizationForm.FormC) };
+                        if (pattern.Rank(owner, composed, scanned, ct) is { } retry)
+                            match = retry with { Result = retry.Result with
+                            {
+                                Path = relative.Path,
+                                FileName = Path.GetFileName(relative.Path),
+                            } };
+                    }
+                }
                 if (match is null) rejected?.Add(relative.Path);
                 else
                 {
@@ -376,7 +393,12 @@ public sealed class CodexFileSearch : IAsyncDisposable
             var score = b.PathScore.CompareTo(a.PathScore);
             if (score != 0) return score;
             var length = a.PathLength.CompareTo(b.PathLength);
-            return length != 0 ? length : a.Sequence.CompareTo(b.Sequence);
+            if (length != 0) return length;
+            // Break ties before promotion and truncation, independently of the filesystem walk.
+            var path = MatchComparer.ScalarOrder(a.Result.Path, b.Result.Path);
+            if (path != 0) return path;
+            var root = MatchComparer.ScalarOrder(a.Result.Root, b.Result.Root);
+            return root != 0 ? root : a.Sequence.CompareTo(b.Sequence);
         }
 
         public int Compare(Candidate? a, Candidate? b)
@@ -402,7 +424,7 @@ public sealed class CodexFileSearch : IAsyncDisposable
             return ScalarOrder(a.Path, b.Path);
         }
 
-        private static int ScalarOrder(string left, string right)
+        internal static int ScalarOrder(string left, string right)
         {
             // Rust string ordering is UTF-8 byte ordering, equivalent to scalar order
             // for well-formed Unicode, not .NET UTF-16 code-unit ordering.

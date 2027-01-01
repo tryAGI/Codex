@@ -200,7 +200,7 @@ public sealed class CodexSkillSnapshot
                                 if (!CommonEnvironmentVariable(name))
                                 {
                                     paths.Add(path);
-                                    if (!IsOtherToolPath(path)) names.Add(name);
+                                    // A linked mention selects only its path, never a namesake.
                                 }
                                 index = close + 1;
                                 continue;
