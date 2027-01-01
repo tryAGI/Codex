@@ -111,10 +111,10 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Exercise both memory pipelines with system SQLite
+      - name: Exercise memory pipelines and agent boards with system SQLite
         run: |
           dotnet test src/tests/tryAGI.Codex.Tests/tryAGI.Codex.Tests.csproj -c Release \
-            --filter 'FullyQualifiedName~CodexSqliteMemory|FullyQualifiedName~CodexMemoryBackendTests|FullyQualifiedName~CodexMemoryJobsTests|FullyQualifiedName~CodexMemoryPolicyTests' \
+            --filter 'FullyQualifiedName~CodexSqliteMemory|FullyQualifiedName~CodexMemoryBackendTests|FullyQualifiedName~CodexMemoryJobsTests|FullyQualifiedName~CodexMemoryPolicyTests|FullyQualifiedName~SqliteAgentStorageTests.PersistentSilentAppendSurvivesReopen|FullyQualifiedName~SqliteAgentStorageTests.BoardRevisionFencesDeletionAndConcurrentWrites|FullyQualifiedName~SqliteAgentStorageTests.BoardFormatRequiresExplicitOptIn' \
             --logger 'console;verbosity=normal' --logger 'trx;LogFileName=memory.trx' \
             --results-directory "$RUNNER_TEMP/memory"
       - name: Require passing storage and native thread results without skips
@@ -128,6 +128,9 @@ jobs:
           cases = root.findall(".//{*}UnitTestResult")
           names = [case.attrib["testName"] for case in cases]
           required = {
+              "SqliteAgentStorageTests.PersistentSilentAppendSurvivesReopen",
+              "SqliteAgentStorageTests.BoardRevisionFencesDeletionAndConcurrentWrites",
+              "SqliteAgentStorageTests.BoardFormatRequiresExplicitOptIn",
               "OnlyOneFreshRunnerWinsForEachJobAcrossIndependentConnections(global: True)",
               "OnlyOneFreshRunnerWinsForEachJobAcrossIndependentConnections(global: False)",
               "ExhaustedRetriesPersistAcrossReopenAndResetOnlyForNewerSource",
@@ -150,6 +153,6 @@ jobs:
           }
           missing = sorted(name for name in required if not any(case.lower().endswith("." + name.lower()) for case in names))
           if missing or any(case.get("outcome") != "Passed" for case in cases):
-              raise SystemExit(f"Missing cases {missing} or unsuccessful memory tests")
-          print(f"Verified {len(cases)} memory cases on {os.environ['GITHUB_SHA']}")
+              raise SystemExit(f"Missing cases {missing} or unsuccessful memory or agent board tests")
+          print(f"Verified {len(cases)} memory and agent board cases on {os.environ['GITHUB_SHA']}")
           PY
