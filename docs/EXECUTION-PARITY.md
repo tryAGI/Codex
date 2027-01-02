@@ -249,10 +249,14 @@ An approved, denied, timed-out or aborted review never creates an execution gran
 Local validation on macOS arm64 / .NET 10: 15 focused Guardian journal tests passed,
 0 failed, 0 skipped; 55 combined Guardian/review/approval tests passed, 0 failed, 0 skipped.
 Admitted receipt native-20261127-13ed91c03d1c4f2389cfb937dd609923.
-Storage round-trips through source-generated metadata in the CAS test adapter; this does not
-certify real host persistence, actual reviewer execution or live delivery. Strict-review
-dispatch fencing, warning notifications and uncertain-publication reconciliation remain #142;
-review runner and real history integration remain #129/#130/#113.
+The macOS approval job also requires two encrypted SQLite reopen scenarios. They cover
+strict mode and warning reconciliation (#142), and denial history lookup (#130).
+After actor authorization, the host can pass the validated review context and a separately
+selected pending approval ID to `CodexGuardianReviewJournal.ResolveDeniedActionAsync`.
+The raw event must match the stored digest and the approval must still be current.
+`CodexGuardianTurnPolicy.DispatchAsync` checks strict review separately from consumption.
+The host still owns reviewer execution, credential checks, actual delivery and atomic
+revision checks at the external effect boundary. These offline cases do not call a reviewer.
 
 ## Descriptor-relative filesystem access (#103 and #144)
 

@@ -16,7 +16,7 @@ public sealed partial class CodexGuardianReviewJournalTests
         }
     }
 
-    private static CodexGuardianTurnPolicy Policy(Fixture f, TurnStorage storage,
+    private static CodexGuardianTurnPolicy Policy(Fixture f, ICodexGuardianTurnStorage storage,
         Func<CodexGuardianNotice, CancellationToken, ValueTask>? notify = null) =>
         new(new("account", f.Thread.ToString(), "turn"), "connection", storage, f.Approvals,
             (_, _) => ValueTask.CompletedTask, notify ?? ((_, _) => ValueTask.CompletedTask));
@@ -94,7 +94,7 @@ public sealed partial class CodexGuardianReviewJournalTests
     public async Task NewStrictRequirementAfterConsumptionBurnsGrantWithoutDispatch()
     {
         var f = new Fixture();
-        var policy = Policy(f, new());
+        var policy = Policy(f, new TurnStorage());
         var id = Guid.NewGuid();
         var pending = await f.Approvals.RequestAsync(id, f.Action, DateTimeOffset.UtcNow.AddMinutes(2), Ct);
         await f.Approvals.DecideAsync(id, f.Action, pending.Revision, true, "reviewer", Ct);
@@ -105,5 +105,68 @@ public sealed partial class CodexGuardianReviewJournalTests
                 if (++checks == 2) await policy.RequireStrictAsync(Guid.NewGuid(), Strict(f), token);
             }, (_, _, _) => throw new InvalidOperationException(), Ct));
         Assert.Equal(CodexApprovalState.Consumed, (await f.Approvals.ReadAsync(id, Ct))?.State);
+    }
+
+    [Fact]
+    public async Task RevokedPublicationLeavesStrictRequirementAndCancellationDoesNotConfirm()
+    {
+        var f = new Fixture();
+        var storage = new TurnStorage();
+        var id = Guid.NewGuid();
+        var published = 0;
+        var policy = new CodexGuardianTurnPolicy(new("account", f.Thread.ToString(), "turn"), "connection",
+            storage, f.Approvals, (_, _) => storage.State is null ? ValueTask.CompletedTask :
+                throw new UnauthorizedAccessException(), (_, _) => { published++; return ValueTask.CompletedTask; });
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => policy.RequireStrictAsync(id, Strict(f), Ct));
+        Assert.Equal(0, published);
+        var reopened = Policy(f, storage);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reopened.ReconcileAsync(id, (_, _) =>
+        {
+            cancel.Cancel();
+            return ValueTask.FromResult(false);
+        }, cancel.Token));
+        var state = await reopened.ReadAsync(Ct);
+        Assert.True(state.Strict);
+        Assert.False(Assert.Single(state.Notices).Confirmed);
+    }
+
+    [Fact]
+    public async Task SqliteGuardianRecoversStrictAndWarningWithoutReplayingUncertainDelivery()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Requires the macOS SQLite adapter.");
+        var directory = CodexFileSystem.Canonical(Directory.CreateTempSubdirectory("guardian-turn-").FullName);
+        try
+        {
+            var path = Path.Combine(directory, "guardian.sqlite");
+            var key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            var f = new Fixture();
+            var strictId = Guid.NewGuid();
+            var warningId = Guid.NewGuid();
+            var warning = new CodexAppServerGuardianWarningNotification { ThreadId = f.Thread.ToString(), Message = "notice" };
+            await using (var db = await CodexMacOsSqliteGuardianStorage.OpenAsync(path, "account", key, true, Ct))
+            {
+                var policy = Policy(f, db, (_, _) => throw new IOException());
+                await Assert.ThrowsAsync<IOException>(() => policy.RequireStrictAsync(strictId, Strict(f), Ct));
+                await Assert.ThrowsAsync<IOException>(() => policy.WarnAsync(warningId, warning, Ct));
+            }
+            await using (var db = await CodexMacOsSqliteGuardianStorage.OpenAsync(path, "account", key, false, Ct))
+            {
+                var policy = Policy(f, db, (_, _) => throw new InvalidOperationException("Duplicate publication."));
+                Assert.True((await policy.ReadAsync(Ct)).Strict);
+                Assert.False((await policy.RequireStrictAsync(strictId, Strict(f), Ct)).Confirmed);
+                Assert.False((await policy.WarnAsync(warningId, warning, Ct)).Confirmed);
+                foreach (var id in new[] { strictId, warningId })
+                    Assert.True((await policy.ReconcileAsync(id, (notice, _) =>
+                        ValueTask.FromResult(notice.Id == id), Ct)).Confirmed);
+            }
+            await using var final = await CodexMacOsSqliteGuardianStorage.OpenAsync(path, "account", key, false, Ct);
+            var restored = await Policy(f, final).ReadAsync(Ct);
+            Assert.True(restored.Strict);
+            Assert.Equal(4, restored.Revision);
+            Assert.All(restored.Notices, n => Assert.True(n.Confirmed));
+            Assert.Empty(f.ApprovalStorage.Records);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 }

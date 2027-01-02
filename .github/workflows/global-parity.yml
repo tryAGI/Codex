@@ -63,7 +63,7 @@ jobs:
       - name: Exercise actual SQLite transactions, crash recovery and guarded effects
         run: |
           dotnet test src/tests/tryAGI.Codex.Tests/tryAGI.Codex.Tests.csproj -c Release \
-            --filter 'FullyQualifiedName~CodexSqliteApprovalStorageTests' \
+            --filter 'FullyQualifiedName~CodexSqliteApprovalStorageTests|FullyQualifiedName~SqliteGuardianRecoversStrictAndWarningWithoutReplayingUncertainDelivery|FullyQualifiedName~SqliteGuardianResolvesOnlyExactDurableDenialAcrossReopen' \
             --logger 'console;verbosity=normal' --logger 'trx;LogFileName=approval.trx' \
             --results-directory "$RUNNER_TEMP/approval"
       - name: Require every approval scenario to have executed successfully
@@ -89,6 +89,8 @@ jobs:
               "ExactPatchCreatesOnlyTheApprovedFile",
               "ExactToolExecutesOnlyOnceAcrossReopen",
               "ChangedPolicyAfterConsumptionBurnsApproval",
+              "SqliteGuardianRecoversStrictAndWarningWithoutReplayingUncertainDelivery",
+              "SqliteGuardianResolvesOnlyExactDurableDenialAcrossReopen",
               "CancellationBeforeConsumptionLeavesApprovalIntact",
           }
           for kind in ("FileChange", "Tool", "Command"):

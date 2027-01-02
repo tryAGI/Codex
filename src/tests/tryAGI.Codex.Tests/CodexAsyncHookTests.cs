@@ -162,4 +162,68 @@ public sealed class CodexAsyncHookTests
         Assert.Empty(queue.DrainTurn(Scope, "b"));
         Assert.Equal(new[] { "a", "c" }, queue.Drain(Scope).Select(x => x.Context.TurnId));
     }
+
+    [Theory]
+    [InlineData("SessionStart", true)]
+    [InlineData("UserPromptSubmit", true)]
+    [InlineData("Stop", false)]
+    [InlineData("Interrupt", false)]
+    public async Task ResolvedHooksKeepAsyncAndBuiltinLifecyclePrivate(string eventName, bool suppliesContext)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var queue = new CodexAsyncHookQueue(Scope);
+        var context = Context(eventName);
+        var config = CodexHookConfiguration.Resolve(
+        [
+            new("builtin", Hook("builtin", "sync", name: eventName) with { Builtin = true }, "built"),
+            new("async", Hook("async", name: eventName), "current"),
+            new("modified", Hook("modified", name: eventName), "changed")
+        ], [new("user", new Dictionary<string, CodexHookPreference>
+        {
+            ["async"] = new(TrustedHash: "current"),
+            ["modified"] = new(TrustedHash: "previous")
+        })]);
+        var admissions = 0;
+        var published = 0;
+        var runtime = Runtime(queue, (invocation, _) =>
+        {
+            if (invocation.Definition.Builtin) return Task.FromResult(new CodexHookExecutionResult(0));
+            var output = suppliesContext
+                ? Json($$$"""{"hookSpecificOutput":{"hookEventName":"{{{eventName}}}","additionalContext":"note"}}""")
+                : Json("""{"systemMessage":"notice"}""");
+            return Task.FromResult(new CodexHookExecutionResult(0, output));
+        }, (_, _, _) => { Interlocked.Increment(ref published); return Task.CompletedTask; },
+        (_, _) => { Interlocked.Increment(ref admissions); return ValueTask.FromResult(true); });
+        var outcome = await runtime.RunAsync(context, config.Select(context), Json("{}"), cancellationToken: ct);
+        Assert.True(outcome.CanProceed);
+        Assert.Single(outcome.Runs);
+        await queue.WaitForPendingAsync(ct);
+        Assert.Equal(2, admissions);
+        Assert.Equal(0, published);
+        var result = Assert.Single(queue.DrainContext(Scope, 128, 65536));
+        Assert.Equal("completed", result.Run.GetProperty("status").GetString());
+        if (suppliesContext) Assert.Equal("note", Assert.Single(result.AdditionalContexts));
+        else Assert.Equal("notice", Assert.Single(result.Warnings));
+        Assert.Empty(queue.Drain(Scope));
+    }
+
+    [Fact]
+    public async Task CancellationFromStartedNotificationStopsBeforeHostAdmission()
+    {
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await using var queue = new CodexAsyncHookQueue(Scope);
+        var events = new List<string>();
+        var admissions = 0;
+        var runtime = Runtime(queue, (_, _) => throw new InvalidOperationException(),
+            (method, _, _) =>
+            {
+                events.Add(method);
+                if (method == "hook/started") cancel.Cancel();
+                return Task.CompletedTask;
+            }, (_, _) => { admissions++; return ValueTask.FromResult(true); });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            runtime.RunAsync(Context(), [Hook("visible", "sync")], Input, cancellationToken: cancel.Token));
+        Assert.Equal(0, admissions);
+        Assert.Equal(["hook/started", "hook/completed"], events);
+    }
 }

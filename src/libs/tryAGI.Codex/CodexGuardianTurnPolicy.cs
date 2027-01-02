@@ -77,16 +77,16 @@ public sealed class CodexGuardianTurnPolicy
         var body = notice.Payload;
         if (notice.Id == Guid.Empty || body.ValueKind != JsonValueKind.Object ||
             body.GetRawText().Length > 65536 || !body.TryGetProperty("threadId", out var thread) ||
-            thread.GetString() != key.ThreadId) throw new InvalidDataException("Invalid Guardian event.");
+            thread.ValueKind != JsonValueKind.String || thread.GetString() != key.ThreadId) throw new InvalidDataException("Invalid Guardian event.");
         CodexCommandExecution.EnsureUniqueFields(body);
         if (notice.Method == StrictMethod)
         {
-            if (!body.TryGetProperty("turnId", out var turn) || turn.GetString() != key.TurnId ||
-                !body.TryGetProperty("startedAtMs", out var time) || !time.TryGetInt64(out var ms) || ms < 0)
+            if (!body.TryGetProperty("turnId", out var turn) || turn.ValueKind != JsonValueKind.String || turn.GetString() != key.TurnId ||
+                !body.TryGetProperty("startedAtMs", out var time) || time.ValueKind != JsonValueKind.Number || !time.TryGetInt64(out var ms) || ms < 0)
                 throw new InvalidDataException("Invalid strict-review event.");
         }
         else if (notice.Method != WarningMethod || !body.TryGetProperty("message", out var message) ||
-            string.IsNullOrWhiteSpace(message.GetString())) throw new InvalidDataException("Invalid Guardian warning.");
+            message.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(message.GetString())) throw new InvalidDataException("Invalid Guardian warning.");
     }
 
     /// <summary>Reads a validated immutable snapshot, including attempted but unconfirmed publications.</summary>
@@ -98,7 +98,7 @@ public sealed class CodexGuardianTurnPolicy
         var state = await storage.ReadAsync(key, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (state is null) return new(key, 0, []);
-        if (state.Turn != key || state.Notices.Count == 0 ||
+        if (state.Turn != key || state.Notices is not { Count: > 0 } || state.Notices.Any(n => n is null) ||
             state.Revision != state.Notices.Count + (long)state.Notices.Count(n => n.Confirmed) ||
             state.Notices.Select(n => n.Id).Distinct().Count() != state.Notices.Count)
             throw new InvalidDataException("Invalid Guardian turn revision.");
@@ -127,6 +127,10 @@ public sealed class CodexGuardianTurnPolicy
             ct.ThrowIfCancellationRequested();
             if (!await storage.CompareExchangeAsync(next, state.Revision, ct).ConfigureAwait(false)) continue;
             ct.ThrowIfCancellationRequested();
+            // The durable write can outlive the original connection's authority.
+            // Leave a pending receipt if delivery is no longer authorized.
+            await authorize(key, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             await publish(notice, ct).ConfigureAwait(false);
             return await ConfirmAsync(notice, ct).ConfigureAwait(false);
         }
@@ -141,7 +145,9 @@ public sealed class CodexGuardianTurnPolicy
         var state = await ReadAsync(cancellationToken).ConfigureAwait(false);
         var notice = state.Notices.Single(n => n.Id == id);
         if (notice.Confirmed) return notice;
-        if (!await verify(notice, cancellationToken).ConfigureAwait(false)) return notice;
+        var delivered = await verify(notice, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!delivered) return notice;
         return await ConfirmAsync(notice, cancellationToken).ConfigureAwait(false);
     }
 
@@ -158,7 +164,9 @@ public sealed class CodexGuardianTurnPolicy
             records[index] = notice with { Confirmed = true };
             var next = new CodexGuardianTurnState(key, checked(state.Revision + 1), Array.AsReadOnly(records));
             ct.ThrowIfCancellationRequested();
-            if (await storage.CompareExchangeAsync(next, state.Revision, ct).ConfigureAwait(false)) return records[index];
+            if (!await storage.CompareExchangeAsync(next, state.Revision, ct).ConfigureAwait(false)) continue;
+            ct.ThrowIfCancellationRequested();
+            return records[index];
         }
         throw new InvalidOperationException("Concurrent Guardian confirmations.");
     }

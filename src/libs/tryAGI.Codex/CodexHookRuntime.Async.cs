@@ -34,6 +34,7 @@ public sealed partial class CodexHookRuntime
                 throw new UnauthorizedAccessException("Async hook was not admitted.");
             ct.ThrowIfCancellationRequested();
             ObserveHookLifecycle(invocation, "admitted", clock.GetUtcNow());
+            ct.ThrowIfCancellationRequested();
             var result = await execute(invocation, ct).WaitAsync(ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (result.ExitCode != 0) throw new IOException("Async hook handler failed.");
@@ -62,11 +63,7 @@ public sealed partial class CodexHookRuntime
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            status = "stopped";
-            message = "Asynchronous hook was cancelled or expired.";
-            entries.Clear();
-            contexts.Clear();
-            warnings.Clear();
+            // Settle cancellation below, including adapters that completed after expiry.
         }
         catch (Exception error) when (error is not (OutOfMemoryException or StackOverflowException))
         {
@@ -78,6 +75,15 @@ public sealed partial class CodexHookRuntime
             entries.Add(new("error", message));
         }
 
+        // A cancellation during output parsing must not leak late context to the next step.
+        if (ct.IsCancellationRequested)
+        {
+            status = "stopped";
+            message = "Asynchronous hook was cancelled or expired.";
+            entries.Clear();
+            contexts.Clear();
+            warnings.Clear();
+        }
         var endedAt = clock.GetUtcNow();
         ObserveHookLifecycle(invocation, status, endedAt);
         return new(invocation.Context, Summary(invocation, status, message, started, endedAt, entries),

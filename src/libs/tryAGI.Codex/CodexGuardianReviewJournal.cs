@@ -107,6 +107,7 @@ public sealed class CodexGuardianReviewJournal
             return existing is not null ? SameStart(existing, scope, payload) : throw Conflict();
         }
         cancellationToken.ThrowIfCancellationRequested();
+        await AuthorizeAsync(scope, cancellationToken).ConfigureAwait(false);
         await notify(StartedMethod, pending.Started.Clone(), cancellationToken).ConfigureAwait(false);
         return new(await ConfirmAsync(scope, terminal: false, cancellationToken).ConfigureAwait(false), true, true);
     }
@@ -153,6 +154,7 @@ public sealed class CodexGuardianReviewJournal
             // published. Retain the terminal decision, but do not overtake an uncertain start.
             if (!next.StartedConfirmed) return new(next, true, false);
             cancellationToken.ThrowIfCancellationRequested();
+            await AuthorizeAsync(scope, cancellationToken).ConfigureAwait(false);
             await notify(CompletedMethod, next.Completed.Value.Clone(), cancellationToken).ConfigureAwait(false);
             return new(await ConfirmAsync(scope, terminal: true, cancellationToken).ConfigureAwait(false), true, true);
         }
@@ -166,6 +168,25 @@ public sealed class CodexGuardianReviewJournal
         if (current is null) return null;
         await AuthorizeAsync(current.Scope, cancellationToken).ConfigureAwait(false);
         return current;
+    }
+
+    /// <summary>Resolves a host-authenticated review RPC against durable history. The host must
+    /// authorize the caller and supply the pending approval independently of the RPC payload.
+    /// This only binds evidence. It neither approves nor executes the action.</summary>
+    public Task<CodexGuardianEscalation?> ResolveDeniedActionAsync(CodexReviewContext context,
+        Guid pendingApprovalId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (context.AccountId != accountId || context.ConnectionId != connectionId ||
+            context.Method != "thread/approveGuardianDeniedAction" || context.OperationId == Guid.Empty ||
+            context.ThreadId == Guid.Empty || string.IsNullOrWhiteSpace(context.ActorId))
+            throw new UnauthorizedAccessException();
+        ValidateObject(context.Parameters);
+        if (!Guid.TryParseExact(Identity(context.Parameters, "threadId"), "D", out var thread) ||
+            context.ThreadId != thread) throw Invalid("Mismatched Guardian thread.");
+        var evidence = Object(context.Parameters, "event");
+        return BindDeniedEscalationAsync(Identity(evidence, "id"), thread, evidence, pendingApprovalId, cancellationToken);
     }
 
     /// <summary>Resolves one previously recorded denial to an existing exact pending approval.
@@ -196,7 +217,12 @@ public sealed class CodexGuardianReviewJournal
                 if (!await storage.CompareExchangeAsync(accountId, reviewId, current.Revision, next, cancellationToken).ConfigureAwait(false))
                     continue;
             }
+            // Binding and approval storage can commit independently. Do not offer a stale
+            // revision after the host has withdrawn authority or the approval has changed.
+            await AuthorizeAsync(current.Scope, cancellationToken).ConfigureAwait(false);
+            var latest = await approvals.ReadAsync(pendingApprovalId, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
+            if (latest != pending || !approvals.IsUnexpired(pending)) return null;
             return new(digest, pendingApprovalId, pending.Action, pending.Revision);
         }
         throw Conflict();
@@ -246,6 +272,7 @@ public sealed class CodexGuardianReviewJournal
         ValidateIdentity(reviewId);
         ct.ThrowIfCancellationRequested();
         var record = await storage.ReadAsync(accountId, reviewId, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
         if (record is null) return null;
         if (record.Scope.AccountId != accountId || record.Scope.ConnectionId != connectionId ||
             record.Scope.ReviewId != reviewId || record.Revision < 1 ||

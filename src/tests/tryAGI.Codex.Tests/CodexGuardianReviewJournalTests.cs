@@ -361,4 +361,76 @@ public sealed partial class CodexGuardianReviewJournalTests
         Assert.Equal(result.Revision, (await f.NewJournal().ReconcileAsync("review", false,
             (_, _, _, _) => throw new InvalidOperationException(), Ct)).Revision);
     }
+
+    [Fact]
+    public async Task CancellationDuringStartPublicationRequiresIndependentConfirmation()
+    {
+        var f = new Fixture();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var journal = f.NewJournal((_, _, token) =>
+        {
+            cancel.Cancel();
+            token.ThrowIfCancellationRequested();
+            return ValueTask.CompletedTask;
+        });
+        var start = f.Payload("inProgress");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => journal.StartAsync(start, f.Action, cancel.Token));
+        var reopened = f.NewJournal();
+        var duplicate = await reopened.StartAsync(start, f.Action, Ct);
+        Assert.False(duplicate.Applied);
+        Assert.False(duplicate.NotificationConfirmed);
+        Assert.Empty(f.Notices);
+        var confirmed = await reopened.ReconcileAsync("review", false, (_, _, payload, _) =>
+            ValueTask.FromResult(JsonElement.DeepEquals(start, payload)), Ct);
+        Assert.True(confirmed.StartedConfirmed);
+        Assert.Empty(f.ApprovalStorage.Records);
+    }
+
+    [Fact]
+    public async Task SqliteGuardianResolvesOnlyExactDurableDenialAcrossReopen()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Requires the macOS SQLite adapter.");
+        var directory = CodexFileSystem.Canonical(Directory.CreateTempSubdirectory("guardian-history-").FullName);
+        try
+        {
+            var path = Path.Combine(directory, "history.sqlite");
+            var key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            var f = new Fixture();
+            var evidence = f.Denial();
+            var pending = await f.Approvals.RequestAsync(Guid.NewGuid(), f.Action, DateTimeOffset.UtcNow.AddMinutes(5), Ct);
+            CodexGuardianReviewJournal Open(ICodexGuardianReviewStorage storage) =>
+                new(storage, f.Approvals, "connection", (_, _) => ValueTask.CompletedTask,
+                    (_, _, _) => ValueTask.CompletedTask);
+            await using (var db = await CodexMacOsSqliteGuardianStorage.OpenAsync(path, "account", key, true, Ct))
+            {
+                var journal = Open(db);
+                await journal.StartAsync(f.Payload("inProgress"), f.Action, Ct);
+                await journal.CompleteAsync(f.Payload("denied"), f.Action, evidence, Ct);
+            }
+            CodexReviewContext Request(JsonElement body) => new("account", "connection", "reviewer", Guid.NewGuid(),
+                f.Thread, "thread/approveGuardianDeniedAction",
+                Json($$$"""{"threadId":"{{{f.Thread}}}","event":{{{body.GetRawText()}}}}"""));
+            var context = Request(evidence);
+            await using (var db = await CodexMacOsSqliteGuardianStorage.OpenAsync(path, "account", key, false, Ct))
+            {
+                var journal = Open(db);
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() => journal.ResolveDeniedActionAsync(
+                    context with { ConnectionId = "foreign" }, pending.Id, Ct));
+                Assert.Null(await journal.ResolveDeniedActionAsync(Request(f.Denial(command: "changed")), pending.Id, Ct));
+                var resolved = await journal.ResolveDeniedActionAsync(context, pending.Id, Ct);
+                Assert.NotNull(resolved);
+                Assert.Equal(pending.Revision, resolved.ExpectedRevision);
+                Assert.Equal(pending.Action, resolved.Action);
+                Assert.Null(await f.Approvals.TryConsumeAsync(pending.Id, f.Action, Ct));
+            }
+            await using var reopened = await CodexMacOsSqliteGuardianStorage.OpenAsync(path, "account", key, false, Ct);
+            var restored = Open(reopened);
+            var record = await restored.ReadAsync("review", Ct);
+            Assert.NotNull(record);
+            Assert.Equal(pending.Id, record.EscalationApprovalId);
+            await f.Approvals.DecideAsync(pending.Id, f.Action, pending.Revision, false, "reviewer", Ct);
+            Assert.Null(await restored.ResolveDeniedActionAsync(context, pending.Id, Ct));
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
 }

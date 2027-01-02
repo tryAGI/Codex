@@ -84,6 +84,7 @@ public sealed partial class CodexHookRuntime
         Func<CodexHookContext, JsonElement, CancellationToken, ValueTask<bool>>? readmitToolInput = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ValidateContext(context);
         ArgumentNullException.ThrowIfNull(declarations);
         RequireObject(payload);
@@ -125,6 +126,8 @@ public sealed partial class CodexHookRuntime
             string? message = null;
             try
             {
+                // A lifecycle observer can cancel the turn before admission or dispatch.
+                cancellationToken.ThrowIfCancellationRequested();
                 if (definition.ExecutionMode != "sync")
                     throw new NotSupportedException("Asynchronous hooks require a host scheduling contract.");
                 if (definition.TrustStatus is "untrusted" or "modified" ||
@@ -132,6 +135,7 @@ public sealed partial class CodexHookRuntime
                     throw new UnauthorizedAccessException("Hook execution was not authorized.");
                 cancellationToken.ThrowIfCancellationRequested();
                 ObserveHookLifecycle(invocation, "admitted", clock.GetUtcNow());
+                cancellationToken.ThrowIfCancellationRequested();
                 var result = await execute(invocation, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (result.ExitCode == 2)
