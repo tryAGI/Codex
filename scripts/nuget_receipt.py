@@ -7,7 +7,7 @@ import re
 import subprocess
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -17,10 +17,14 @@ LIMIT = 128 * 1024 * 1024
 def download(version, destination):
     name = f"tryagi.codex.{version.lower()}.nupkg"
     url = f"https://api.nuget.org/v3-flatcontainer/tryagi.codex/{version.lower()}/{name}"
-    for delay in (0, 5, 10, 20, 40, 60, 90):
-        time.sleep(delay)
+    # Reserve five of the job's twenty minutes for setup, signature checks and upload.
+    deadline = time.monotonic() + 900
+    reason = "deadline reached"
+    delay = 5
+    request = Request(url, headers={"Cache-Control": "no-cache"})
+    while (remaining := deadline - time.monotonic()) > 0:
         try:
-            with urlopen(url, timeout=25) as response:
+            with urlopen(request, timeout=min(25, remaining)) as response:
                 data = response.read(LIMIT + 1)
                 if not data or len(data) > LIMIT:
                     raise ValueError("Unexpected NuGet package size")
@@ -29,9 +33,18 @@ def download(version, destination):
         except HTTPError as error:
             if error.code not in (404, 408, 429, 500, 502, 503, 504):
                 raise
-        except (URLError, TimeoutError):
-            pass
-    raise RuntimeError("No published package available within the indexing window")
+            reason = f"HTTP {error.code}"
+            error.close()
+        except (URLError, TimeoutError) as error:
+            reason = type(error).__name__
+        remaining = deadline - time.monotonic()
+        if remaining <= 1:
+            break
+        wait = min(delay, remaining - 1)
+        print(f"NuGet {version} unavailable ({reason}), retrying in {wait:.1f}s", flush=True)
+        time.sleep(wait)
+        delay = min(45, delay * 2)
+    raise RuntimeError(f"NuGet {version} unavailable within the indexing window ({reason})")
 
 
 def digest(data):

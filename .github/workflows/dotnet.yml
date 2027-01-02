@@ -264,7 +264,7 @@ jobs:
       ${{ !cancelled() && needs.integration-package-smoke.result == 'success' &&
           (needs.nuget-preview-publish.result == 'success' || needs.nuget-trusted-publish.result == 'success') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:

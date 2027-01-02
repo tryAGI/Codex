@@ -15,6 +15,47 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Exercise the NuGet indexing deadline without network access
+        run: |
+          PYTHONPATH=scripts python3 -B - <<'PYTEST'
+          import io
+          from unittest.mock import Mock, patch
+          import nuget_receipt as receipt
+
+          def scenario(status, available_after):
+              now = 0
+              def sleep(seconds):
+                  nonlocal now
+                  now += seconds
+
+              def fetch(request, timeout):
+                  assert 0 < timeout <= 25
+                  if now < available_after:
+                      raise receipt.HTTPError(request.full_url, status, "unavailable", {}, None)
+                  return io.BytesIO(b"package")
+
+              destination = Mock()
+              with patch.object(receipt, "time") as clock, patch.object(receipt, "urlopen", fetch):
+                  clock.monotonic.side_effect = lambda: now
+                  clock.sleep.side_effect = sleep
+                  try:
+                      receipt.download("1.0.0", destination)
+                  except receipt.HTTPError as error:
+                      assert status == error.code == 403 and now == 0
+                  except RuntimeError as error:
+                      assert available_after > 900 and status == 404 and 890 <= now <= 900 and "404" in str(error)
+                  else:
+                      assert available_after <= now < 900
+                      destination.write_bytes.assert_called_once_with(b"package")
+                      return
+                  destination.write_bytes.assert_not_called()
+
+          scenario(404, 720)
+          scenario(503, 30)
+          scenario(404, 1200)
+          scenario(403, 900)
+          PYTEST
+
       - name: Upstream protocol checker self-test
         run: python3 scripts/check-upstream-protocol.py --self-test
 
